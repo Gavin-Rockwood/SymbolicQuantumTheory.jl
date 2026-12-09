@@ -1,0 +1,8 @@
+include("simplify.jl")
+include("generators.jl")
+include("products.jl")
+include("normal_forms.jl")
+include("algebras/pauli.jl")
+include("algebras/boson.jl")
+include("algebras/angular_momentum.jl")
+include("algebras/canonical.jl")

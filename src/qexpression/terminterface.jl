@@ -1,0 +1,45 @@
+# Every reconstruction revalidates through these public operations.
+function rebuild(op,args)
+    op===:mul && (length(args)==2 || throw(ArgumentError("quantum product must be binary")); return args[1]*args[2])
+    op===:add && return foldl(+,args)
+    op===:scale && return args[1]*args[2]
+    op===:adjoint && return adjoint(only(args))
+    op===:power && return args[1]^args[2]
+    op===:exp && return exp(only(args))
+    op===:occupation && return rebuild_occupation(args...)
+    op===:bound && return rebuild_bound(args...)
+    throw(ArgumentError("unsupported expression operation $op"))
+end
+TI.isexpr(x::QExpr) = !isempty(x.args)
+TI.iscall(x::QExpr) = TI.isexpr(x)
+TI.head(x::QExpr) = TI.operation(x)
+TI.children(x::QExpr) = x.args
+TI.arguments(x::QExpr) = x.args
+function TI.operation(x::QExpr)
+    TI.iscall(x) || return x
+    x.op===:mul && return (*)
+    x.op===:add && return (+)
+    x.op===:scale && return (*)
+    x.op===:adjoint && return adjoint
+    x.op===:power && return (^)
+    x.op===:exp && return exp
+    x.op===:occupation && return rebuild_occupation
+    x.op===:partialtrace && return partialtrace
+    x.op===:bound && return rebuild_bound
+    x.op
+end
+function TI.maketerm(::Type{QExpr},f,args,md)
+    f isa QExpr && isempty(args) && return f
+    f === (*) && return length(args)==2 ? args[1]*args[2] : throw(ArgumentError("binary multiplication required"))
+    f === (+) && return foldl(+,args)
+    f === adjoint && return adjoint(only(args))
+    f === (^) && return args[1]^args[2]
+    f === exp && return exp(only(args))
+    f === rebuild_occupation && return rebuild_occupation(args...)
+    f === rebuild_bound && return rebuild_bound(args...)
+    f === partialtrace && return partialtrace(args...)
+    throw(ArgumentError("unknown QExpr operation"))
+end
+# SU4.51 regular @rule inspects vartype even for nonnumeric trees before
+# selecting its ordered matching path. symtype remains QExpr, never Number.
+SymbolicUtils.vartype(::QExpr)=SymbolicUtils.SymReal
