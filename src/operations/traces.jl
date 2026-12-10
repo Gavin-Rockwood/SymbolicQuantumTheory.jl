@@ -1,5 +1,7 @@
 qtrace(a) = throw(ArgumentError("formal trace cannot be numerically evaluated"))
-function tr(x::QExpr)
+function tr(x::QExpr;model=nothing)
+    model!==nothing && return finite_trace(x,model)
+    ismorphism(x) && throw(ArgumentError("context has no declared trace; supply a representation"))
     isendo(x) || throw(ArgumentError("trace requires an endomorphism"))
     x.op===:zero && return 0
     x.op===:scale && return x.args[1]*tr(x.args[2])
@@ -16,7 +18,9 @@ function tr(x::QExpr)
     scalarcall(qtrace,x)
 end
 
-function partialtrace(x::QExpr,factors)
+function partialtrace(x::QExpr,factors;model=nothing)
+    model!==nothing && return finite_partialtrace(x,model,factors)
+    ismorphism(x) && throw(ArgumentError("abstract partial trace requires explicit duality and trace data"))
     isendo(x) || throw(ArgumentError("partial trace requires an endomorphism"))
     fs=boundary(factors)
     all(h->h in x.sig.left,fs) || throw(ArgumentError("trace factors must be explicit tensor boundary factors, not modes"))

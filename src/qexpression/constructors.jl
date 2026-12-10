@@ -30,3 +30,13 @@ const IDENTITY=raw(:globalidentity,(),Signature())
 identityoperator(h) = raw(:identity,(),Signature(h,h))
 zerooperator(sig::Signature) = raw(:zero,(),sig)
 zerooperator(h) = zerooperator(Signature(h,h))
+
+# Shared ambient-object protocol used by calculus and perturbative algorithms.
+ambient_signature(h::Tuple)=Signature(h,h)
+ambient_signature(h::MapObject)=MorphismSignature(h,h)
+ambient_signature(h::StateSpaceModel)=ambient_signature(h.object)
+identityoperator(h::MapObject)=identitymap(h)
+identityoperator(h::StateSpaceModel)=identitymap(h.object)
+zerooperator(h::MapObject)=zeromap(h,h)
+zerooperator(h::StateSpaceModel)=zeromap(h.object,h.object)
+expression_identity(x::QExpr)=ismorphism(x) ? identitymap(domain(x)) : identityoperator(x.sig.left)

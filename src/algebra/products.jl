@@ -25,6 +25,7 @@ function collect_product_powers(a::QExpr,b::QExpr)
 end
 
 function constructor_normalize(x::QExpr)
+    ismorphism(x) && return x
     y=cheap_normalize(x)
     y isa QExpr || return y
     for h in scope(y), r in default_rules(algebra(h)).constructor_rules

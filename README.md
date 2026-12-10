@@ -26,8 +26,8 @@ The checked dependency baseline is Symbolics 7.46.0, SymbolicUtils 4.51.0,
 TermInterface 2.0.1; integration was tested with Julia 1.13.2.
 
 See [semantics and API](docs/src/semantics.md), [implementation status](docs/development/implementation.md),
-and [runnable examples](examples/). This prototype has no matrix representation,
-numerical positivity certification, superoperators, full continuum analysis,
+and [runnable examples](examples/). This prototype has no general numerical quantum-state backend,
+general symbolic positivity proofs, superoperators, full continuum analysis,
 or QuantumDevices migration layer.
 
 For one continuous quantum degree of freedom, use `ContinuousSpace(:oscillator)`.
@@ -72,3 +72,24 @@ harmonics, allowing resonant exchange to remain while other couplings are
 eliminated. `TransitionSolver` handles mixed Pauli/occupation-dependent gaps.
 See the [QuantumDevices analysis roadmap](docs/development/quantumdevices_analysis.md)
 for the connection to its transmon–resonator and tunable-coupler dev tutorials.
+
+An initial categorical kernel now supports typed objects and morphisms, abstract
+algebra presentations, explicit rewrite strategies, and checked finite matrix
+representations without creating Hilbert spaces. See [typed maps and abstract
+algebras](docs/src/typed_algebras.md) and the [runnable example](examples/typed_algebras.jl).
+Existing quantum-space APIs retain their behavior; the geometric backend migration
+is not yet implemented.
+
+See [geometric models](docs/src/geometric_models.md) for finite weighted sections and the spin/oscillator model bridge.
+
+[Composite model guide](docs/src/composite_models.md) · [Migration progress](docs/development/migration_progress.md)
+
+[Finite Fock models and exchange](docs/src/fock_models.md) describes the phase-6 checkpoint.
+
+[Typed calculus and solvers](docs/src/typed_calculus.md) describes the supported phase-7 checkpoint.
+
+Theory records, finite algebraic states, lattice systems, declared smeared fields,
+explicit frame transport, locality and polynomial/module adapters are demonstrated
+in the [theory extension guide](docs/src/theory_extensions.md).
+See the [future capabilities roadmap](docs/development/future_roadmap.md) for
+unsupported features and their prerequisites; phase 9 of the migration remains.

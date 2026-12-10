@@ -81,6 +81,7 @@ end
 
 function solve_generator(solver::OccupationSolver,H0::QExpr,rhs::QExpr,
                          decomposition::BlockDecomposition;kwargs...)
+    ismorphism(H0) && throw(ArgumentError("OccupationSolver uses the legacy infinite-ladder representation; use finite occupation_function and EigenoperatorSolver on a finite model"))
     n=solver.number
     n isa Tuple && return solve_multimode_generator(solver,H0,rhs,decomposition;kwargs...)
     normalform_space((H0,rhs,n),decomposition.space)

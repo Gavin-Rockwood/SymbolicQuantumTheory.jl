@@ -1,5 +1,6 @@
 qoverlap(a,b) = throw(ArgumentError("formal overlap cannot be numerically evaluated"))
-function overlap(a::QExpr,b::QExpr)
+function overlap(a::QExpr,b::QExpr;model=nothing)
+    model!==nothing && return finite_overlap(a,b,model)
     isket(a) && isket(b) || throw(ArgumentError("overlap requires kets"))
     isequal(a.sig,b.sig) || throw(ArgumentError("overlap requires equal ket signatures"))
     a.op===:scale && return conj(a.args[1])*overlap(a.args[2],b)

@@ -13,7 +13,7 @@ function series_split_exponent(g,ctx)
     constant,rest
 end
 function series_exp_zero(a,ctx)
-    out=series_constant(identityoperator(a[1].sig.left),ctx)
+    out=series_constant(expression_identity(a[1]),ctx)
     term=copy(out)
     r=findfirst(v->!series_iszero(v),a[2:end])
     r===nothing && return out

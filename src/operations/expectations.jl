@@ -1,4 +1,5 @@
-function expectation(a::QExpr,k::QExpr)
+function expectation(a::QExpr,k::QExpr;model=nothing)
+    model!==nothing && return finite_expectation(a,k,model)
     result=canonical_expectation(a,k)
     result===nothing ? adjoint(k)*(a*k) : result
 end

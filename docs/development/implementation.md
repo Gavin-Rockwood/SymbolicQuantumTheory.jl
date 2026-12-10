@@ -889,3 +889,108 @@ all five standalone examples pass, and all **51 notebook code cells** executed
 successfully. Saved outputs were refreshed and all **56 math outputs** passed
 delimiter checks. The notebook startup message now reads the module name rather
 than the checkout folder name. The package loads with its original UUID.
+
+## Initial categorical/algebraic kernel: phases 0–2 (2026-12-09)
+
+Implemented the first executable checkpoint from the revised migration plan. The
+pre-change baseline passed 1,015 assertions. The dependency audit and typing decisions
+are recorded in [categorical_kernel.md](categorical_kernel.md).
+
+`MapContext`, `MapObject` and `MorphismSignature` supply explicit typed objects and
+arrows without inventing Hilbert spaces. QExpr now accepts either the existing
+space signature or a morphism signature; it remains the one public expression AST.
+Typed composition, identity/zero maps, parallel linear combinations, dagger and
+strict ordered tensor operations use explicit capabilities. There is no automatic
+swap or trace. Context and actual object identities participate in equality/hash
+and structural ordering, independently of display names.
+
+`AlgebraPresentation` declares a single-carrier free algebra, refined immutably
+with `AlgebraRelation` equations. `RewriteStrategy` selects relation-derived leading
+words separately from the equations. `TrustedRewrite` adapts explicitly trusted
+native callbacks with output/context/generator validation. Ordered polynomial
+normalization has call-local caches, cycle checks and work/term/depth budgets.
+Nothing is installed process-globally, and different generator names do not imply
+a nonzero commutator as an added assumption.
+
+`MatrixRepresentation` checks all defining relations and self-adjoint generator
+images, defaulting to exact numeric equality and copying mutable matrix inputs.
+`AlgebraHomomorphism` checks source relations in a selected target presentation and
+supports composition, including with a target matrix representation. A nonfaithful
+image does not add identities to the source algebra. The Pauli example checks all
+nine products independently against 2×2 matrices; the canonical example compares
+the two orientations of XP-PX=iI without claiming a finite CCR representation.
+
+The [public guide](../src/typed_algebras.md), new
+[standalone example](../../examples/typed_algebras.jl), and three notebook cells
+show typed maps, explicit relation orientation, and representation isolation.
+The notebook's aligned result helper is preserved.
+
+Verification: **1,195 assertions pass in 41 testsets**, including all 1,015 baseline
+checks and 180 new checks. The 180 kernel assertions were rerun after the final
+rule-budget/finite-pivot validation changes. All **six standalone scripts** pass.
+All **54 notebook code cells** executed successfully and saved outputs were refreshed;
+all **59 math outputs** passed delimiter checks. Documentation links were checked.
+
+Remaining scope is explicit: geometric constructors have not yet migrated; general
+multi-object presentations, arbitrary functors, braiding/fermionic contexts,
+analytic domains, and general scheme/sheaf support are not implemented. Abstract
+exponentials, series, derivatives, frames and trace operations are rejected until
+their capability/analytic contracts are supplied. Existing represented quantum
+operations, SW, occupation functions and frames retain their tested behavior.
+
+## Geometry and single-space bridge (2026-12-09)
+
+Phases 3–4 now have an initial implementation in `src/geometry`: explicit bases,
+vector fibers, bundle maps, measures, section/Hilbert models, executable finite
+sections and weighted kernel maps. Hilbert/continuous spaces hold explicit
+representations; checked operator realizations connect abstract presentations to
+existing Pauli calculations. Continuous completion and Schwartz domains remain
+declarations. See `docs/src/geometric_models.md` for contracts and limitations.
+
+Validation: 1,269 passing assertions across 43 testsets; all seven
+example scripts pass. The notebook was executed and saved with 56 code cells
+and 61 aligned LaTeX outputs. `git diff --check` passes.
+
+## Finite composite checkpoint (2026-12-09)
+
+Phase 5 adds model occurrences, finite direct sums/tensors, explicit symmetry,
+coherent maps and finite duality, embeddings, projector-backed sectors and typed
+partial trace. Legacy signatures expose an ordinary symmetric context; composite
+model adapters preserve their existing order convention. Bundle fiberwise/external
+products remain distinct from state-space tensors. See
+[contracts and limits](../src/composite_models.md) and the maintained
+[remaining-work checklist](migration_progress.md). Fock/statistics is phase 6.
+
+Phase-5 verification: 1,356 passing assertions across 45 testsets,
+all 8 example scripts, and 58 executed notebook code cells with 63 aligned LaTeX
+outputs. The next checkpoint is phase 6; see `migration_progress.md`.
+
+## Finite Fock/statistics checkpoint (2026-12-09)
+
+Phase 6 adds explicit finite occupation models, CAR/CCR-boundary checks, parity-safe
+embeddings, signed exchange, finite Γ/dΓ lifts, and direct-sum factorization maps.
+The phase-braid test prevents an involutive-swap assumption. Legacy and typed
+exchange paths are guarded against silently applying ordinary rules to fermions.
+See [contracts and exchange audit](../src/fock_models.md) and
+[remaining work](migration_progress.md). General symbolic graded rewrites and
+unbounded lifts remain unsupported; phase 7 is the next migration checkpoint.
+
+Phase-6 verification: Validation: 1,462 passing assertions across 48 testsets; all 9 example
+scripts pass. The notebook has 60 executed code cells and 65 aligned LaTeX outputs.
+`git diff --check` passes.
+
+## Supported calculus/solver checkpoint (2026-12-09)
+
+Phase 7 reuses series, derivatives, frame and SW drivers with typed objects and
+explicit finite realizations. Matrix-unit expressions expose scalar parameters to
+substitution/calculus. Finite state, density, occupation and block constructors
+supply checked capabilities. Variable-fiber calculus and unsafe legacy solver
+mixing are rejected. See [typed calculus](../src/typed_calculus.md) and
+[migration progress](migration_progress.md). Phase 8 now adds optional theory records,
+finite states/lattices, explicit transport, declared fields/locality, and rational
+polynomial/module adapters. See the [extension guide](../src/theory_extensions.md)
+and [future roadmap](future_roadmap.md). Phase 9 is next.
+
+Phase-7 verification: Validation: 1,549 passing assertions across 51 testsets; all 10 example
+scripts pass. The notebook has 62 executed code cells and 67 aligned LaTeX
+outputs. `git diff --check` passes.

@@ -2,6 +2,7 @@ const Scalar = Number
 scalarzero(c) = isequal(c,0) || isequal(c,0.0)
 scalarone(c) = isequal(c,1) || isequal(c,1.0)
 function scale(c::Scalar,x::QExpr)
+    ismorphism(x) && return morphism_scale(c,x)
     scalarzero(c) && return zerooperator(x.sig)
     scalarone(c) && return x
     x.op===:zero && return x
@@ -19,6 +20,7 @@ Base.:-(a::QExpr,b::QExpr)=a+(-b)
 Base.:-(a::QExpr,b::Scalar)=a+(-b)
 Base.:-(a::Scalar,b::QExpr)=a+(-b)
 function Base.:+(a::QExpr,b::QExpr)
+    (ismorphism(a) || ismorphism(b)) && return morphism_add(a,b)
     a.op===:zero && return b
     b.op===:zero && return a
     ca,cb=identitycoef(a),identitycoef(b)
@@ -40,6 +42,7 @@ function Base.:+(a::QExpr,b::QExpr)
     constructor_normalize(raw(:add,out,a.sig))
 end
 function Base.:+(a::QExpr,c::Scalar)
+    ismorphism(a) && return morphism_scalar_add(a,c)
     scalarzero(c) && return a
     ci=identitycoef(a)
     ci!==nothing && return (ci+c)*IDENTITY
@@ -48,6 +51,7 @@ function Base.:+(a::QExpr,c::Scalar)
 end
 Base.:+(c::Scalar,a::QExpr)=a+c
 function Base.adjoint(x::QExpr)
+    ismorphism(x) && return morphism_adjoint(x)
     x===IDENTITY && return x
     x.op===:adjoint && return only(x.args)
     x.op===:zero && return zerooperator(Signature(x.sig.right,x.sig.left))

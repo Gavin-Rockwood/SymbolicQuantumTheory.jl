@@ -120,9 +120,18 @@ function normalform_word(word, ctx, active=Set{Tuple}())
 end
 
 function normalform_space(values, space)
+    if any(v->v isa QExpr && ismorphism(v),values)
+        all(v->v isa QExpr && ismorphism(v) && isendo(v),values) || throw(ArgumentError("typed operator calculus requires endomorphisms of one object"))
+        obj=domain(first(values))
+        all(v->domain(v)==obj,values) || throw(ArgumentError("typed maps have different ambient objects; supply explicit identifications"))
+        full=space===nothing ? obj : space
+        full isa Union{MapObject,StateSpaceModel} && ambient_signature(full)==MorphismSignature(obj,obj) || throw(ArgumentError("typed ambient model/object must match exactly; no implicit embedding or transport"))
+        return full
+    end
     represented = Set{AbstractSpace}()
     for value in values
         value isa QExpr || throw(ArgumentError("expected a quantum operator"))
+        ismorphism(value) && throw(ArgumentError("this operation requires a represented Hilbert-space operator, not an abstract morphism"))
         isendo(value) || throw(ArgumentError("analytic operator operations require endomorphisms"))
         union!(represented,value.sig.left)
     end
@@ -145,7 +154,19 @@ contractions are opaque factors. This is an explicit analytic operation: ordinar
 and structural equality remain unchanged. Arbitrary custom rules need not admit
 a unique normal form; cycles and expansion limits raise errors.
 """
-function normalform(x::QExpr; space=nothing, extended_algebra=(), max_steps=100000, max_terms=10000, max_depth=256)
+function normalform(x::QExpr; space=nothing, extended_algebra=(), max_steps=100000, max_terms=10000, max_depth=256, strategy=nothing)
+    if ismorphism(x)
+        extended_algebra isa Tuple && isempty(extended_algebra) || throw(ArgumentError("typed maps use context-local RewriteStrategy, not legacy algebra extensions"))
+        if space!==nothing
+            normalform_space((x,),space)
+            if space isa StateSpaceModel
+                strategy===nothing || throw(ArgumentError("choose finite realization or abstract rewrite strategy explicitly"))
+                return realized_normalform(x,space;max_steps,max_terms,max_depth)
+            end
+        end
+        return morphism_normalform(x;strategy,max_steps,max_terms,max_depth)
+    end
+    strategy===nothing || throw(ArgumentError("RewriteStrategy applies to abstract morphisms only"))
     full = normalform_space((x,),space)
     max_steps isa Integer && max_steps > 0 || throw(ArgumentError("max_steps must be positive"))
     max_terms isa Integer && max_terms > 0 || throw(ArgumentError("max_terms must be positive"))

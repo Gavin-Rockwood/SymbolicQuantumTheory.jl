@@ -50,6 +50,8 @@ function series_compute(x,ctx)
             result===nothing || return result
         end
         return foldl((a,b)->series_mul(a,b,ctx),map(a->series_coefficients(a,ctx),args))
+    elseif head===tensor
+        return foldl((a,b)->series_tensor(a,b,ctx),map(a->series_coefficients(a,ctx),args))
     elseif head===(/)
         return series_mul(series_coefficients(args[1],ctx),series_inverse(series_coefficients(args[2],ctx),ctx),ctx)
     elseif head===(^) && args[2] isa Integer
@@ -108,6 +110,7 @@ function _power_series(x;parameter,center=0,order,rules=(),max_steps=100000,
     ctx=SeriesContext(parameter,center,Int(order),rules,max_steps,max_terms,max_depth,0,0,Dict{Any,Vector{Any}}(),optimize)
     series_depends(center,ctx) && throw(ArgumentError("center must be independent of parameter"))
     x isa Union{Number,QExpr} || throw(ArgumentError("expected a scalar or QExpr"))
+    x isa QExpr && check_fixed_typing(x,ctx)
     !series_depends(x,ctx) && return x
     values=series_coefficients(x,ctx)
     delta=parameter-center

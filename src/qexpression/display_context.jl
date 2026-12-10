@@ -14,7 +14,7 @@ struct QuantumDisplay{T}
 end
 
 function QuantumDisplay(value::Union{QExpr,Number}; space=nothing, explicit=false)
-    inferred = scope(value)
+    inferred = value isa QExpr && ismorphism(value) ? () : scope(value)
     spaces = space === nothing ? inferred : boundary(space)
     all(h -> h in spaces, inferred) ||
         throw(ArgumentError("display space must contain all spaces in the expression"))

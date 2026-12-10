@@ -1,9 +1,10 @@
 """Differentiate scalar coefficients and ordered operator products with respect to a real symbolic variable. Time-dependent atom labels and unverified noncommuting exponential derivatives are rejected."""
 function differentiate(x::Union{Number,QExpr},variable;max_steps=100000,max_terms=10000,max_depth=256)
-    full=x isa QExpr ? x.sig.left : ()
+    full=x isa QExpr ? (ismorphism(x) ? domain(x) : x.sig.left) : ()
     ctx=sw_context(variable,0,full;max_steps,max_terms,max_depth)
+    x isa QExpr && check_fixed_typing(x,ctx)
     result=series_differentiate(x,ctx)
-    x isa QExpr ? sw_normal(result,full;max_steps,max_terms,max_depth) : occupation_clean(result)
+    x isa QExpr ? (ismorphism(x) ? normalform(result;max_steps,max_terms,max_depth) : sw_normal(result,full;max_steps,max_terms,max_depth)) : occupation_clean(result)
 end
 
 # Finite Fourier algebra, private to time-dependent simplification and solving.

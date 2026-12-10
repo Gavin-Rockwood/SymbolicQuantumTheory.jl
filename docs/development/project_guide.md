@@ -11,6 +11,7 @@ folder; those files explicitly include their implementation files.
 | --- | --- | --- |
 | `src/algebra/` | Algebra declarations, generator construction, native rules, normalization, and simplification | [`types.jl`](../../src/algebra/types.jl), then [`algebra.jl`](../../src/algebra/algebra.jl) |
 | `src/algebra/algebras/` | Factories and specific operator rules for Pauli, bosonic, canonical, and angular-momentum algebras | [`pauli.jl`](../../src/algebra/algebras/pauli.jl) |
+| `src/structure/` | Initial typed-map kernel, abstract algebra presentations, scoped strategies and finite representations | [`types.jl`](../../src/structure/types.jl), then [`presentations.jl`](../../src/structure/presentations.jl) |
 | `src/spaces/` | Primitive spaces, bundles and fibers, composite spaces, identity, and input/output signatures | [`spaces.jl`](../../src/spaces/spaces.jl) |
 | `src/qexpression/` | Shared expression representation, operator constructors, binary composition, arithmetic, scalar bridge, `QuantumDisplay` context, display, and TermInterface | [`QExpr.jl`](../../src/qexpression/QExpr.jl), then [`qexpression.jl`](../../src/qexpression/qexpression.jl) |
 | `src/states/` | Eigenfamily declarations, shared ket construction, normalization, overlaps, contractions, and eigenstate action | [`constructors.jl`](../../src/states/constructors.jl), then [`states.jl`](../../src/states/states.jl) |
@@ -67,7 +68,7 @@ Run the suite from the project root:
 julia --project=. test/runtests.jl
 ```
 
-The four standalone scripts and the notebook remain in [`examples/`](../../examples/).
+The six standalone scripts and the notebook remain in [`examples/`](../../examples/).
 See their [guide](../../examples/README.md) for entry points and execution commands.
 User-facing contracts live in [semantics](../src/semantics.md); implementation
 history and verified scope live in [implementation status](implementation.md).
@@ -122,3 +123,56 @@ The existing BlockDecomposition and SW recursion remain the common driver; block
 normalization respects a harmonic selector’s time coordinate. Tests cover exact
 retained resonances, full-elimination failures, independent matrix checks and
 three-mode coupler-mediated exchange.
+
+## Planned categorical and algebraic backend
+
+The [categorical and algebraic backend migration plan](bundle_backend_migration.md)
+specifies the proposed typed object/morphism foundation, explicit capabilities,
+abstract algebra presentations, rewrite strategies, representations, geometric
+constructions, compatibility phases, and acceptance gates. Bundles provide geometric
+structure where relevant; abstract algebra objects do not require a bundle or Hilbert
+realization. The existing filename is retained for stable links. The initial
+phase 0–2 kernel is now implemented; the remaining proposed APIs are
+not yet available. See the [kernel implementation record](categorical_kernel.md)
+and [public typed-algebra guide](../src/typed_algebras.md).
+
+## Geometry and single-space bridge (2026-12-09)
+
+Phases 3–4 now have an initial implementation in `src/geometry`: explicit bases,
+vector fibers, bundle maps, measures, section/Hilbert models, executable finite
+sections and weighted kernel maps. Hilbert/continuous spaces hold explicit
+representations; checked operator realizations connect abstract presentations to
+existing Pauli calculations. Continuous completion and Schwartz domains remain
+declarations. See `docs/src/geometric_models.md` for contracts and limitations.
+
+## Finite composite checkpoint (2026-12-09)
+
+Phase 5 adds model occurrences, finite direct sums/tensors, explicit symmetry,
+coherent maps and finite duality, embeddings, projector-backed sectors and typed
+partial trace. Legacy signatures expose an ordinary symmetric context; composite
+model adapters preserve their existing order convention. Bundle fiberwise/external
+products remain distinct from state-space tensors. See
+[contracts and limits](../src/composite_models.md) and the maintained
+[remaining-work checklist](migration_progress.md). Fock/statistics is phase 6.
+
+## Finite Fock/statistics checkpoint (2026-12-09)
+
+Phase 6 adds explicit finite occupation models, CAR/CCR-boundary checks, parity-safe
+embeddings, signed exchange, finite Γ/dΓ lifts, and direct-sum factorization maps.
+The phase-braid test prevents an involutive-swap assumption. Legacy and typed
+exchange paths are guarded against silently applying ordinary rules to fermions.
+See [contracts and exchange audit](../src/fock_models.md) and
+[remaining work](migration_progress.md). General symbolic graded rewrites and
+unbounded lifts remain unsupported; phase 7 is the next migration checkpoint.
+
+## Supported calculus/solver checkpoint (2026-12-09)
+
+Phase 7 reuses series, derivatives, frame and SW drivers with typed objects and
+explicit finite realizations. Matrix-unit expressions expose scalar parameters to
+substitution/calculus. Finite state, density, occupation and block constructors
+supply checked capabilities. Variable-fiber calculus and unsafe legacy solver
+mixing are rejected. See [typed calculus](../src/typed_calculus.md) and
+[migration progress](migration_progress.md). Phase 8 now adds optional theory records,
+finite states/lattices, explicit transport, declared fields/locality, and rational
+polynomial/module adapters. See the [extension guide](../src/theory_extensions.md)
+and [future roadmap](future_roadmap.md). Phase 9 is next.

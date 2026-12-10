@@ -1,6 +1,6 @@
-spacekey(h::ContinuousSpace) = (:continuous,h.id)
+spacekey(h::ContinuousSpace) = (:represented,h.id)
 algebra(h::ContinuousSpace) = h.algebra
-spacekey(h::HilbertSpace) = (:primitive, h.id)
+spacekey(h::HilbertSpace) = (:represented, h.id)
 spacekey(h::FiberSpace) = (:fiber, h.bundle.id, h.site)
 spacekey(h::TensorSpace) = (:tensor, map(spacekey, h.factors))
 spacekey(h::SectionSpace) = (:section, h.bundle.id)
@@ -17,3 +17,11 @@ algebra(h::AbstractSpace) = Algebra()
 dimension(h::HilbertSpace) = h.dimension
 dimension(h::FiberSpace) = h.bundle.dimension
 dimension(h::AbstractSpace) = nothing
+
+state_dimension(h::FiberSpace)=h.bundle.dimension
+state_dimension(h::SectionSpace)=state_dimension(section_model(h.bundle))
+function state_dimension(h::TensorSpace)
+    ds=map(state_dimension,h.factors)
+    all(d->d isa Integer,ds) ? prod(ds) : nothing
+end
+state_dimension(::AbstractSpace)=nothing

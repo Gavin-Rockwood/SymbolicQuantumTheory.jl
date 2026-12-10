@@ -1,5 +1,6 @@
 # Every reconstruction revalidates through these public operations.
 function rebuild(op,args)
+    op===:tensor && return foldl(tensor,args)
     op===:mul && (length(args)==2 || throw(ArgumentError("quantum product must be binary")); return args[1]*args[2])
     op===:add && return foldl(+,args)
     op===:scale && return args[1]*args[2]
@@ -17,6 +18,7 @@ TI.children(x::QExpr) = x.args
 TI.arguments(x::QExpr) = x.args
 function TI.operation(x::QExpr)
     TI.iscall(x) || return x
+    x.op===:tensor && return tensor
     x.op===:mul && return (*)
     x.op===:add && return (+)
     x.op===:scale && return (*)
@@ -30,6 +32,7 @@ function TI.operation(x::QExpr)
 end
 function TI.maketerm(::Type{QExpr},f,args,md)
     f isa QExpr && isempty(args) && return f
+    f === tensor && return foldl(tensor,args)
     f === (*) && return length(args)==2 ? args[1]*args[2] : throw(ArgumentError("binary multiplication required"))
     f === (+) && return foldl(+,args)
     f === adjoint && return adjoint(only(args))

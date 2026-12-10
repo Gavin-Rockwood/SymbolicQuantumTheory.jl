@@ -40,6 +40,8 @@ function series_differentiate(x,ctx)
     elseif x.op in (:mul,:scale)
         a,b=x.args
         return series_differentiate(a,ctx)*b+a*series_differentiate(b,ctx)
+    elseif x.op===:tensor
+        return foldl(+,(foldl(tensor,Tuple(j==i ? series_differentiate(a,ctx) : a for (j,a) in enumerate(x.args))) for i in eachindex(x.args)))
     elseif x.op===:adjoint
         return adjoint(series_differentiate(only(x.args),ctx))
     elseif x.op===:exp

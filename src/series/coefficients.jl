@@ -25,7 +25,7 @@ end
 function series_power(a,n::Integer,ctx)
     n<0 && return series_power(series_inverse(a,ctx),-big(n),ctx)
     all(series_iszero,a[2:end]) && return series_constant(a[1]^n,ctx)
-    unit=a[1] isa QExpr ? identityoperator(a[1].sig.left) : 1
+    unit=a[1] isa QExpr ? expression_identity(a[1]) : 1
     out=series_constant(unit,ctx)
     while n>0
         isodd(n) && (out=series_mul(out,a,ctx))
@@ -49,4 +49,15 @@ function series_validate(values,x,ctx)
         push!(out,v)
     end
     out
+end
+
+function series_tensor(a,b,ctx)
+    z=series_zero(tensor(a[1],b[1]))
+    out=Any[z for _ in 0:ctx.order]
+    for n in 0:ctx.order,j in 0:n
+        series_step!(ctx)
+        (series_iszero(a[j+1]) || series_iszero(b[n-j+1])) && continue
+        out[n+1]+=tensor(a[j+1],b[n-j+1])
+    end
+    Any[series_clean(x,ctx) for x in out]
 end

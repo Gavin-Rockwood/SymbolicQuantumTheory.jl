@@ -11,18 +11,19 @@ struct QExpr
     op::Symbol
     args::Tuple
     atom::Union{Nothing,QAtomic}
-    sig::Signature
+    sig::Union{Signature,MorphismSignature}
     function QExpr(op,args,atom,sig,::Val{:validated})
+        sig isa Signature && validate_legacy_exchange(sig)
         new(op,Tuple(args),atom,sig)
     end
 end
 raw(op,args,sig; atom=nothing) = QExpr(op,args,atom,sig,Val(:validated))
 signature(x::QExpr) = x.sig
-isket(x::QExpr) = !isempty(x.sig.left) && isempty(x.sig.right)
-isbra(x::QExpr) = isempty(x.sig.left) && !isempty(x.sig.right)
-isoperator(x::QExpr) = !isempty(x.sig.left) && !isempty(x.sig.right)
-isscalar(x::QExpr) = isempty(x.sig.left) && isempty(x.sig.right)
-isendo(x::QExpr) = isequal(x.sig.left,x.sig.right)
+isket(x::QExpr;model=nothing) = model===nothing ? (x.sig isa Signature && !isempty(x.sig.left) && isempty(x.sig.right)) : finite_kind(x,model,:isket)
+isbra(x::QExpr;model=nothing) = model===nothing ? (x.sig isa Signature && isempty(x.sig.left) && !isempty(x.sig.right)) : finite_kind(x,model,:isbra)
+isoperator(x::QExpr;model=nothing) = model===nothing ? (x.sig isa Signature && !isempty(x.sig.left) && !isempty(x.sig.right)) : finite_kind(x,model,:isoperator)
+isscalar(x::QExpr;model=nothing) = model===nothing ? (x.sig isa Signature && isempty(x.sig.left) && isempty(x.sig.right)) : finite_kind(x,model,:isscalar)
+isendo(x::QExpr) = x.sig isa MorphismSignature ? x.sig.domain==x.sig.codomain : isequal(x.sig.left,x.sig.right)
 Base.isequal(a::QExpr,b::QExpr) = a.op === b.op && isequal(a.args,b.args) && isequal(a.atom,b.atom) && isequal(a.sig,b.sig)
 Base.:(==)(a::QExpr,b::QExpr) = isequal(a,b)
 Base.hash(a::QExpr,h::UInt) = hash((a.op,a.args,a.atom,a.sig),h)

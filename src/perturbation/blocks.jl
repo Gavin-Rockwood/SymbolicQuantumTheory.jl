@@ -33,11 +33,11 @@ are validated symbolically, and diagonal(A) is the sum of P*A*P over the tuple.
 This does not identify retained blocks with smaller Hilbert spaces.
 """
 struct BlockDecomposition{F,P}
-    space::Tuple
+    space::Union{Tuple,MapObject,StateSpaceModel}
     diagonal::F
     projectors::P
 end
-BlockDecomposition(space,diagonal) = BlockDecomposition(boundary(space),diagonal,nothing)
+BlockDecomposition(space,diagonal) = BlockDecomposition(space isa Union{MapObject,StateSpaceModel} ? space : boundary(space),diagonal,nothing)
 
 block_time(f)=nothing
 block_apply(f,x;kwargs...)=f(x)
@@ -50,7 +50,7 @@ function block_value(x,decomposition;kwargs...)
     if x isa Number
         return sw_scalar(x)*identityoperator(full)
     end
-    x isa QExpr && isendo(x) && isequal(x.sig,Signature(full,full)) ||
+    x isa QExpr && isendo(x) && isequal(x.sig,ambient_signature(full)) ||
         throw(ArgumentError("block map must return an endomorphism with the ambient signature"))
     block_normal(x,decomposition;kwargs...)
 end

@@ -1,8 +1,1 @@
-abstract type AbstractMeasure end
-struct CountingMeasure <: AbstractMeasure
-    values::Tuple
-end
-CountingMeasure(xs::Union{AbstractVector,AbstractRange})=CountingMeasure(Tuple(xs))
-struct ContinuousMeasure <: AbstractMeasure
-    name::Symbol
-end
+# Measure descriptors are defined in geometry/measures.jl before space models.

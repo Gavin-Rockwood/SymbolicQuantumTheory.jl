@@ -24,8 +24,10 @@ function sw_context(parameter,order,space;max_steps=100000,max_terms=10000,max_d
     # Reuse the public series engine's validation, including parameter and budget
     # contracts. Independent input makes this a cheap validation-only call.
     power_series(zerooperator(space);parameter,order,max_steps,max_terms,max_depth)
-    SeriesContext(parameter,0,Int(order),(),max_steps,max_terms,max_depth,0,0,
+    ctx=SeriesContext(parameter,0,Int(order),(),max_steps,max_terms,max_depth,0,0,
         Dict{Any,Vector{Any}}(),true)
+    space isa StateSpaceModel && series_depends(space,ctx) && throw(ArgumentError("parameter-dependent model requires explicit fixed-fiber transport"))
+    ctx
 end
 
 function sw_coefficients(x,parameter,order,space;kwargs...)
@@ -110,7 +112,7 @@ function schrieffer_wolff(H::QExpr;parameter,order,decomposition::BlockDecomposi
                 solve_time_generator(solver,h0,off,decomposition;time,hbar,limits...)
             solution isa QExpr && (solution=GeneratorSolution(solution))
             solution isa GeneratorSolution || throw(ArgumentError("generator solver must return QExpr or GeneratorSolution"))
-            isequal(solution.generator.sig,Signature(full,full)) ||
+            isequal(solution.generator.sig,ambient_signature(full)) ||
                 throw(ArgumentError("generator solver changed the ambient signature at order $n"))
             series_depends(solution.generator,ctx) &&
                 throw(ArgumentError("generator coefficient S_$n must be independent of the expansion parameter"))

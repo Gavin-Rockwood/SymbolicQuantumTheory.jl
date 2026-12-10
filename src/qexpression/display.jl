@@ -121,6 +121,7 @@ function math_bound(index, measure, body, latex; context=IOContext(devnull), ali
 end
 
 function math_expression(x::QExpr, latex; context=IOContext(devnull), aliases=Dict())
+    ismorphism(x) && return morphism_text(x,latex;context,aliases)
     context = math_context(context, x)
     leaf(v) = math_leaf(v, latex; context, aliases)
     fence(v) = math_fence(leaf(v), latex)

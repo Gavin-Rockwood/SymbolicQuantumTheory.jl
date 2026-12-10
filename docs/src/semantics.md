@@ -394,3 +394,12 @@ and bosonic transitions and selected harmonics. `TransitionSolver` solves only
 the eliminated sector, allowing retained resonant couplings to remain in the
 effective Hamiltonian. Its denominator records identify source/target transitions;
 no near-resonance threshold is inferred from symbolic parameters.
+
+## Initial categorical kernel
+
+QExpr now supports a second validated signature, `MorphismSignature`, for abstract
+objects and arrows with explicit contexts. The existing `Signature` and Hilbert-space
+APIs retain their behavior. Relations, strategies and representations are separate;
+abstract products have no implicit commutation rule. See [typed maps and abstract
+algebras](typed_algebras.md) for the supported capability contracts, exact matrix
+checks, trusted-rule boundary and remaining analytic limitations.

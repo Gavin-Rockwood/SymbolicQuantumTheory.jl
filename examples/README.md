@@ -4,6 +4,7 @@ Run scripts from the project root with `julia --project=. examples/<name>.jl`.
 
 | Example | Demonstrates |
 | --- | --- |
+| [typed_algebras.jl](typed_algebras.jl) | Typed morphisms, abstract relations, scoped strategies, and checked Pauli matrix representations |
 | [pauli_and_rules.jl](pauli_and_rules.jl) | Pauli products and scoped custom rules |
 | [states_and_traces.jl](states_and_traces.jl) | State overlaps, angular action, and partial traces |
 | [formal_fields.jl](formal_fields.jl) | Bound sums, integrals, and labeled modes |
@@ -68,3 +69,16 @@ The prescribed similarity example takes `H=H0+y*V` and `S=y*S1+y^2*S2`.
 It checks all coefficients through degree three, then verifies Hermiticity and
 fourth-order residual scaling against direct two-level matrix exponentials.
 The notebook places this bridge example between the general series and SW sections.
+
+See [geometric_models.jl](geometric_models.jl) for finite weighted sections and the spin/oscillator model bridge.
+
+[composite_models.jl](composite_models.jl) demonstrates occurrences, duality, sectors and partial trace.
+
+[fock_models.jl](fock_models.jl) demonstrates finite CAR, cutoff boundaries and parity-safe lifts/embeddings.
+
+[typed_calculus.jl](typed_calculus.jl) demonstrates formal series, finite states and shared SW/frame drivers.
+
+- `theory_extensions.jl`: optional theory records, finite algebraic states and
+  lattices, declared smeared fields, checked frame transport, independent locality,
+  and contravariant polynomial/module maps. See the
+  [future roadmap](../docs/development/future_roadmap.md) for unsupported extensions.

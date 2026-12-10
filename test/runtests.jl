@@ -41,3 +41,17 @@ include("operations/mixed_transitions.jl")
 include("perturbation/transitions.jl")
 
 include("series/perturbative_similarity.jl")
+
+include("structure/morphisms.jl")
+include("structure/presentations.jl")
+include("structure/representations.jl")
+
+include("structure/geometry.jl")
+
+include("structure/composites.jl")
+
+include("structure/fock.jl")
+
+include("structure/calculus.jl")
+
+include("structure/theories.jl")

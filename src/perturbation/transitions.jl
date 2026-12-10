@@ -24,6 +24,7 @@ struct TransitionFilter{F,T}
 end
 block_time(f::TransitionFilter)=f.time
 function transition_project(filter::TransitionFilter,x;kwargs...)
+    ismorphism(x) && throw(ArgumentError("legacy transition filters cannot act on typed maps; use an explicit finite block decomposition"))
     ctx=transition_context(filter.occupations,filter.spins;kwargs...)
     out=Dict{Tuple,Any}()
     for (key,c) in transition_terms(x,ctx)
@@ -118,6 +119,7 @@ struct TransitionSolver
     end
 end
 function transition_solve(solver,H0,rhs,decomposition;time=nothing,hbar=1,kwargs...)
+    ismorphism(H0) && throw(ArgumentError("TransitionSolver uses legacy ladder/spin labels; use an explicit finite block decomposition and EigenoperatorSolver"))
     full=decomposition.space;ns=solver.occupations;zs=solver.spins
     normalform_space((H0,rhs,ns...,zs...),full)
     ctx=transition_context(ns,zs;kwargs...)

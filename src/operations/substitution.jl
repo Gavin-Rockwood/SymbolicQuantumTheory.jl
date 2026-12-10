@@ -1,4 +1,5 @@
 function substitute(x::QExpr, replacements::AbstractDict)
+    ismorphism(x) && return morphism_substitute(x,replacements)
     haskey(replacements,x) && return replacements[x]
     if x.atom!==nothing && x.atom.kind===:generator
         d=x.atom.data

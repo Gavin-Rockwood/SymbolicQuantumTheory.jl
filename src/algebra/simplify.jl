@@ -1,11 +1,13 @@
 extended_algebra(spaces,rules)=QAlgebraRules(boundary(spaces),(),Tuple(rules))
 extended_algebra(spaces,rules::QAlgebraRules)=QAlgebraRules(boundary(spaces),rules.constructor_rules,rules.simplify_rules)
 function scope(x)
+    x isa QExpr && ismorphism(x) && return morphism_scope(x)
     found=Set{AbstractSpace}()
     collectscope!(found,x)
     boundary(found)
 end
 function collectscope!(found,x::QExpr)
+    ismorphism(x) && return found # abstract objects are not Hilbert-space supports
     union!(found,x.sig.left); union!(found,x.sig.right)
     for a in x.args; collectscope!(found,a); end
     if x.atom!==nothing && x.atom.kind===:eigenket
@@ -38,6 +40,10 @@ function qwalk(f,x)
     y===nothing ? x : validate_replacement(x,y)
 end
 function simplify(x;extended_algebra=())
+    if x isa QExpr && ismorphism(x)
+        (extended_algebra isa Tuple && isempty(extended_algebra)) || throw(ArgumentError("use an explicit RewriteStrategy with normalform for morphisms"))
+        return morphism_normalform(x)
+    end
     inputscope=scope(x)
     exts=extended_algebra isa QAlgebraRules ? (extended_algebra,) : Tuple(extended_algebra)
     active=filter(a -> all(h -> h in inputscope,a.required),exts)
@@ -81,7 +87,7 @@ function simplify(x;extended_algebra=())
     throw(ArgumentError("simplification did not reach a fixed point in 100 passes"))
 end
 
-structuralkey(x::QExpr)=repr((x.op,x.atom===nothing ? nothing : x.atom.key,map(a -> a isa QExpr ? structuralkey(a) : repr(a),x.args),map(spacekey,x.sig.left),map(spacekey,x.sig.right)))
+structuralkey(x::QExpr)=ismorphism(x) ? repr((x.op,x.atom===nothing ? nothing : x.atom.key,map(a->a isa QExpr ? structuralkey(a) : repr(a),x.args),(mapcontext(x).id,domain(x).key,codomain(x).key))) : repr((x.op,x.atom===nothing ? nothing : x.atom.key,map(a -> a isa QExpr ? structuralkey(a) : repr(a),x.args),map(spacekey,x.sig.left),map(spacekey,x.sig.right)))
 
 function validate_replacement(x,y)
     if x isa QExpr

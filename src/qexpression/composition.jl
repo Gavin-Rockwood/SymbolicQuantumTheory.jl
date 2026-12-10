@@ -6,6 +6,7 @@ function productsig(a::QExpr,b::QExpr)
     Signature((la...,setdiff(lb,c)...),(rb...,setdiff(ra,c)...))
 end
 function product(a::QExpr,b::QExpr)
+    (ismorphism(a) || ismorphism(b)) && return compose(a,b)
     a === IDENTITY && return b
     b === IDENTITY && return a
     sig=productsig(a,b)
