@@ -10,7 +10,7 @@
     @test g*f==compose(g,f)
     @test compose(identitymap(B),f)==f
     @test compose(f,identitymap(A))==f
-    @test normalform((h*g)*f)==normalform(h*(g*f))
+    @test expand((h*g)*f)==expand(h*(g*f))
     @test_throws ArgumentError f*g
     @test_throws ArgumentError f+g
     @test_throws ArgumentError f+zeromap(B,D)
@@ -26,8 +26,8 @@
     @test C!=C2
     @test_throws ArgumentError morphism(:bad,A,MapObject(C2,:A))
     @test_throws ArgumentError f+morphism(:f,MapObject(C2,:A),MapObject(C2,:B))
-    @test normalform(g*(f+f)-2*(g*f)).op===:zero
-    @test normalform((g+g)*f-2*(g*f)).op===:zero
+    @test expand(g*(f+f)-2*(g*f)).op===:zero
+    @test expand((g+g)*f-2*(g*f)).op===:zero
     @test (g*f)'==f'*g'
     @test f''==f
     @test signature(f')==MorphismSignature(B,A)
@@ -38,7 +38,7 @@
     @test_throws ArgumentError partialtrace(identitymap(A),())
     @test exp(identitymap(A)).op===:exp
     @test_throws ArgumentError f^2
-    @test_throws ArgumentError identitymap(A)^(-1)
+    @test identitymap(A)^(-1)==identitymap(A)
     @test scope(g*f)==SymbolicQuantumTheory.morphism_scope(g*f)
     @test Set(scope(g*f))==Set((A,B,D))
     # Merely being a category does not grant addition, zero, dagger or tensor.
@@ -51,7 +51,8 @@
     @test_throws ArgumentError adjoint(u)
     @test_throws ArgumentError tensor(X,Y)
     @test_throws ArgumentError tensorunit(N)
-    @test normalform(u)==u
+    @test_throws ArgumentError exp(morphism(:nonlinear,X,X))
+    @test expand(u)==u
     # Strict monoidal convention supplies associativity/unit, not an implicit swap.
     I=tensorunit(C)
     @test tensor(A,I)==A && tensor(I,A)==A
@@ -67,9 +68,9 @@
     @test domain(tensor(f,g))==tensor(A,B)
     @test tensor(f,identitymap(I))==f
     @test tensor(identitymap(I),f)==f
-    @test normalform(tensor(g,h)*tensor(f,g))==normalform(tensor(g*f,h*g))
+    @test expand(tensor(g,h)*tensor(f,g))==expand(tensor(g*f,h*g))
     @test tensor(f,g)'==tensor(f',g')
-    @test normalform(tensor(f+2*f,g))==normalform(3*tensor(f,g))
+    @test expand(tensor(f+2*f,g))==expand(3*tensor(f,g))
     @test tensor(tensor(f,g),h)==tensor(f,tensor(g,h))
     @test_throws ArgumentError tensor(A,MapObject(C2,:A))
     @variables t
@@ -82,7 +83,7 @@
     @test_throws ArgumentError substitute(f,Dict(f=>operator(:old,HilbertSpace(:old))))
     @test_throws ArgumentError substitute(expr,Dict(t=>f))
     before=(hash(expr),expr.args)
-    normalform(expr)
+    expand(expr)
     @test before==(hash(expr),expr.args)
     for x in (expr,g*f,f',tensor(f,g),identitymap(A),f)
         @test TermInterface.maketerm(QExpr,TermInterface.operation(x),TermInterface.arguments(x),nothing)==x
@@ -91,10 +92,10 @@
     @test occursin("dagger",repr(MIME"text/latex"(),f'))
     @test occursin("otimes",repr(MIME"text/latex"(),tensor(f,g)))
     @test occursin("f",repr(MIME"text/latex"(),QuantumDisplay(f)))
-    @test_throws ArgumentError normalform(expr;max_steps=1)
-    @test_throws ArgumentError normalform((identitymap(A)+f'*f)^3;max_terms=1)
-    @test_throws ArgumentError normalform(expr;max_depth=1)
-    @test_throws ArgumentError normalform(expr;max_steps=true)
-    @test_throws ArgumentError normalform(expr;extended_algebra=QAlgebraRules())
+    @test_throws ArgumentError expand(expr;max_steps=1)
+    @test_throws ArgumentError expand((identitymap(A)+f'*f)^3;max_terms=1)
+    @test_throws ArgumentError expand(expr;max_depth=1)
+    @test_throws ArgumentError expand(expr;max_steps=true)
+    @test_throws ArgumentError expand(expr;extended_algebra=QAlgebraRules())
     @test_throws ArgumentError simplify(expr;extended_algebra=QAlgebraRules())
 end

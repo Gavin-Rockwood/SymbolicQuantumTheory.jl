@@ -1,21 +1,10 @@
 # Future capabilities roadmap
 
-Updated 2026-12-09. This tracks unsupported capabilities separately from the
-[backend migration checklist](migration_progress.md). Phase 8 implements finite
-extension examples; phase 9 still closes the foundational switch. This list is
-not a promise that every proposed theory admits one ordinary bundle realization.
-
-## Next: finish the migration (phase 9)
-
-Audit compatibility and public exports, remove transitional duplication only
-where adapters preserve behavior, check documentation links and saved-expression
-expectations, compare representative performance against the previous backend,
-and write pre-1.0 release notes. Rerun the full tests, examples, and notebook.
-Include rational-frame expressions in the performance comparisons: large free
-polynomial expansion can be expensive; explicitly selected finite reduction is
-the supported alternative for those examples.
-Acceptance: documented supported paths retain their meaning, abstract rules do
-not leak from representations, and regressions are explained or resolved.
+Updated 2026-12-10. This tracks unsupported capabilities separately from the
+[completed backend migration](migration_progress.md). It is not a promise that
+every proposed theory admits one ordinary bundle realization. Compatibility,
+local performance results, and saved-expression limits are tracked in the
+[pre-1.0 release notes](pre_1_0_release_notes.md).
 
 ## Near-term extensions with bounded contracts
 
@@ -30,6 +19,7 @@ not leak from representations, and regressions are explained or resolved.
 | General algebra inclusions and locality on quotient presentations | Injectivity witnesses distinct from relation preservation; diagram and locality compatibility tests | Free-generator renaming inclusions; separately declared ordinary locality |
 | More ring/module capabilities | Localizations, quotients, zero/general/projective modules and noncommutative coefficients each need distinct contracts | Rational polynomials, positive finite free ranks, semilinear maps, explicit restriction/base change |
 | Richer application solvers and device models | Capability-based specialization, unit conventions, reference benchmarks | Existing guarded ladder solvers and finite model drivers; [QuantumDevices analysis](quantumdevices_analysis.md) tracks application gaps |
+| Derive expectations, overlaps, or state representations from arbitrary family relations | Explicit state/representation data, algebra or domain assumptions, and independent comparisons with concrete models | Families declare the formulas or realizations they support through [shared hooks](../src/family_extensions.md). Undeclared state calculations remain formal. |
 
 The occupation-function solvers still reject labeled fields, quadratures without
 explicit ladder conversion, unknown generic operators and custom rewrite rules
@@ -40,7 +30,23 @@ supported finite or ladder capabilities; a symbolic nonzero denominator is not
 an error estimate. Device-calibration integration and validated units/dynamics
 comparisons remain in the linked application roadmap.
 
+Symbolics 7.46.0 with SymbolicUtils 4.51.0 can lose an exact multiplicative
+coefficient when constructing a difference of squared radicals. With real symbolic `x,y`,
+`(2sqrt(2x*y))^2 - sqrt(8x*y)^2` reproduces this in Symbolics alone. Keep
+square-root comparisons unsquared and normalize the exact radicals before
+testing whether their difference vanishes.
+
 ## Geometry and analysis
+
+The [coordinate assignment workflow](../src/coordinate_transformations.md)
+generates local differential-operator substitutions directly, without a
+section model or measure. The hydrogen example rewrites a specified
+Hamiltonian and computes the metric and density when using them. The
+separate local chart API still supports measured sections. Neither API
+automatically builds a global atlas or quantizes a classical model.
+The [coordinate plan](target_space_coordinates_plan.md)
+and [transformation plan](transformation_rewrite_plan.md) track the contract
+and deferred extensions.
 
 Nontrivial bundles need transition maps, cocycle checks, compatible local sections,
 and gluing before they can support actual global calculations. General manifolds,
@@ -71,6 +77,27 @@ interacting continuum QFT, renormalization and causal local nets remain future
 work. A declared CCR or locality relation does not supply any of these structures.
 Acceptance should start with a specified free theory, two-point function,
 representation/domain contract, and independently checked locality and dynamics.
+
+### Deferred classical fields and quantization
+
+Classical Lagrangian mechanics and field theory are a separate extension.
+Start with a configuration bundle $E\to X$ over time or spacetime, where
+classical configurations are sections and their first jets record first
+derivatives. A first-order Lagrangian is a density on the first jet bundle.
+Its action and variation need explicit integration, admissible variations
+and boundary conditions, with acceptance against known Euler–Lagrange
+equations and boundary terms. Target field redefinitions cover the identity
+on $X$ and act on jets by prolongation. Changes of spacetime coordinates
+act on the base as well and are a different operation.
+
+After first-order variation works, add a regular Legendre transform under
+an explicit regularity condition and verify equivalence to the corresponding
+Hamiltonian equations on a reference model. Singular Legendre transforms,
+constraints and gauge reduction are later work. Any bridge from classical
+field theory to QFT must specify the quantization prescription, observables
+or relations, representation and domain assumptions for a chosen model.
+Neither the bundle geometry nor the Legendre transform automatically
+supplies a quantum field theory.
 
 ## Broader categorical and geometric ambitions
 

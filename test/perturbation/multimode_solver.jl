@@ -4,7 +4,7 @@
     a=operators(h1);b=operators(h2);ns=(a.n,b.n);full=(h1,h2)
     F(f)=occupation_function(ns,f)
     blocks=BlockDecomposition(full,A->occupation_diagonal(A,ns))
-    eq(x,y)=normalform(x-y;space=full).op===:zero
+    eq(x,y)=expand(x-y;space=full).op===:zero
     T=a.adag*b.a
     # Symbolic multivariate energy denominators, with exact symbolic validation.
     E=F((x,y)->Δ*x+(K/2)*(x*(x-1)+y*(y-1)))

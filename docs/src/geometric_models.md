@@ -29,7 +29,10 @@ model object. Representations have separate occurrence identity: reuse a
 point, with explicit trivializations. It is a geometric map, not a quantum
 operator; no automatic dagger or pushforward is supplied. Identity maps also work
 on declared continuous bases and bundles. Continuous map evaluation beyond identity,
-transition functions, sheaves and manifold calculations are not implemented.
+transition functions, sheaves and manifold calculations are not implemented
+by these map types. The separate [local chart API](coordinate_transformations.md)
+supports checked coordinate transitions on one physical base, formal scalar
+section representatives, and selected differential actions.
 
 `section_model` describes formal sections with explicit regularity.
 `hilbert_sections` requires a base-compatible positive measure and a fiber pairing.
@@ -74,10 +77,10 @@ remain available through the representation-backed space adapters.
 `OperatorRepresentation(presentation, space, images)` checks defining relations and
 self-adjoint generator declarations using existing symbolic normal forms, then
 `represent(expr, representation)` maps abstract terms to quantum expressions.
-See [the executable example](../../examples/geometric_models.jl).
+See [the typed maps and geometry notebook](../../examples/typed_maps_and_geometry.ipynb).
 An algebra attachment is explicit; there is no universal quantization functor.
 
 This implements the initial geometry and single-space bridge. The [finite composite checkpoint](composite_models.md) now adds occurrences,
 sums/tensors, duality, embeddings, sectors and partial trace. The [finite Fock checkpoint](fock_models.md) supplies CAR, guarded exchange and
-a phase-braid example. General graded contexts and analytic differential operators
-remain subsequent work; general geometric quantization remains outside scope.
+a phase-braid example. The local chart layer does not establish analytic
+operator domains or general geometric quantization.

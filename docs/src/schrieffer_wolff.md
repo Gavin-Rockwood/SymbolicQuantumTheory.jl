@@ -44,7 +44,7 @@ nestings must be retained when `S1` and `S2` do not commute. The returned polyno
 omits higher orders; it does not assert that they vanish. Hermitian `H0,V` and
 anti-Hermitian `S1,S2` give a Hermitian polynomial for real `y`.
 
-The runnable [prescribed similarity example](../../examples/perturbative_similarity.jl)
+The runnable [prescribed similarity example](../../examples/series_and_calculus.ipynb)
 checks these formulas with generic operators and uses a two-level example with
 `H0=3σz/2`, `V=2σx/5+σz/7`, `S1=iσy/3`, and `S2=iσx/5`. Direct matrix
 exponentials verify that halving `y` reduces the cubic approximation's error by
@@ -92,7 +92,7 @@ space, for example:
 oscillator = ContinuousSpace(:oscillator)
 o = operators(oscillator)
 full = (h, oscillator)
-Z = normalform(s.sz; space=full)
+Z = expand(s.sz; space=full)
 blocks = BlockDecomposition(full, A -> (A + Z*A*Z)/2)
 ```
 
@@ -192,7 +192,7 @@ H_{\rm eff}=H_0+\lambda^2g^2\left[\frac{n}{d(n-1)}-\frac{n+1}{d(n)}\right].
 
 The driver also computes a nonzero S₂ to cancel induced two-quantum couplings.
 The transformed drive contains diagonal and two-quantum contributions at first
-order. Both are illustrated in the notebook. Setting K=0 recovers the harmonic
+order. Both are illustrated in the [occupation and multimode notebook](../../examples/occupation_and_multimode.ipynb). Setting K=0 recovers the harmonic
 oscillator displacement and constant energy shift −λ²g²/ω.
 
 ### Operator functions and ordering
@@ -205,7 +205,7 @@ bound coordinate. Functions support adjoints, powers, formal inverses, parameter
 series, number-state action, and native terminal/LaTeX display. Known poles in
 explicit number-state evaluation raise errors.
 
-Explicit `normalform` uses a single-oscillator function/ladder representation
+Explicit `expand` uses a single-oscillator function/ladder representation
 when these nodes occur. It also accepts ordinary polynomial number/ladder terms
 in the same expression. The canonical terms are Lₖ f(n), with
 Lₖ=(a†)ᵏ for k≥0 and Lₖ=a⁻ᵏ for k<0. Thus
@@ -391,7 +391,7 @@ spin = HilbertSpace(:spin; algebra=pauli_algebra())
 o, s = operators(osc), operators(spin)
 full = (osc,spin)
 @variables ω Ω g λ
-H0 = normalform(ω*o.n;space=full) + normalform((Ω/2)*s.sz;space=full)
+H0 = expand(ω*o.n;space=full) + expand((Ω/2)*s.sz;space=full)
 H = H0 + λ*g*(o.a+o.adag)*s.sx
 blocks = transition_blocks(full; occupations=(o.n,), spins=(s.sz,),
     retain = tr -> sum(tr.occupation_changes)+sum(tr.spin_changes)==0)

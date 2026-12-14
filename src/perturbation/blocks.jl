@@ -1,24 +1,4 @@
-# Rational coefficient normalization is important for verifying energy-denominator
-# equations. Quantum ordering remains the responsibility of normalform.
-function sw_scalar(x)
-    x isa Complex && return sw_scalar(real(x))+im*sw_scalar(imag(x))
-    Symbolics.simplify(Symbolics.simplify_fractions(Symbolics.expand(x)))
-end
-sw_scalar_zero(x) = scalarzero(sw_scalar(x))
-
-function sw_normal(x::QExpr,space;kwargs...)
-    value=normalform(x;space,kwargs...)
-    result=zerooperator(space)
-    for term in (value.op===:add ? value.args : (value,))
-        if term.op===:scale
-            result += sw_scalar(term.args[1])*term.args[2]
-        else
-            result += term
-        end
-    end
-    result
-end
-sw_zero(x::QExpr,space;kwargs...) = sw_normal(x,space;kwargs...).op===:zero
+sw_zero(x::QExpr,space;kwargs...) = ordered_coefficient_normalize(x,space;kwargs...).op===:zero
 
 """
     BlockDecomposition(space, diagonal)
@@ -43,12 +23,12 @@ block_time(f)=nothing
 block_apply(f,x;kwargs...)=f(x)
 function block_normal(x,decomposition;kwargs...)
     t=block_time(decomposition.diagonal)
-    t===nothing ? sw_normal(x,decomposition.space;kwargs...) : time_clean(x,t,decomposition.space;kwargs...)
+    t===nothing ? ordered_coefficient_normalize(x,decomposition.space;kwargs...) : time_clean(x,t,decomposition.space;kwargs...)
 end
 function block_value(x,decomposition;kwargs...)
     full=decomposition.space
     if x isa Number
-        return sw_scalar(x)*identityoperator(full)
+        return rational_scalar(x)*identityoperator(full)
     end
     x isa QExpr && isendo(x) && isequal(x.sig,ambient_signature(full)) ||
         throw(ArgumentError("block map must return an endomorphism with the ambient signature"))
@@ -83,8 +63,8 @@ end
 
 function BlockDecomposition(projectors::Tuple;kwargs...)
     isempty(projectors) && throw(ArgumentError("supply at least one projector"))
-    full=normalform_space(projectors,nothing)
-    ps=map(p->sw_normal(p,full;kwargs...),projectors)
+    full=expand_space(projectors,nothing)
+    ps=map(p->ordered_coefficient_normalize(p,full;kwargs...),projectors)
     for (i,p) in enumerate(ps)
         sw_zero(p-adjoint(p),full;kwargs...) && sw_zero(p*p-p,full;kwargs...) ||
             throw(ArgumentError("projector $i is not provably Hermitian and idempotent"))

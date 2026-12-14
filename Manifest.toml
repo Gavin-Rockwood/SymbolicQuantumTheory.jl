@@ -2,7 +2,7 @@
 
 julia_version = "1.13.2"
 manifest_format = "2.1"
-project_hash = "47a6eafd854ecde7da6ea378e04060534bc98a24"
+project_hash = "d60ea544ef8936ddcb1894d36fcd92188fe22305"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -666,7 +666,7 @@ uuid = "19f23fe9-fdab-4a78-91af-e7b7767979c3"
 version = "1.2.2"
 
 [[deps.SymbolicQuantumTheory]]
-deps = ["LaTeXStrings", "Latexify", "LinearAlgebra", "SymbolicUtils", "Symbolics", "TermInterface", "UUIDs"]
+deps = ["LaTeXStrings", "Latexify", "LinearAlgebra", "SpecialFunctions", "SymbolicUtils", "Symbolics", "TermInterface", "UUIDs"]
 path = "."
 uuid = "e9478f29-3415-49ea-bbc4-25a80958427f"
 version = "0.1.0"

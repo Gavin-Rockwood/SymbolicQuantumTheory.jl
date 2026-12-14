@@ -20,34 +20,6 @@ struct SWResult{D}
     hbar::Any
 end
 
-function sw_context(parameter,order,space;max_steps=100000,max_terms=10000,max_depth=256)
-    # Reuse the public series engine's validation, including parameter and budget
-    # contracts. Independent input makes this a cheap validation-only call.
-    power_series(zerooperator(space);parameter,order,max_steps,max_terms,max_depth)
-    ctx=SeriesContext(parameter,0,Int(order),(),max_steps,max_terms,max_depth,0,0,
-        Dict{Any,Vector{Any}}(),true)
-    space isa StateSpaceModel && series_depends(space,ctx) && throw(ArgumentError("parameter-dependent model requires explicit fixed-fiber transport"))
-    ctx
-end
-
-function sw_coefficients(x,parameter,order,space;kwargs...)
-    ctx=sw_context(parameter,order,space;kwargs...)
-    map(c->sw_normal(c,space;kwargs...),series_coefficients(x,ctx))
-end
-
-function sw_reconstruct(coefficients,parameter,space)
-    result=zerooperator(space)
-    for (i,c) in enumerate(coefficients)
-        result += parameter^(i-1)*c
-    end
-    result
-end
-
-function sw_conjugate(H,S,parameter,order,space;kwargs...)
-    polynomial=power_series(exp(S)*H*exp(-S);parameter,order,kwargs...)
-    sw_coefficients(polynomial,parameter,order,space;kwargs...)
-end
-
 """
     schrieffer_wolff(H; parameter, order, decomposition,
                     solver=EigenoperatorSolver(), time=nothing, hbar=1, max_steps=100000,
@@ -73,16 +45,16 @@ function schrieffer_wolff(H::QExpr;parameter,order,decomposition::BlockDecomposi
     limits=(;max_steps,max_terms,max_depth)
     filter_time=block_time(decomposition.diagonal)
     filter_time===nothing || isequal(filter_time,time) || throw(ArgumentError("harmonic transition selection requires the same SW time variable"))
-    ctx=sw_context(parameter,order,full;limits...)
+    ctx=zero_center_series_context(parameter,order,full;limits...)
     time===nothing || frame_parameters(time,parameter,hbar,full;limits...)
-    clean(x)=time===nothing ? sw_normal(x,full;limits...) : time_clean(x,time,full;limits...)
+    clean(x)=time===nothing ? ordered_coefficient_normalize(x,full;limits...) : time_clean(x,time,full;limits...)
     function transformed_coefficients(h,s,n)
-        time===nothing && return sw_conjugate(h,s,parameter,n,full;limits...)
+        time===nothing && return ordered_series_conjugate(h,s,parameter,n,full;limits...)
         p=frame_transform(h,exp(s);time,parameter,order=n,hbar,space=full,limits...)
-        map(clean,sw_coefficients(p,parameter,n,full;limits...))
+        map(clean,ordered_series_coefficients(p,parameter,n,full;limits...))
     end
     original=clean(H)
-    hc=sw_coefficients(original,parameter,order,full;limits...)
+    hc=ordered_series_coefficients(original,parameter,order,full;limits...)
     h0=hc[1]
     identity=identityoperator(full)
     diagonalpart(identity,decomposition;limits...)==identity ||
@@ -98,7 +70,7 @@ function schrieffer_wolff(H::QExpr;parameter,order,decomposition::BlockDecomposi
         throw(ArgumentError("H0 must be block diagonal under the supplied decomposition"))
     # Operate on the retained polynomial; omitted higher input coefficients cannot
     # affect lower orders because the generator has zero constant term.
-    h=sw_reconstruct(hc,parameter,full)
+    h=ordered_series_reconstruct(hc,parameter,full)
     generator=zerooperator(full)
     coefficients=QExpr[]
     conditions=Any[]
@@ -142,8 +114,8 @@ function schrieffer_wolff(H::QExpr;parameter,order,decomposition::BlockDecomposi
         end
     end
     effective=map(c->diagonalpart(c,decomposition;limits...),transformed)
-    hp=sw_reconstruct(transformed,parameter,full)
-    heff=sw_reconstruct(effective,parameter,full)
+    hp=ordered_series_reconstruct(transformed,parameter,full)
+    heff=ordered_series_reconstruct(effective,parameter,full)
     residual=clean(hp-heff)
     SWResult(generator,hp,heff,residual,Tuple(coefficients),parameter,Int(order),
         decomposition,Tuple(conditions),time,hbar)
@@ -163,7 +135,7 @@ function transform(A::QExpr,result::SWResult;order=result.order,
         throw(ArgumentError("observable order must be between zero and the calculated generator order"))
     limits=(;max_steps,max_terms,max_depth)
     full=result.decomposition.space
-    input=sw_normal(A,full;limits...)
-    coeffs=sw_conjugate(input,result.generator,result.parameter,order,full;limits...)
-    sw_reconstruct(coeffs,result.parameter,full)
+    input=ordered_coefficient_normalize(A,full;limits...)
+    coeffs=ordered_series_conjugate(input,result.generator,result.parameter,order,full;limits...)
+    ordered_series_reconstruct(coeffs,result.parameter,full)
 end

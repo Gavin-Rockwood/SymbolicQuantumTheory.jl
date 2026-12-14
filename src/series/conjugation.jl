@@ -25,8 +25,8 @@ function series_conjugate_factors(factors,ctx)
     middle=foldl(*,factors[2:end-1])
     middle isa QExpr && isendo(middle) || return nothing
     constant,rest=series_split_exponent(g,ctx)
-    full=normalform_space((g,middle),nothing)
-    embed(v)=normalform(v;space=full,max_steps=ctx.max_steps,max_terms=ctx.max_terms,max_depth=ctx.max_depth)
+    full=expand_space((g,middle),nothing)
+    embed(v)=expand(v;space=full,max_steps=ctx.max_steps,max_terms=ctx.max_terms,max_depth=ctx.max_depth)
     rest=Any[embed(v) for v in rest]
     term=Any[embed(v) for v in series_coefficients(middle,ctx)]
     out=copy(term)

@@ -24,8 +24,13 @@ function series_compute(x,ctx)
         x.atom!==nothing && series_error(ctx,x,"parameter-dependent quantum atom labels/payloads are unsupported")
         if x.op===:occupation
             return Any[rebuild_occupation(x.args[1],c) for c in series_coefficients(x.args[2],ctx)]
+        elseif x.op===:overlap
+            a,b=map(k->series_coefficients(k,ctx),x.args)
+            return Any[foldl(+, (overlap(a[j+1],b[n-j+1]) for j in 0:n)) for n in 0:ctx.order]
+        elseif x.op===:trace
+            return Any[tr(c) for c in series_coefficients(only(x.args),ctx)]
         end
-        x.op===:bound && series_error(ctx,x,"parameter-dependent accumulation bounds/payloads are unsupported")
+        x.op in (:bound,:resolution) && series_error(ctx,x,"parameter-dependent accumulation bounds/payloads are unsupported")
     elseif x isa Complex
         return series_add(series_coefficients(real(x),ctx),
             series_scale(im,series_coefficients(imag(x),ctx),ctx),ctx)
@@ -79,20 +84,43 @@ function series_hidden_quantum(x,ctx)
 end
 
 """
-    power_series(expr; parameter, center=0, order, rules=(),
+    power_series(expr; order, at=nothing, parameter=nothing, center=0, rules=(),
                  max_steps=100000, max_terms=10000, max_depth=256)
 
-Return an ordinary Taylor polynomial through `order` in `(parameter-center)`.
+With no parameter, expand a top-level `exp(argument)`, `sin(argument)`, or
+`cos(argument)` through the given power of the whole argument about zero.
+With a parameter, expand through `order` in `(parameter-center)`.
 Higher terms are omitted, not proven zero; no convergence claim is made.
 The parameter must be an atomic real Symbolics variable and the center a real,
 parameter-independent scalar. Complex coefficients are supported. Symbolic
 reciprocals are conditional on nonzero center denominators. Dependent quantum
-labels, quantum inverses and unproven noncommuting constant exponential splits
-are unsupported. Extend functions with `series_rule` and a call-local `rules` tuple.
+labels and quantum inverses are unsupported. Operator `exp`, `sin`, and `cos`
+use ordered powers. A nonzero constant argument must commute with the retained
+coefficients. Extend functions with `series_rule` and a call-local `rules` tuple.
+
+Pass `at=target` to expand every structurally equal occurrence of that
+subexpression. The expansion options apply to the target alone. An absent
+target leaves the expression unchanged.
 """
-function power_series(x;parameter,center=0,order,rules=(),max_steps=100000,
+function power_series(x;at=nothing,parameter=nothing,center=0,order,rules=(),max_steps=100000,
                       max_terms=10000,max_depth=256)
-    _power_series(x;parameter,center,order,rules,max_steps,max_terms,max_depth,optimize=true)
+    if at!==nothing
+        x isa Union{Number,QExpr} || throw(ArgumentError("expected a scalar or QExpr"))
+        return substitute_selected(x,at) do target
+            power_series(target;parameter,center,order,rules,max_steps,max_terms,max_depth)
+        end
+    end
+    options=(;order,rules,max_steps,max_terms,max_depth,optimize=true)
+    parameter===nothing || return _power_series(x;parameter,center,options...)
+    scalarzero(center) || throw(ArgumentError("a nonzero center requires an explicit parameter"))
+    node=x isa QExpr ? x : SymbolicUtils.unwrap(x)
+    TI.iscall(node) || throw(ArgumentError("argument expansion requires a top-level exp, sin, or cos call"))
+    f=TI.operation(node)
+    f in (exp,sin,cos) || throw(ArgumentError("argument expansion requires a top-level exp, sin, or cos call"))
+    argument=series_unwrap(only(TI.arguments(node)))
+    scale=Symbolics.variable(gensym(:series_argument))
+    polynomial=_power_series(f(scale*argument);parameter=scale,center=0,options...)
+    substitute(polynomial,Dict(scale=>1))
 end
 function _power_series(x;parameter,center=0,order,rules=(),max_steps=100000,
                        max_terms=10000,max_depth=256,optimize=true)

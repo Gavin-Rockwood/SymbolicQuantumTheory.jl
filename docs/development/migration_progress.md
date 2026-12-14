@@ -1,6 +1,6 @@
 # Backend migration progress
 
-Updated 2026-12-09. This is the working checklist for the
+Updated 2026-12-10. This is the working checklist for the
 [full migration plan](bundle_backend_migration.md), not a claim that every proposed
 capability is implemented.
 
@@ -76,22 +76,157 @@ pass. The notebook has 64 executed code cells and 69 aligned LaTeX outputs.
 The established aligned display helper is unchanged. Local documentation links
 and `git diff --check` pass.
 
+## Operator-basis API and presentation
+
+`rewrite(expr; basis=:ladder|:quadrature, space=nothing)` and dictionary
+`substitute` share a one-pass match/rebuild primitive. Original nodes are matched
+before descending; inserted replacements and newly rebuilt parents are not
+matched again. Enclosing operations rerun through their constructors. No extra
+simplification, expansion, normalization, or common-factor extraction runs.
+Bound-index capture avoidance and typed morphism checks remain in substitution.
+
+The quadrature number operator retains `(x^2+p^2-I)/2` because that is its declared
+replacement. `expand` and `simplify` are explicit follow-up calculations.
+This supersedes the earlier normalization/factoring default. `rewrite` has no
+`expand` keyword; only the legacy conversion wrappers retain their historical
+explicit distribution option.
+
+Operator symbols carry hats in plain text and LaTeX. Simple coefficients omit
+redundant parentheses; scalar sums, operator sums, and nested product groupings
+remain explicit. State labels, identity notation, and the notebook's aligned
+display helper are preserved.
+
+- [x] Final one-pass regression and notebook refresh.
+
+Validation: 1,700 assertions across 60 testsets pass, including 21 new one-pass
+checks. The oscillator script and all 65 notebook code cells pass. The 70 math
+outputs (69 aligned) are refreshed; the aligned display helper is unchanged.
+The Hamiltonian example explicitly separates substitution, normalization, and
+scalar simplification, and asserts that its final residual is zero.
+
+## Local simplification and ordered expansion
+
+The sole public polynomial expansion entry point is `expand`; its implementation,
+internal helpers, source/test filenames and maintained callers use the new name.
+There is no compatibility alias for the removed API.
+
+`simplify` now uses one bounded local-rule traversal for both backends. Typed
+morphisms accept scoped `RewriteStrategy` rules, including whole-node trusted
+callbacks, without delegating to polynomial expansion. Scalar cleanup, local
+structural identities, endpoint/presentation checks, cycle detection and work
+limits are retained. `expand` handles distribution, ordered word collection and
+explicit finite realizations. Neither operation promises universal normal ordering.
+
+- [x] Shared local simplification contract and renamed public expansion API.
+- [x] Local strategy, whole-node callback, context rejection and budget tests.
+- [x] Documentation and notebook comparison of local versus expanded expressions.
+- [x] Combined regression: 1,752 assertions across 61 testsets; all 11 example
+  scripts pass. Refreshed all 66 notebook code cells (71 math outputs, including
+  70 aligned outputs); the aligned display helper is unchanged.
+
+### State-action follow-up
+
+Legacy bra and ket actions now participate in ordered expansion without changing
+their endpoints. Shared analytic endomorphism checks still apply to commutators
+and solvers. Local simplification can apply a known powered state action one
+step at a time without distributing general powers. Symbolic imaginary factors
+receive a TeX delimiter, and known unit phases display in exponential form
+without changing their native scalar arithmetic. The two affected notebook
+outputs were refreshed with the aligned helper unchanged.
+
+Verification: 1,789 assertions across 63 testsets pass. The two refreshed
+notebook outputs match their focused executions. `git diff --check` passes.
+
+### Notebook display audit
+
+Scoped operator labels and occupation powers now separate their superscripts,
+and typed and legacy sums share the same sign formatting. All 68 code cells
+were rerun from a clean Julia session and the aligned helper was unchanged.
+KaTeX 0.16.47 and XeLaTeX accepted all 73 math outputs and 178 Markdown math
+fragments. The saved notebook has no traceback outputs. All 1,798 assertions
+across 64 testsets pass, and `git diff --check` is clean.
+
+### Continuous delta arguments
+
+Continuous deltas now keep the measure and an actual scalar difference, so
+coincident position and momentum labels give formal `δ(0)` at construction.
+Substitution preserves the real-valued symbolic delta without evaluating it.
+The notebook's position overlap output was refreshed without changing its cell.
+All 1,813 assertions across 65 testsets pass, and KaTeX and XeLaTeX accept the
+updated notebook math.
+
+### Symbolic function collection
+
+`src/functions/` now owns the public formal `DiracDelta` and `KroneckerDelta`
+heads and their Symbolics integration. Dirac derivatives keep their measure,
+and the legacy `delta` adapter still dispatches according to the measure.
+SpecialFunctions is a direct dependency and uses the existing Symbolics rules.
+The [function guide](../src/symbolic_functions.md) describes the API and extension
+pattern. All 71 notebook code cells ran successfully, and KaTeX and XeLaTeX
+accepted the 74 LaTeX outputs and 182 Markdown math fragments.
+All 1,851 assertions across 67 testsets pass, and `git diff --check` is clean.
+
+### Family ownership
+
+Canonical and bosonic CCR, angular momentum, and Pauli declarations now live
+under `src/families/`. Family-local callbacks supply state actions, expectations,
+and generator notation. The generic occupation and transition solvers use
+opt-in ordered generator roles rather than family names. Public constructors
+and their existing formulas are unchanged. The [family extension guide](../src/family_extensions.md)
+shows how to add a family without touching generic dispatch.
+
+The guide example and all 11 standalone scripts passed. All 71 notebook code
+cells reran successfully, with 74 LaTeX outputs and 182 Markdown fragments
+accepted by KaTeX and XeLaTeX. The notebook's saved sources, outputs, and aligned
+helper were left unchanged. All 1,876 assertions across 70 testsets pass, and
+`git diff --check` is clean.
+
+### Scalar quantum expressions
+
+Complete overlaps and traces now keep a scalar quantum boundary until explicit
+`collapse_scalars`. Sesquilinear simplification and declared resolutions use
+bounded quantum rules; an indexed overlap multiplying a bra stays bra-valued.
+Unresolved legacy overlaps collapse to ordered symbolic `𝕆` calls that retain
+the original states. See the [scalar expression plan](scalar_expressions_plan.md)
+for that checkpoint's scope. The broader reorganization was implemented separately
+and is documented below.
+
+The full architecture suite passed 1,945 assertions across 73 testsets and
+all 11 standalone examples. The subsequent scalar-unit display adjustment
+passed 271 focused assertions across eight testsets. On that final version,
+71 notebook cells executed and KaTeX/XeLaTeX accepted 76 LaTeX outputs and
+182 Markdown math fragments. The symbolic-functions assertion now uses
+explicit collapse, and the new scalar demonstration has its own introduction.
+All other cell sources, IDs, and the aligned display helper were preserved.
+
 ## Next implementation handoff
 
-Phase 9 is next: audit compatibility, public APIs and documentation links; remove
-transitional duplication only where the shared protocol preserves behavior;
-compare performance; document saved-expression limits and pre-1.0 release changes.
-Preserve the package UUID, aligned notebook helper, explicit representation/rule
-boundaries and fixed-fiber/parity guards. Rerun all supported examples and tests.
+[Reorganization and fixes plan](reorganization_plan.md) (2026-12-10) is the
+original ownership map and gate checklist for the phase-9 closeout.
 
-## Remaining checkpoints
+- [x] Plan phase 0. The isolated pre-move snapshot passed 1,948 assertions in
+  73 testsets. Public bindings and representative baseline performance were recorded.
+- [x] Plan phases 1–2. Renamed the operation files, then added algebra-declared
+  basis targets separately. The 169 focused assertions included the one-pass,
+  selector, partial-conversion, unsupported-target, and scalar tests.
+- [x] Plan phases 3–5 integration gate. Realizations, calculus, solver ownership,
+  and affine geometry have been split. The geometric, Fock, typed-calculus, and
+  theory examples passed their independent smoke runs. The complete integrated
+  suite passed 1,969 assertions in 74 testsets.
+- [x] Plan phase 6 closeout. Package UUID and all 235 public name entries
+  match the isolated baseline. All 11 standalone examples and the 71-cell
+  notebook replay passed. KaTeX and XeLaTeX accepted all 76 rendered LaTeX
+  outputs and 182 Markdown math fragments. The checked-in notebook was left untouched.
+  The renamed basis and scalar test paths passed 169 focused assertions.
 
-- [ ] Phase 9: compatibility and API/link audit, transitional cleanup, performance
-  comparisons, refreshed examples/notebook and pre-1.0 release notes.
+## Phase 9 — compatibility, documentation, and release checkpoint (verified)
 
-Unsupported capabilities now have a dedicated [future roadmap](future_roadmap.md),
-including prerequisites, acceptance gates and supported alternatives. They are
-separate from the remaining work needed to complete this backend migration.
+The API and documentation link audit, source cleanup, reproducible
+[matched performance comparison](benchmarks/phase9_results.md), full example and
+notebook validation, and [pre-1.0 release notes](pre_1_0_release_notes.md) are
+complete. This checkpoint records release readiness work, not a published
+version. Unsupported capabilities and their acceptance gates are tracked
+separately in the [future roadmap](future_roadmap.md).
 
 ## Explicit limits retained
 

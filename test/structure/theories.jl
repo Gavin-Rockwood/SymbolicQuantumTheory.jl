@@ -7,7 +7,7 @@ using Symbolics: @variables
     @test state_value(s,identitymap(p.object))==1
     @test state_value(s,x)==0
     @test state_value(s,(identitymap(p.object)+x)'*(identitymap(p.object)+x))==2
-    @test normalform(x*x-identitymap(p.object)).op!==:zero
+    @test expand(x*x-identitymap(p.object)).op!==:zero
     @test_throws ArgumentError AlgebraicState(r,[2 0;0 -1])
     @test_throws ArgumentError AlgebraicState(r,[1 0;0 1])
     t=QuantumTheory(:abstract;algebra=p)
@@ -30,8 +30,8 @@ using Symbolics: @variables
     @test site_model(chain,:a)!=site_model(chain,:b)
     a=lattice_operator(chain,:a,[0 1;1 0]);b=lattice_operator(chain,:b,[1 0;0 -1])
     z=lattice_operator(chain,:a,[1 0;0 -1])
-    @test normalform(commutator(a,b);space=chain.state_model).op===:zero
-    @test normalform(commutator(a,z);space=chain.state_model).op!==:zero
+    @test expand(commutator(a,b);space=chain.state_model).op===:zero
+    @test expand(commutator(a,z);space=chain.state_model).op!==:zero
     @test_throws ArgumentError site_model(chain,:missing)
 end
 @testset "checked transport between fixed finite fibers" begin
@@ -45,9 +45,9 @@ end
     @test codomain(f)==b
     z=finite_map(:Z,b,b,[1 0;0 -1]);ref=pullback(z,f)
     connection=transport_connection(f,t)
-    @test normalform(differentiate(ref,t)-commutator(ref,connection;space=a);space=a).op===:zero
-    @test normalform(transport(ref,f)-z;space=b).op===:zero
-    @test normalform(compose(FiberTransport(b,a,u',u;unitary=true),f).forward-identitymap(a);space=a).op===:zero
+    @test expand(differentiate(ref,t)-commutator(ref,connection;space=a);space=a).op===:zero
+    @test expand(transport(ref,f)-z;space=b).op===:zero
+    @test expand(compose(FiberTransport(b,a,u',u;unitary=true),f).forward-identitymap(a);space=a).op===:zero
     @test_throws ArgumentError FiberTransport(a,b,u,2u')
     @test_throws ArgumentError FiberTransport(a,b,u,u)
     @test_throws ArgumentError transport(z,f)
@@ -63,10 +63,10 @@ end
     @test apply_map(compose(iab,ia),pa.generators.a)==pabc.generators.a
     @test apply_map(identitymap(a),pa.generators.a)==pa.generators.a
     comm=commutator(pab.generators.a,pab.generators.b)
-    @test normalform(comm).op!==:zero
+    @test expand(comm).op!==:zero
     locality=declare_locality(ia,ib)
     strategy=RewriteStrategy(locality.presentation,RelationRewrite(only(locality.relations);leading=pab.generators.b*pab.generators.a))
-    @test normalform(comm;strategy).op===:zero
+    @test expand(comm;strategy).op===:zero
     @test isempty(pab.relations)
     @test_throws ArgumentError declare_locality(ia,ia)
     @test_throws ArgumentError RegionInclusion(ab,abc,AlgebraHomomorphism(pab,pabc,(a=pabc.generators.a,b=pabc.generators.a)))
@@ -79,10 +79,10 @@ end
 @testset "declared smeared test span" begin
     field=SmearedField(:field,(:f,:g),[2 1;1 3])
     q=smear(field,(1,2));p=smear(field,(3,4);kind=:momentum)
-    @test normalform(commutator(q,p)-40im*identitymap(field.algebra.object);strategy=field_strategy(field)).op===:zero
-    @test normalform(commutator(q,p)).op!==:zero
-    @test normalform(commutator(field.q[1],field.q[2]);strategy=field_strategy(field)).op===:zero
-    @test normalform(commutator(field.p[1],field.p[2]);strategy=field_strategy(field)).op===:zero
+    @test expand(commutator(q,p)-40im*identitymap(field.algebra.object);strategy=field_strategy(field)).op===:zero
+    @test expand(commutator(q,p)).op!==:zero
+    @test expand(commutator(field.q[1],field.q[2]);strategy=field_strategy(field)).op===:zero
+    @test expand(commutator(field.p[1],field.p[2]);strategy=field_strategy(field)).op===:zero
     @test q'==q
     @test_throws ArgumentError SmearedField(:bad,(:a,:b),[1 0;0 0])
     @test_throws ArgumentError SmearedField(:bad,(:a,:b),[1 1;0 1])

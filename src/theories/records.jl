@@ -55,7 +55,7 @@ function AlgebraicState(r::MatrixRepresentation,rho::AbstractMatrix;atol=0)
     density(:state,m,rho;atol) # Reuse the explicit finite positivity/normalization checks.
     AlgebraicState(r,FrozenMatrix(rho),atol)
 end
-state_value(s::AlgebraicState,x::QExpr)=finite_coefficient(sw_scalar(LinearAlgebra.tr(materialize(s.density)*represent(x,s.representation))))
+state_value(s::AlgebraicState,x::QExpr)=finite_coefficient(rational_scalar(LinearAlgebra.tr(materialize(s.density)*represent(x,s.representation))))
 
 function lattice_theory(name::Symbol,sites::DiscreteBase,local_model::StateSpaceModel)
     require_finite_basis(local_model)
@@ -91,9 +91,9 @@ function FiberTransport(source::StateSpaceModel,target::StateSpaceModel,forward:
     require_finite_basis(source);require_finite_basis(target)
     ismorphism(forward) && forward.sig==MorphismSignature(source.object,target.object) || throw(ArgumentError("transport forward endpoints differ"))
     ismorphism(inverse) && inverse.sig==MorphismSignature(target.object,source.object) || throw(ArgumentError("transport inverse endpoints differ"))
-    normalform(inverse*forward-identityoperator(source);space=source).op===:zero &&
-        normalform(forward*inverse-identityoperator(target);space=target).op===:zero || throw(ArgumentError("transport maps are not verified inverses"))
-    unitary && !all(sw_scalar_zero,finite_matrix(inverse,target,source)-adjoint(finite_matrix(forward,source,target))) && throw(ArgumentError("transport is not verified unitary"))
+    expand(inverse*forward-identityoperator(source);space=source).op===:zero &&
+        expand(forward*inverse-identityoperator(target);space=target).op===:zero || throw(ArgumentError("transport maps are not verified inverses"))
+    unitary && !all(rational_scalar_zero,finite_matrix(inverse,target,source)-adjoint(finite_matrix(forward,source,target))) && throw(ArgumentError("transport is not verified unitary"))
     FiberTransport(source,target,forward,inverse,unitary)
 end
 domain(t::FiberTransport)=t.source

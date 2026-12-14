@@ -54,9 +54,11 @@ using Latexify: latexify
     @test repr(QuantumDisplay(conj(cross))) == "_p⟨k|q⟩_x"
     @test tex(QuantumDisplay(conj(cross))) == raw"{}_{p}\left\langle k \middle| q \right\rangle_{x}"
     @test isequal(simplify(conj(cross)),overlap(momentum,position))
-    @test cross isa Complex{Num}
-    @test tex(QuantumDisplay(real(cross))) == tex(real(cross))
-    @test tex(QuantumDisplay(imag(cross))) == tex(imag(cross))
+    @test cross isa QExpr && isscalar(cross)
+    native_cross=collapse_scalars(cross)
+    @test native_cross isa Complex{Num}
+    @test tex(QuantumDisplay(real(native_cross))) == tex(real(native_cross))
+    @test tex(QuantumDisplay(imag(native_cross))) == tex(imag(native_cross))
     @test tex(QuantumDisplay(1+2im)) == tex(1+2im)
     @test occursin(raw"{}_{x}\left\langle q \middle| k \right\rangle_{p}",tex(cross*operators(H).n))
     @test (hash(cross),repr(cross)) == cross_before
@@ -71,5 +73,5 @@ using Latexify: latexify
     @test repr(substitute(position,Dict(q=>2))) == "|2⟩_x"
     @test repr(substitute(coherent,Dict(α=>1))) == "|1⟩_coh"
     @test simplify(operators(H).n*number) == number
-    @test !isequal(overlap(number,coherent_state(H,1)),1)
+    @test !isequal(collapse_scalars(overlap(number,coherent_state(H,1))),1)
 end

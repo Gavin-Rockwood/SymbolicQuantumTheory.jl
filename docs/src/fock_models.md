@@ -114,4 +114,4 @@ and show that exchanging twice is not the identity. Ordinary `swapmap` rejects
 that context. This is a finite graded phase construction, not a general anyon
 normalizer or a naturality claim for arbitrary non-degree-preserving maps.
 
-See [fock_models.jl](../../examples/fock_models.jl) for an executable walkthrough.
+See [the composites and Fock notebook](../../examples/composites_and_fock.ipynb) for an executable walkthrough.

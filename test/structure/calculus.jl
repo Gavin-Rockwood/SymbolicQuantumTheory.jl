@@ -7,10 +7,10 @@ import TermInterface
     A=MapObject(C,:A);B=MapObject(C,:B)
     X=morphism(:X,A,A;selfadjoint=true);Y=morphism(:Y,A,A;selfadjoint=true)
     f=morphism(:f,A,B)
-    @test normalform(power_series(exp(λ*X);parameter=λ,order=3)-(identitymap(A)+λ*X+λ^2*X^2/2+λ^3*X^3/6)).op===:zero
-    @test normalform(power_series(exp(λ*X)*Y*exp(-λ*X);parameter=λ,order=2)-(Y+λ*commutator(X,Y)+λ^2*nested_commutator(X,Y,2)/2)).op===:zero
+    @test expand(power_series(exp(λ*X);parameter=λ,order=3)-(identitymap(A)+λ*X+λ^2*X^2/2+λ^3*X^3/6)).op===:zero
+    @test expand(power_series(exp(λ*X)*Y*exp(-λ*X);parameter=λ,order=2)-(Y+λ*commutator(X,Y)+λ^2*nested_commutator(X,Y,2)/2)).op===:zero
     @test_throws ArgumentError power_series(exp(X+λ*Y);parameter=λ,order=2)
-    @test differentiate(t*X*Y+t^2*Y*X,t)==normalform(X*Y+2t*Y*X)
+    @test differentiate(t*X*Y+t^2*Y*X,t)==expand(X*Y+2t*Y*X)
     @test differentiate(t*f,t)==f
     @test power_series((1+λ+λ^3)*f;parameter=λ,order=2)==(1+λ)*f
     @test exp(X)'==exp(X')
@@ -19,13 +19,13 @@ import TermInterface
     N=MapContext(:nonlinear);O=MapObject(N,:O)
     @test_throws ArgumentError exp(morphism(:unknown,O,O))
     tf=tensor((1+λ)*X,(1-λ)*Y)
-    @test normalform(power_series(tf;parameter=λ,order=2)-(1-λ^2)*tensor(X,Y)).op===:zero
-    @test normalform(differentiate(tf,λ)+2λ*tensor(X,Y)).op===:zero
+    @test expand(power_series(tf;parameter=λ,order=2)-(1-λ^2)*tensor(X,Y)).op===:zero
+    @test expand(differentiate(tf,λ)+2λ*tensor(X,Y)).op===:zero
     @test TermInterface.maketerm(QExpr,TermInterface.operation(exp(λ*X)),TermInterface.arguments(exp(λ*X)),nothing)==exp(λ*X)
     @test substitute(exp(λ*X),Dict(λ=>0))==identitymap(A)
     @test occursin("(",repr(λ*(X+Y)))
     @test_throws ArgumentError substitute(X,Dict(X=>morphism(:wrong,B,B)))
-    @test normalform(frame_transform(X,exp(-im*λ*t*X);time=t,parameter=λ,order=2)-(1+λ)*X).op===:zero
+    @test expand(frame_transform(X,exp(-im*λ*t*X);time=t,parameter=λ,order=2)-(1+λ)*X).op===:zero
     @test_throws ArgumentError frame_transform(X,identitymap(B);time=t,parameter=λ,order=1)
     # The parameter may change coefficients, never the construction itself.
     moving=MapObject(C,(:fiber,t),:moving,nothing)
@@ -48,17 +48,20 @@ end
     @variables λ α
     m=finite_hilbert_model(:spin,2)
     X=finite_map(:X,m,m,[0 1;1 0]);Z=finite_map(:Z,m,m,[1 0;0 -1])
-    @test normalform(X^2).op!==:identity
-    @test normalform(X^2;space=m)==identitymap(m.object)
-    @test normalform(X*Z+Z*X;space=m).op===:zero
-    @test normalform(X^2;space=m)==normalform(matrix_unit(m,1,1)+matrix_unit(m,2,2);space=m)
+    @test expand(X^2).op!==:identity
+    @test expand(X^2;space=m)==identitymap(m.object)
+    @test expand(X*Z+Z*X;space=m).op===:zero
+    @test expand(X^2;space=m)==expand(matrix_unit(m,1,1)+matrix_unit(m,2,2);space=m)
     @test matrix_unit(m,1,2)==matrix_unit(m,1,2)
-    @test_throws ArgumentError normalform(X;space=finite_hilbert_model(:spin,2))
-    @test_throws ArgumentError normalform(X;space=m,max_steps=0)
-    @test_throws ArgumentError normalform(X+Z;space=m,max_steps=1)
-    @test_throws ArgumentError normalform(X;space=m,max_terms=1)
+    @test_throws ArgumentError expand(X;space=finite_hilbert_model(:spin,2))
+    @test_throws ArgumentError expand(X;space=m,max_steps=0)
+    @test_throws ArgumentError expand(X+Z;space=m,max_steps=1)
+    @test_throws ArgumentError expand(X;space=m,max_terms=1)
     @test finite_matrix(exp(-im*X),m)≈exp(-im*[0 1;1 0])
     @test_throws ArgumentError finite_matrix(exp(λ*X),m)
+    @test finite_matrix(cos(X),m)≈cos([0 1;1 0])
+    @test finite_matrix(sin(X),m)≈sin([0 1;1 0])
+    @test_throws ArgumentError finite_matrix(cos(λ*X),m)
     @test finite_matrix(substitute(exp(λ*X),Dict(λ=>1)),m)≈exp([0.0 1;1 0])
     k0=ket(:zero,m;amplitudes=(1,0));k1=ket(:one,m;amplitudes=(0,1))
     @test isket(k0;model=m) && isbra(k0';model=m)
@@ -66,17 +69,17 @@ end
     @test normalization(k0;model=m)===true
     @test normalization(2k0;model=m)===false
     @test normalization(λ*k0;model=m)===nothing
-    @test overlap(k0,k1;model=m)==0
-    @test overlap(k0,k0;model=m)==1
+    @test collapse_scalars(overlap(k0,k1;model=m))==0
+    @test collapse_scalars(overlap(k0,k0;model=m))==1
     @test ishermitian(Z;model=m)
-    @test expectation(Z,k0;model=m)==1
-    @test expectation(Z,k1;model=m)==-1
-    @test expectation(X,k0;model=m)==0
+    @test collapse_scalars(expectation(Z,k0;model=m))==1
+    @test collapse_scalars(expectation(Z,k1;model=m))==-1
+    @test collapse_scalars(expectation(X,k0;model=m))==0
     @test signature(expectation(Z,k0))==MorphismSignature(tensor_unit_model(mapcontext(m)).object,tensor_unit_model(mapcontext(m)).object)
     @test all(iszero,finite_matrix(differentiate(λ*k0+λ^2*k1,λ),tensor_unit_model(mapcontext(m)),m)-[1;2λ;;])
-    @test tr(density(k0;model=m);model=m)==1
+    @test collapse_scalars(tr(density(k0;model=m);model=m))==1
     rho=density(:rho,m,[1//2 0;0 1//2])
-    @test tr(rho;model=m)==1
+    @test collapse_scalars(tr(rho;model=m))==1
     @test_throws ArgumentError ket(:bad,m;amplitudes=(1,1))
     @test_throws ArgumentError ket(:bad,m;amplitudes=(1,0,0))
     @test_throws ArgumentError density(:bad,m,[2 0;0 -1])
@@ -84,7 +87,7 @@ end
     @test_throws ArgumentError density(:bad,m,[1 0;0 1])
     @test_throws ArgumentError expectation(Z,k0;model=abstract_hilbert_model(:unknown;dimension=2))
     @test_throws ArgumentError tr(morphism(:unknown,m.object,m.object);model=m)
-    @test normalform(substitute(power_series(exp(λ*X);parameter=λ,order=2),Dict(λ=>α));space=m)==normalform(identitymap(m.object)+α*X+α^2*X^2/2;space=m)
+    @test expand(substitute(power_series(exp(λ*X);parameter=λ,order=2),Dict(λ=>α));space=m)==expand(identitymap(m.object)+α*X+α^2*X^2/2;space=m)
 end
 @testset "typed finite SW, frames and occupation models" begin
     @variables λ t Δ g ω
@@ -92,7 +95,7 @@ end
     X=finite_map(:X,m,m,[0 1;1 0]);Z=finite_map(:Z,m,m,[1 0;0 -1])
     blocks=BlockDecomposition(m;blocks=((1,),(2,)))
     r=schrieffer_wolff(Δ*Z/2+λ*g*X;parameter=λ,order=2,decomposition=blocks)
-    eq(a,b)=normalform(a-b;space=m).op===:zero
+    eq(a,b)=expand(a-b;space=m).op===:zero
     @test eq(r.effective_hamiltonian,Δ*Z/2+λ^2*g^2/Δ*Z)
     @test r.residual.op===:zero
     @test !isempty(r.denominators)
@@ -131,11 +134,11 @@ end
     h0=Δ*(n1-n2)/2
     fb=BlockDecomposition(f;blocks=((1,4),(2,),(3,)))
     fr=schrieffer_wolff(h0+λ*g*hop;parameter=λ,order=2,decomposition=fb)
-    @test normalform(fr.effective_hamiltonian-h0-λ^2*g^2/Δ*(n1-n2);space=f).op===:zero
+    @test expand(fr.effective_hamiltonian-h0-λ^2*g^2/Δ*(n1-n2);space=f).op===:zero
     @test fr.residual.op===:zero
-    @test normalform(occupation_diagonal(hop,f);space=f).op===:zero
+    @test expand(occupation_diagonal(hop,f);space=f).op===:zero
     @test finite_matrix(occupation_function(f,(a,b)->a+b),f)==Diagonal([0,1,1,2])
     @test_throws ArgumentError occupation_function(f,(a,b)->1//(a-b))
     @test_throws ArgumentError tensor(power_series(exp(λ*fock_annihilation(f,1));parameter=λ,order=1),identitymap(f.object))
-    @test_throws ArgumentError normalform(hop;space=f,strategy=:unsupported)
+    @test_throws ArgumentError expand(hop;space=f,strategy=:unsupported)
 end

@@ -5,28 +5,39 @@ This package uses one Julia module with explicit includes and exports. Start wit
 load order and the public API. Each feature has an entry file named after its
 folder; those files explicitly include their implementation files.
 
+See the [2026-12-10 reorganization plan](reorganization_plan.md) for the original
+ownership targets, basis rewrite policy, and staged migration gates. The source
+map below describes the current tree.
+
 ## Source ownership
 
 | Folder | Responsibility | Suggested starting point |
 | --- | --- | --- |
 | `src/algebra/` | Algebra declarations, generator construction, native rules, normalization, and simplification | [`types.jl`](../../src/algebra/types.jl), then [`algebra.jl`](../../src/algebra/algebra.jl) |
-| `src/algebra/algebras/` | Factories and specific operator rules for Pauli, bosonic, canonical, and angular-momentum algebras | [`pauli.jl`](../../src/algebra/algebras/pauli.jl) |
-| `src/structure/` | Initial typed-map kernel, abstract algebra presentations, scoped strategies and finite representations | [`types.jl`](../../src/structure/types.jl), then [`presentations.jl`](../../src/structure/presentations.jl) |
+| `src/structure/` | Typed-map kernel, abstract algebra presentations, homomorphisms and scoped strategies | [`types.jl`](../../src/structure/types.jl), then [`presentations.jl`](../../src/structure/presentations.jl) |
 | `src/spaces/` | Primitive spaces, bundles and fibers, composite spaces, identity, and input/output signatures | [`spaces.jl`](../../src/spaces/spaces.jl) |
+| `src/geometry/` | Bases, measures, bundles, abstract model declarations, rational affine/module geometry and local smooth charts | [`models.jl`](../../src/geometry/models.jl), [`affine.jl`](../../src/geometry/affine/affine.jl), [`smooth.jl`](../../src/geometry/smooth/smooth.jl) |
 | `src/qexpression/` | Shared expression representation, operator constructors, binary composition, arithmetic, scalar bridge, `QuantumDisplay` context, display, and TermInterface | [`QExpr.jl`](../../src/qexpression/QExpr.jl), then [`qexpression.jl`](../../src/qexpression/qexpression.jl) |
 | `src/states/` | Eigenfamily declarations, shared ket construction, normalization, overlaps, contractions, and eigenstate action | [`constructors.jl`](../../src/states/constructors.jl), then [`states.jl`](../../src/states/states.jl) |
-| `src/states/families/` | Angular and canonical family definitions, constraints, specialized state factories, overlaps, and ladder action | [`canonical.jl`](../../src/states/families/canonical.jl) |
-| `src/indices/` | Measures, bound-index identities, deltas, formal accumulations, finite expansion, and binder hygiene | [`indices.jl`](../../src/indices/indices.jl) |
-| `src/operations/` | Operator assumptions, traces, powers/exponentials, expectations, finite distribution, representation conversion, and general substitution | [`operations.jl`](../../src/operations/operations.jl) |
+| `src/families/` | Built-in algebra declarations, state factories and rules, notation, and family-specific physics | [`families.jl`](../../src/families/families.jl), then the family-local entry point, including [oscillator](../../src/families/oscillator/family.jl), [configuration](../../src/families/configuration/family.jl), and the [canonical facade](../../src/families/canonical/family.jl) |
+| `src/indices/` | Bound-index identities, measure-aware delta dispatch, formal accumulations, finite expansion, and binder hygiene | [`indices.jl`](../../src/indices/indices.jl) |
+| `src/functions/` | Package-owned symbolic scalar function constructors and their Symbolics derivative, rebuild, and display rules | [`functions.jl`](../../src/functions/functions.jl) |
+| `src/operations/` | Operator functions, basis rewriting, traces, expectations, substitution, and specialized occupation word algebra | [`operations.jl`](../../src/operations/operations.jl) |
+| `src/representations/` | Explicit finite matrix, Fock and section realizations, including local smooth sections, plus model adapters | [`representations.jl`](../../src/representations/representations.jl) |
 | `src/series/` | Local power series, coefficient rules and general conjugation expansions | [`series.jl`](../../src/series/series.jl) |
-| `src/perturbation/` | Block decomposition, generator solvers, static SW and transformed observables | [`perturbation.jl`](../../src/perturbation/perturbation.jl) |
+| `src/calculus/` | Fixed typing, ordered differentiation, harmonic scalar algebra and unitary frames | [`calculus.jl`](../../src/calculus/calculus.jl) |
+| `src/perturbation/` | Block decomposition, SW driver and static, occupation, mixed and harmonic generator solvers | [`perturbation.jl`](../../src/perturbation/perturbation.jl) |
 
 The algebra declaration files load before spaces, since spaces store an `Algebra`.
-The rewrite engine loads after `QExpr`. Indices load before state families; the
-families use measure conventions. Cross-feature operations load after states. Scalar display hooks load after those
-operations so their function heads are defined. Some
-function bodies reference later-defined functions; those calls happen after the
-module has loaded. Do not replace the explicit include lists with file discovery.
+The rewrite engine loads after `QExpr`. Indices and symbolic functions load
+before the generic state interfaces and families. Shared expressions and model
+interfaces load before concrete representations. Series and calculus load before
+the SW solvers; a few explicit adapters load after both interfaces exist. In
+particular, finite blocks extend the block protocol and finite storage extends
+series dependency checks. The typed tensor interface declares its exchange guard
+early; the Fock representation implements it. Scalar display hooks load last
+so all function heads exist. Runtime forward references across these boundaries
+are intentional. Do not replace explicit include lists with file discovery.
 
 ## State construction
 
@@ -57,7 +68,7 @@ the family-based `ket` method. Both `bra(name, space)` and
 ## Review and validation
 
 Tests mirror source features under `test/algebra`, `test/spaces`,
-`test/qexpression`, `test/states`, `test/indices`, and `test/operations`.
+`test/qexpression`, `test/states`, `test/families`, `test/indices`, `test/functions`, and `test/operations`.
 [`test/runtests.jl`](../../test/runtests.jl) lists all active test files explicitly.
 Some tests intentionally cover a feature boundary, such as space signatures and
 composition, or overlaps and scalar payloads.
@@ -68,28 +79,32 @@ Run the suite from the project root:
 julia --project=. test/runtests.jl
 ```
 
-The six standalone scripts and the notebook remain in [`examples/`](../../examples/).
-See their [guide](../../examples/README.md) for entry points and execution commands.
-User-facing contracts live in [semantics](../src/semantics.md); implementation
+The [example notebook index](../../examples/README.md) gives independent entry
+points for worked calculations and instructions for running them.
+User-facing contracts live in [semantics](../src/semantics.md) and the
+[symbolic functions guide](../src/symbolic_functions.md); implementation
 history and verified scope live in [implementation status](implementation.md).
+The [family extension guide](../src/family_extensions.md) explains the dependency
+boundary, hooks, and family-local tests.
 
 Use lowercase folder names and ordinary function/factory names. Capitalized names
-identify types and their same-named constructors. Type-specific filenames may use
+usually identify types and their same-named constructors, with exceptions such as
+the familiar symbolic `DiracDelta` and `KroneckerDelta` heads. Type-specific filenames may use
 the type's name; use `types.jl` where that would collide with the feature entry
 file on a case-insensitive filesystem. Add public exports deliberately to the
 package entry point. Preserve binary product grouping and validated signatures
 when moving or extending code.
 
-Explicit analytic normalization lives in `src/algebra/normal_forms.jl`. It uses
+Explicit ordered polynomial expansion (`expand`) lives in `src/algebra/expansion.jl`. It uses
 temporary associative words to apply adjacent-product rules and returns ordinary
 `QExpr` objects. `src/operations/commutators.jl` builds commutators on that public
-normalizer. This opt-in operation may reassociate products; ordinary constructors
+expander. This opt-in operation may reassociate products; ordinary constructors
 and displays continue to preserve unrelated binary grouping. Regression tests
 live in the matching algebra and operations test directories.
 
 Power-series expansion lives in `src/series/`: context/dependency and extension
 validation, private coefficient arithmetic, scalar/operator rules, conjugation,
-and the public `power_series` traversal. `src/operations/differentiation.jl` owns
+and the public `power_series` traversal. `src/series/rules/derivative_fallback.jl` owns
 the internal scalar derivative fallback and ordered polynomial quantum derivative.
 Tests are explicitly included from `test/series/power_series.jl`. Start with the
 local power-series section of `docs/src/semantics.md` for contracts and extensions.
@@ -101,23 +116,23 @@ ordinary expressions. Tests live in `test/perturbation/`; public contracts and
 extension examples are in [the SW guide](../src/schrieffer_wolff.md).
 
 Number-operator functions and their single-mode ordered normalization live in
-`src/operations/occupation_functions.jl`; the normal-form entry point dispatches
+`src/operations/occupation/functions.jl`; `expand` dispatches
 there only when an explicit occupation function occurs. The occupation-dependent
-SW solver and its domain conditions live in `src/perturbation/occupation_solver.jl`.
+SW solver and its domain conditions live in `src/perturbation/solvers/occupation.jl`.
 Tests mirror these files in `test/operations/` and `test/perturbation/`.
 
 Multimode occupation binding and vector-shift normalization extend the single-mode
-code in `src/operations/multimode_occupations.jl`. The shared OccupationSolver
-handles scalar or tuple occupations. `src/perturbation/time_dependent.jl` owns
-public differentiation, finite harmonic scalar arithmetic, unitary frame
-transformation, and harmonic implementations of `solve_time_generator`. The SW
-recursion calls that protocol when `time` is supplied. Tests include independent
+code in `src/operations/occupation/multimode.jl`. The shared OccupationSolver
+handles scalar or tuple occupations. `src/calculus/` owns public differentiation,
+finite harmonic scalar arithmetic and unitary frames without depending on SW.
+`src/perturbation/solvers/` implements `solve_time_generator`, which the SW
+recursion calls when `time` is supplied. Tests include independent
 matrix/time-derivative checks as well as comparisons of exponential and polynomial
 representations of the same unitary frame.
 
-`src/operations/mixed_transitions.jl` provides sparse bosonic-shift/Pauli matrix-unit
+`src/operations/occupation/transition_algebra.jl` provides sparse bosonic-shift/Pauli matrix-unit
 arithmetic and reconstructs ordinary expressions in a Pauli basis.
-`src/perturbation/transitions.jl` owns transition descriptors, explicit retained
+`src/perturbation/solvers/transitions.jl` owns transition descriptors, explicit retained
 sector selection, mixed diagonal-energy solvers, and their harmonic extension.
 The existing BlockDecomposition and SW recursion remain the common driver; block
 normalization respects a harmonic selector’s time coordinate. Tests cover exact
@@ -144,6 +159,16 @@ sections and weighted kernel maps. Hilbert/continuous spaces hold explicit
 representations; checked operator realizations connect abstract presentations to
 existing Pauli calculations. Continuous completion and Schwartz domains remain
 declarations. See `docs/src/geometric_models.md` for contracts and limitations.
+
+Local smooth overlaps live in `src/geometry/smooth/`, and scalar section,
+ordered differential and oscillator bridge actions in
+`src/representations/sections/`. Explicit `rewrite` selection and
+same-signature generator changes live in `src/operations/`. The oscillator
+and configuration families have separate hooks, with the legacy canonical
+facade retaining its combined convention. See the
+[public guide](../src/coordinate_transformations.md) and
+[transformation plan](transformation_rewrite_plan.md). Hydrogen is a
+validation example, not a special case in geometry.
 
 ## Finite composite checkpoint (2026-12-09)
 
@@ -175,4 +200,9 @@ mixing are rejected. See [typed calculus](../src/typed_calculus.md) and
 [migration progress](migration_progress.md). Phase 8 now adds optional theory records,
 finite states/lattices, explicit transport, declared fields/locality, and rational
 polynomial/module adapters. See the [extension guide](../src/theory_extensions.md)
-and [future roadmap](future_roadmap.md). Phase 9 is next.
+and [future roadmap](future_roadmap.md). Phase 9 is verified in [migration progress](migration_progress.md).
+
+Local simplification is separate: `src/algebra/simplify.jl` owns the bounded
+fixed-point traversal used by both backends, and
+`src/structure/simplification.jl` supplies typed local structural/relation rules.
+Neither simplifier delegates to polynomial expansion.

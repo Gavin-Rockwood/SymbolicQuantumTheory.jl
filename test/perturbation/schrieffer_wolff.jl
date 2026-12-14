@@ -93,7 +93,7 @@ end
     @variables λ Ω ω g
     h=HilbertSpace(:sw_qubit;algebra=pauli_algebra()); s=operators(h)
     k=ContinuousSpace(:sw_oscillator); o=operators(k); full=(h,k)
-    embed(A)=normalform(A;space=full)
+    embed(A)=expand(A;space=full)
     Z=embed(s.sz)
     d=BlockDecomposition(full,A->(A+Z*A*Z)/2)
     @test signature(diagonalpart(s.sz,d))==signature(Z)

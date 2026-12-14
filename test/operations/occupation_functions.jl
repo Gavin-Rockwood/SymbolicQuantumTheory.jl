@@ -2,7 +2,7 @@
     @variables ω K λ ν
     h=ContinuousSpace(:occupation_rules); o=operators(h)
     F(f)=occupation_function(o.n,f)
-    eq(a,b)=normalform(a-b).op===:zero
+    eq(a,b)=expand(a-b).op===:zero
     f=F(n->1/(ω+K*n))
     @test eq(o.a*f,F(n->1/(ω+K*(n+1)))*o.a)
     @test eq(o.adag*f,F(n->1/(ω+K*(n-1)))*o.adag)
@@ -22,7 +22,7 @@
     # Contractions and associativity across all combinations of ladder direction.
     ladder(k)=k==0 ? identityoperator(h) : (k>0 ? o.adag : o.a)^abs(k)
     for k in -3:3,l in -3:3
-        product=normalform(ladder(k)*ladder(l))
+        product=expand(ladder(k)*ladder(l))
         @test eq(product*F(n->n+2),(ladder(k)*ladder(l))*F(n->n+2))
     end
     @test eq((o.a*f)*(o.adag*F(n->n+2)),o.a*(f*o.adag)*F(n->n+2))
@@ -32,12 +32,12 @@
     @test_throws ArgumentError occupation_function(o.a,n->n)
     @test_throws ArgumentError occupation_function(o.n,n->o.a)
     @test_throws ArgumentError occupation_function(o.n,ν+1,ν)
-    @test_throws ArgumentError normalform(f*o.a;max_steps=1)
-    @test_throws ArgumentError normalform(f*o.a^10;max_terms=0)
+    @test_throws ArgumentError expand(f*o.a;max_steps=1)
+    @test_throws ArgumentError expand(f*o.a^10;max_terms=0)
     @test_throws ArgumentError occupation_diagonal(o.a,o.n;max_depth=0)
     @test_throws ArgumentError occupation_diagonal(identityoperator(HilbertSpace(:other)),o.n)
     generic=operator(:B,h)
-    @test_throws ArgumentError normalform(f*generic)
+    @test_throws ArgumentError expand(f*generic)
     rendered=repr(MIME"text/latex"(),f)
     @test !occursin("occupation",rendered)
     @test occursin("n",rendered)

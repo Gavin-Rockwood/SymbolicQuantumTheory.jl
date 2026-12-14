@@ -71,8 +71,8 @@ using LinearAlgebra: I, kron
     ex=embed(X,AB,1);ey=embed(Y,AB,2)
     @test finite_matrix(ex*ey,AB)==kron([0 1;1 0],[1 2 0;0 1 3;0 0 1])
     @test finite_matrix(ex*ey,AB)==finite_matrix(ey*ex,AB)
-    @test normalform(ex*ey-ey*ex).op===:zero
-    @test normalform(X*Z-Z*X).op!==:zero
+    @test expand(ex*ey-ey*ex).op===:zero
+    @test expand(X*Z-Z*X).op!==:zero
     @test_throws ArgumentError embed(X,AB,2)
     @test_throws ArgumentError finite_matrix(morphism(:unknown,A.object,A.object),A)
     @test_throws ArgumentError finite_map(:bad,A,B,zeros(2,2))
@@ -91,11 +91,11 @@ using LinearAlgebra: I, kron
     @test_throws ArgumentError sector_inclusion(formal)
     @test_throws ArgumentError dual_model(formal)
     # Partial trace has an explicit finite factorization, not just a dimension.
-    @test tr(identitymap(AB.object);model=AB)==6
+    @test collapse_scalars(tr(identitymap(AB.object);model=AB))==6
     @test_throws ArgumentError tr(identitymap(AB.object))
     pt=partialtrace(ex*ey,(2,);model=AB)
     @test finite_matrix(pt,A)==3*[0 1;1 0]
-    @test partialtrace(ex*ey,(1,2);model=AB)==0
+    @test collapse_scalars(partialtrace(ex*ey,(1,2);model=AB))==0
     @test partialtrace(ex*ey,();model=AB)==ex*ey
     @test_throws ArgumentError partialtrace(ex,(2,2);model=AB)
     @test_throws ArgumentError partialtrace(ex,(3,);model=AB)
@@ -122,7 +122,7 @@ end
     @test support_model(h)!=space_model(h)
     @test_throws ArgumentError TensorSpace((h,h))
     @test space_model(TensorSpace(()))==tensor_unit_model(ordinary_tensor_context())
-    @test tr(identityoperator(pair))==4
+    @test collapse_scalars(tr(identityoperator(pair)))==4
     @test partialtrace(identityoperator(pair),(copy,))==2identityoperator(h)
     @test state_dimension(space_model(SectorSpace(pair,:charge)))===nothing
     C=MapContext(:bundles;linear=true,dagger=true,monoidal=true,symmetric=true)

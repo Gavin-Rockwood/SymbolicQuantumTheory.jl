@@ -9,8 +9,11 @@ for subsequent work and retained limitations.
 
 `exp(A)` is now a **formal** exponential of a typed endomorphism in a linear
 context. Its existence does not certify analytic convergence or an unbounded
-operator domain. Adjoint still requires a dagger context. Negative powers still
-require an inverse-witness extension and remain rejected.
+operator domain. Adjoint still requires a dagger context. The formal inverse
+is `exp(-A)`, and `simplify` cancels a direct product of the two exponentials.
+This does not require a dagger or a Hermiticity declaration. Negative powers
+of arbitrary maps other than identities and formal exponentials remain
+unsupported.
 
 `power_series` and `differentiate` support central scalar coefficients and ordered
 products on fixed typed objects, including rectangular maps and admissible tensor
@@ -35,12 +38,12 @@ explicit display parentheses.
 ```julia
 model = finite_hilbert_model(:spin, 2)
 X = finite_map(:X, model, model, [0 1; 1 0])
-normalform(X^2)              # retains the formal ordered product
-normalform(X^2; space=model) # identity in this finite realization
+expand(X^2)              # retains the formal ordered product
+expand(X^2; space=model) # identity in this finite realization
 E12 = matrix_unit(model, 1, 2)
 ```
 
-`normalform(...; space=model)` requires a supported finite orthonormal realization
+`expand(...; space=model)` requires a supported finite orthonormal realization
 and matching endpoints. It evaluates the represented matrix and returns an ordinary
 QExpr linear combination of canonical matrix units and scalar coefficients.
 Matrix units have stable identities and compact coordinate metadata. No global
@@ -127,5 +130,5 @@ rule. General symbolic CAR normal ordering, mixed-statistics embeddings, arbitra
 odd graded tensors and unbounded lifts remain unsupported. Finite state/occupation
 operations and solver migration do not weaken phase-6 exchange guards.
 
-See [typed_calculus.jl](../../examples/typed_calculus.jl) for an executable example.
+See [series and calculus](../../examples/series_and_calculus.ipynb) and [static Schrieffer–Wolff](../../examples/schrieffer_wolff.ipynb) for executable examples.
 The next checkpoint is phase 8: theory records and application/extension examples.

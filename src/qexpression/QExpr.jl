@@ -22,7 +22,14 @@ signature(x::QExpr) = x.sig
 isket(x::QExpr;model=nothing) = model===nothing ? (x.sig isa Signature && !isempty(x.sig.left) && isempty(x.sig.right)) : finite_kind(x,model,:isket)
 isbra(x::QExpr;model=nothing) = model===nothing ? (x.sig isa Signature && isempty(x.sig.left) && !isempty(x.sig.right)) : finite_kind(x,model,:isbra)
 isoperator(x::QExpr;model=nothing) = model===nothing ? (x.sig isa Signature && !isempty(x.sig.left) && !isempty(x.sig.right)) : finite_kind(x,model,:isoperator)
-isscalar(x::QExpr;model=nothing) = model===nothing ? (x.sig isa Signature && isempty(x.sig.left) && isempty(x.sig.right)) : finite_kind(x,model,:isscalar)
+islegacy_scalar(x::QExpr) = x.sig isa Signature && isempty(x.sig.left) && isempty(x.sig.right)
+function isscalar(x::QExpr;model=nothing)
+    model!==nothing && return finite_kind(x,model,:isscalar)
+    islegacy_scalar(x) && return true
+    x.sig isa MorphismSignature || return false
+    ctx=x.sig.domain.context
+    ctx.monoidal && x.sig.domain==x.sig.codomain==tensorunit(ctx)
+end
 isendo(x::QExpr) = x.sig isa MorphismSignature ? x.sig.domain==x.sig.codomain : isequal(x.sig.left,x.sig.right)
 Base.isequal(a::QExpr,b::QExpr) = a.op === b.op && isequal(a.args,b.args) && isequal(a.atom,b.atom) && isequal(a.sig,b.sig)
 Base.:(==)(a::QExpr,b::QExpr) = isequal(a,b)

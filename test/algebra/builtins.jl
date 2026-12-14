@@ -9,7 +9,7 @@
  @test simplify(b.adag*b.a)==b.n
  @test simplify(b.a*b.adag)==b.n+identityoperator(F)
  @test adjoint(b.a)==b.adag
- @test simplify(b.n*b.a)==b.a*b.n-b.a
+ @test simplify(b.n*b.a)==b.a*(b.n-identityoperator(F))
  @test isempty(operators(FockSpace(H;statistics=:fermion)))
  @test signature(modeoperators(F,1).a)==signature(modeoperators(F,2).a)==Signature(F,F)
 end

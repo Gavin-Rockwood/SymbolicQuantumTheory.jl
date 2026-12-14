@@ -36,7 +36,7 @@ X = finite_map(:X, left, left, [0 1; 1 0])
 Z = finite_map(:Z, right, right, [1 0; 0 -1])
 XL = embed(X, pair, 1)
 ZR = embed(Z, pair, 2)
-normalform(XL*ZR - ZR*XL) # zero by tensor interchange
+expand(XL*ZR - ZR*XL) # zero by tensor interchange
 finite_matrix(XL*ZR, pair)
 ```
 
@@ -113,5 +113,5 @@ field, and explicit trivializations. They do not infer quantum algebras or ident
 fiberwise sections with a many-body tensor state. Continuous external bundle
 products and nontrivial transition functions are deferred.
 
-See [the executable example](../../examples/composite_models.jl) and
+See [the composites and Fock notebook](../../examples/composites_and_fock.ipynb) and
 [the full migration plan](../development/bundle_backend_migration.md).

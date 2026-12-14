@@ -8,6 +8,14 @@ end
 struct BadSeriesRule end
 SQT.series_rule(::BadSeriesRule,::typeof(tan),args,ctx::SeriesContext)=[ctx.parameter]
 struct DeclineSeriesRule end
+struct RetainSelectedCos{T}
+    target::T
+    calls::Base.RefValue{Int}
+end
+function SQT.series_rule(r::RetainSelectedCos,::typeof(cos),args,ctx::SeriesContext)
+    r.calls[]+=1
+    [r.target; fill(zerooperator(signature(r.target)),ctx.order)]
+end
 
 @testset "power series" begin
     @variables y a z
@@ -15,7 +23,7 @@ struct DeclineSeriesRule end
     A,B,C,D=(operator(s,H) for s in (:A,:B,:C,:D))
     I=identityoperator(H); Z=zerooperator(H)
     ps(x,n=3;c=0,kw...)=power_series(x;parameter=y,center=c,order=n,kw...)
-    eq(a,b)=a isa QExpr ? normalform(a-b).op===:zero : isequal(Symbolics.simplify(Symbolics.expand(a-b)),0)
+    eq(a,b)=a isa QExpr ? expand(a-b).op===:zero : isequal(Symbolics.simplify(Symbolics.expand(a-b)),0)
     @test ps(A)===A
     @test ps(z)===z
     @test ps(7)===7
@@ -62,6 +70,46 @@ struct DeclineSeriesRule end
     @test eq(ps(exp(y*A),2;c=a),exp(a*A)*(I+(y-a)*A+(y-a)^2*A^2/2))
     @test eq(ps(exp(y*A+y^2*B),2),I+y*A+y^2*(B+A^2/2))
     @test eq(ps(exp(A+y*A),1),exp(A)*(I+y*A))
+    @test sin(Z)==Z && cos(Z)==I
+    @test_throws ArgumentError cos(ket(:state,H))
+    @test substitute(cos(A),Dict(A=>B))==cos(B)
+    @test adjoint(sin(A))==sin(adjoint(A))
+    @test eq(ps(sin(y*A+y^2*B),3),y*A+y^2*B-y^3*A^3/6)
+    @test eq(ps(cos(y*A+y^2*B),4),I-y^2*A^2/2-y^3*(A*B+B*A)/2+y^4*(A^4/24-B^2/2))
+    @test eq(power_series(cos(A);order=4),I-A^2/2+A^4/24)
+    @test eq(power_series(sin(A+B);order=3),A+B-(A+B)^3/6)
+    @test eq(power_series(exp(A);order=2),I+A+A^2/2)
+    @test eq(power_series(cos(y^2*A);order=4),I-y^4*A^2/2+y^8*A^4/24)
+    @test eq(ps(cos(y^2*A),4),I-y^4*A^2/2)
+    @test eq(power_series(cos(y);order=4),1-y^2/2+y^4/24)
+    @test_throws ArgumentError power_series(A+B;order=2)
+    @test_throws ArgumentError power_series(cos(A);center=1,order=2)
+    target=cos(y^2*A)
+    outer=(B+C)*target+exp(target)
+    local_series=power_series(target;order=4)
+    @test power_series(outer;at=target,order=4)==(B+C)*local_series+exp(local_series)
+    @test power_series(outer;at=target,parameter=y,order=4)==(B+C)*ps(target,4)+exp(ps(target,4))
+    @test power_series(outer;at=D,order=-1)===outer
+    @test power_series(target;at=target,order=4)==local_series
+    @test eq(power_series(cos(y)*A+exp(y)*B;at=cos(y),order=2),(1-y^2/2)*A+exp(y)*B)
+    @test eq(power_series(exp(cos(y));at=cos(y),order=2),exp(1-y^2/2))
+    calls=Ref(0)
+    @test power_series(outer;at=target,order=4,rules=(RetainSelectedCos(target,calls),))===outer
+    @test calls[]==1
+    m=CountingMeasure(1:2)
+    i=Index(:i,m); q=indexvalue(i)
+    bounded=bound_sum(i,cos(q)*A)
+    @test isequal(power_series(bounded;at=cos(q),order=2),bound_sum(i,(1-q^2/2)*A))
+    scalar_bounded=bound_sum(i,cos(q)+z)
+    @test isequal(power_series(scalar_bounded;at=cos(q),order=2),bound_sum(i,1-q^2/2+z))
+    @test_throws ArgumentError power_series(bound_sum(i,exp(y)+q);
+        at=exp(y),parameter=y,center=q,order=1)
+    @test eq(ps(cos(y*A),2;c=a),cos(a*A)-(y-a)*sin(a*A)*A-(y-a)^2*cos(a*A)*A^2/2)
+    @test eq(ps(sin(A+y*A),1),sin(A)+y*cos(A)*A)
+    @test_throws ArgumentError ps(sin(A+y*B))
+    @test_throws ArgumentError ps(cos(A+y*B))
+    @test eq(ps(cos(A+y*B),0),cos(A))
+    @test eq(differentiate(cos(y*A),y),-A*sin(y*A))
     @test_throws ArgumentError ps(exp(A+y*B))
     @test_throws ArgumentError ps((A+y*B)^(-1))
     @test_throws ArgumentError ps(log(y))
@@ -124,16 +172,16 @@ end
     expr=(B*exp(y*A))*(B*(exp(-y*A)*A))
     p=power_series(expr;parameter=y,order=2)
     q=SQT._power_series(expr;parameter=y,order=2,optimize=false)
-    @test normalform(p-q).op===:zero
+    @test expand(p-q).op===:zero
     # Different supports, including commutators that become typed zero.
     K=HilbertSpace(:other_series)
     C=operator(:C,K)
     p=power_series(exp(y*A)*C*exp(-y*A);parameter=y,order=3)
     @test signature(p)==signature(A*C)
     unmatched=exp(y*A)*B*exp(y*C)
-    @test normalform(power_series(unmatched;parameter=y,order=2)-
+    @test expand(power_series(unmatched;parameter=y,order=2)-
         SQT._power_series(unmatched;parameter=y,order=2,optimize=false)).op===:zero
-    @test normalform(p-normalform(C;space=(H,K))).op===:zero
+    @test expand(p-expand(C;space=(H,K))).op===:zero
     @test_throws ArgumentError power_series(abs(y);parameter=y,order=2)
     @test_throws ArgumentError power_series(sqrt(y);parameter=y,order=2)
 end
@@ -152,10 +200,10 @@ SQT.series_rule(::ParameterSeriesRule,::typeof(tan),args,ctx::SeriesContext)=
     H,K=HilbertSpace(:derivative_series),HilbertSpace(:wrong_signature)
     A,B=operator(:A,H),operator(:B,H)
     ctx=SeriesContext(y,0,2,(),100000,10000,256,0,0,Dict{Any,Vector{Any}}(),true)
-    @test normalform(SQT.series_differentiate((A+y*B)^2,ctx)-
+    @test expand(SQT.ordered_derivative((A+y*B)^2,ctx)-
         (B*(A+y*B)+(A+y*B)*B)).op===:zero
-    @test normalform(SQT.series_differentiate(adjoint((1+im*y)*A),ctx)+im*adjoint(A)).op===:zero
-    @test_throws ArgumentError SQT.series_differentiate(exp(A+y*B),ctx)
+    @test expand(SQT.ordered_derivative(adjoint((1+im*y)*A),ctx)+im*adjoint(A)).op===:zero
+    @test_throws ArgumentError SQT.ordered_derivative(exp(A+y*B),ctx)
     @test_throws ArgumentError power_series(exp(y*A);parameter=y,order=2,
         rules=(WrongSignatureSeriesRule(operator(:K,K)),))
     @test_throws ArgumentError power_series(tan(y);parameter=y,order=2,rules=(ParameterSeriesRule(),))

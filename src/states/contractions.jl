@@ -18,14 +18,18 @@ function state_product(a,b)
         l,r=a.args
         if isket(l) && isbra(r)
             rb=r*b
-            return rb isa QExpr ? l*rb : rb*l
+            return rb isa QExpr && !islegacy_scalar(rb) ? l*rb : rb*l
         end
+    end
+    if isbra(a) && b.op===:mul && isoperator(b)
+        l,r=b.args
+        isket(l) && isbra(r) && isequal(adjoint(a).sig,l.sig) && return (a*l)*r
     end
     if a.op===:mul && b.op===:mul && isoperator(a) && isoperator(b)
         l,r=a.args; u,v=b.args
         if isket(l) && isbra(r) && isket(u) && isbra(v) && isequal(r.sig.right,u.sig.left)
             c=r*u
-            c isa QExpr || return c*(l*v)
+            c isa QExpr && !islegacy_scalar(c) || return c*(l*v)
         end
     end
     nothing

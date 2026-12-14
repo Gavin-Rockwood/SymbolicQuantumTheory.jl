@@ -16,10 +16,10 @@ z = ψ' * φ                                 # unknown complex Symbolics scalar
 @assert H in scope(z)                        # operands retained, no name registry
 ```
 
-Run `julia --project=. test/runtests.jl` and the scripts in `examples/`.
-For an interactive tour, open [the example notebook](examples/SymbolicQuantumTheory.ipynb)
-in Jupyter with an existing IJulia kernel. Start its kernel in `examples/` or the
-repository root and run all cells in order; the first cell activates this project.
+Run the tests with `julia --project=. test/runtests.jl`.
+For interactive examples, choose a topic from the [notebook index](examples/README.md).
+Start an IJulia kernel in the examples directory or repository root and run that
+notebook in order. Its first code cell activates the project.
 Install the project dependencies with `julia --project=. -e 'using Pkg; Pkg.instantiate()'`
 if they are not already available.
 The checked dependency baseline is Symbolics 7.46.0, SymbolicUtils 4.51.0,
@@ -31,14 +31,16 @@ general symbolic positivity proofs, superoperators, full continuum analysis,
 or QuantumDevices migration layer.
 
 For one continuous quantum degree of freedom, use `ContinuousSpace(:oscillator)`.
-Its `operators` supply `a,adag,n,x,p`; `to_ladder` and `to_quadrature` explicitly
-convert representations. Number, generalized position/momentum, and coherent
-states are demonstrated in [the continuous-space example](examples/continuous_space.jl).
+Its `operators` supply `a,adag,n,x,p`; `rewrite(expr; basis=:ladder)` or
+`rewrite(expr; basis=:quadrature)` substitutes the declared operator-basis definitions. Call `expand` separately
+when algebraic reduction is wanted. Number, generalized position/momentum, and coherent
+states are demonstrated in [the continuous-space example](examples/algebra_and_states.ipynb).
 
-Source and tests are organized by feature: `algebra/`, `spaces/`, `qexpression/`,
-`states/`, `indices/`, `operations/`, `series/`, and `perturbation/`. Specific algebras live in
-`src/algebra/algebras/`, and state families in `src/states/families/`. See the
-[project guide](docs/development/project_guide.md) for file ownership and review order.
+Shared source and tests are organized by purpose: `algebra/`, `spaces/`,
+`qexpression/`, `states/`, `indices/`, `operations/`, `series/`, and `perturbation/`.
+Concrete operator and state definitions live together under `src/families/`.
+See the [project guide](docs/development/project_guide.md) for file ownership and
+the [family extension guide](docs/src/family_extensions.md) for adding a family.
 
 Types use capitalized names (`QExpr`, `Algebra`, `HilbertSpace`); factories use
 lowercase names (`operator`, `ket`, `density`, `pauli_algebra`). Both `ket` methods
@@ -76,7 +78,7 @@ for the connection to its transmon–resonator and tunable-coupler dev tutorials
 An initial categorical kernel now supports typed objects and morphisms, abstract
 algebra presentations, explicit rewrite strategies, and checked finite matrix
 representations without creating Hilbert spaces. See [typed maps and abstract
-algebras](docs/src/typed_algebras.md) and the [runnable example](examples/typed_algebras.jl).
+algebras](docs/src/typed_algebras.md) and the [runnable example](examples/typed_maps_and_geometry.ipynb).
 Existing quantum-space APIs retain their behavior; the geometric backend migration
 is not yet implemented.
 
@@ -93,3 +95,7 @@ explicit frame transport, locality and polynomial/module adapters are demonstrat
 in the [theory extension guide](docs/src/theory_extensions.md).
 See the [future capabilities roadmap](docs/development/future_roadmap.md) for
 unsupported features and their prerequisites; phase 9 of the migration remains.
+
+Use `rewrite` or `substitute` for a single replacement pass, `simplify` for local
+identities and scalar cleanup, and `expand` for ordered polynomial expansion and
+collection. These contracts apply to both quantum-space and typed-map expressions.

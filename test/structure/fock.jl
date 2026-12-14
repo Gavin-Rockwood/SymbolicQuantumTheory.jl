@@ -58,8 +58,8 @@ import TermInterface
     b=fock_embed(fock_annihilation(R,1),product,2)
     @test finite_matrix(a,product)==kron(lower,id)
     @test finite_matrix(b,product)==kron(z,lower)
-    @test finite_matrix(normalform(a*b+b*a),product)==zeros(Int,4,4)
-    @test normalform(a*b-b*a).op!==:zero
+    @test finite_matrix(expand(a*b+b*a),product)==zeros(Int,4,4)
+    @test expand(a*b-b*a).op!==:zero
     @test finite_matrix(simplify(a*b+b*a),product)==zeros(Int,4,4)
     @test_throws ArgumentError embed(fock_annihilation(L,1),product,1)
     @test_throws ArgumentError fock_embed(fock_annihilation(L,1)+identitymap(L.object),product,1)
@@ -137,7 +137,7 @@ end
             @test finite_matrix(factor*factor',T)==Matrix{Int}(I,T.dimension,T.dimension)
         else
             @test T.dimension==9 && W.dimension==6
-            @test tr(factor*factor';model=T)==6
+            @test collapse_scalars(tr(factor*factor';model=T))==6
         end
     end
 end

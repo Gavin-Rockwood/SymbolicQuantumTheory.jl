@@ -2,8 +2,8 @@
     @variables ω Ω g λ
     h=ContinuousSpace(:retained_mode);s=HilbertSpace(:retained_spin;algebra=pauli_algebra())
     o=operators(h);σ=operators(s);full=(h,s)
-    embed(a)=normalform(a;space=full)
-    eq(a,b)=normalform(a-b;space=full).op===:zero
+    embed(a)=expand(a;space=full)
+    eq(a,b)=expand(a-b;space=full).op===:zero
     sp=(σ.sx+im*σ.sy)/2;R=o.a*sp;C=o.adag*sp
     H0=embed(ω*o.n)+embed((Ω/2)*σ.sz)
     H=H0+λ*g*(o.a+o.adag)*σ.sx
@@ -112,7 +112,7 @@ end
     a,b,c=map(operators,spaces);ns=(a.n,b.n,c.n)
     F(f)=occupation_function(ns,f)
     H0=F((x,y,z)->ω1*x+ω2*y+ωc*z)
-    embed(x)=normalform(x;space=spaces)
+    embed(x)=expand(x;space=spaces)
     T1=embed(a.adag*c.a);T2=embed(b.adag*c.a);T12=embed(a.adag*b.a)
     V=g1*(T1+T1')+g2*(T2+T2')+J*(T12+T12')
     blocks=transition_blocks(spaces;occupations=ns,retain=tr->tr.occupation_changes[3]==0)
@@ -121,9 +121,9 @@ end
     shift=F((x,y,z)->g1^2/(ω1-ωc)*(x-z)+g2^2/(ω2-ωc)*(y-z))
     mediated=(g1*g2/2)*(1/(ω1-ωc)+1/(ω2-ωc))
     expected=H0+λ*J*(T12+T12')+λ^2*(shift+mediated*(T12+T12'))
-    @test normalform(r.effective_hamiltonian-expected).op===:zero
+    @test expand(r.effective_hamiltonian-expected).op===:zero
     @test r.residual.op===:zero
-    @test normalform(retainedpart(r.effective_hamiltonian,blocks)-r.effective_hamiltonian).op===:zero
+    @test expand(retainedpart(r.effective_hamiltonian,blocks)-r.effective_hamiltonian).op===:zero
     degenerate=schrieffer_wolff(substitute(H0+λ*V,Dict(ω2=>ω1));parameter=λ,order=2,decomposition=blocks,solver)
-    @test normalform(degenerate.effective_hamiltonian-substitute(expected,Dict(ω2=>ω1))).op===:zero
+    @test expand(degenerate.effective_hamiltonian-substitute(expected,Dict(ω2=>ω1))).op===:zero
 end

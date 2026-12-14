@@ -87,7 +87,7 @@ function SmearedField(name::Symbol,labels,pairing::AbstractMatrix)
 end
 function smear(f::SmearedField,coefficients;kind=:field)
     cs=Tuple(coefficients)
-    length(cs)==length(f.labels) && all(c->c isa Number && sw_scalar_zero(imag(c)),cs) || throw(ArgumentError("smeared real fields require one real coefficient per test-span label"))
+    length(cs)==length(f.labels) && all(c->c isa Number && rational_scalar_zero(imag(c)),cs) || throw(ArgumentError("smeared real fields require one real coefficient per test-span label"))
     kind in (:field,:momentum) || throw(ArgumentError("unknown smeared field kind"))
     gens=kind===:field ? f.q : f.p
     foldl(+,(c*g for (c,g) in zip(cs,gens));init=zeromap(f.algebra.object,f.algebra.object))

@@ -40,10 +40,6 @@ Commands (standard Julia installation):
 ```sh
 julia --project=. test/runtests.jl
 julia --project=. -e 'using Pkg; Pkg.test(; allow_reresolve=false)'
-julia --project=. examples/pauli_and_rules.jl
-julia --project=. examples/states_and_traces.jl
-julia --project=. examples/formal_fields.jl
-julia --project=. examples/continuous_space.jl
 ```
 
 The implementation session used `JULIA_DEPOT_PATH=/private/tmp/sqm-depot:$HOME/.julia`
@@ -99,8 +95,8 @@ wavefunctions and completeness relations remain deferred.
 ## Shared algebra and expression layout
 
 `src/algebra/types.jl` defines one `Algebra` representation. The lowercase
-factories in `src/algebra/algebras/` supply Pauli, bosonic, canonical, and angular
-momentum declarations. Generator-product callbacks become native SymbolicUtils
+factories under `src/families/` supply Pauli, bosonic, canonical, and angular
+momentum declarations alongside their state rules and notation. Generator-product callbacks become native SymbolicUtils
 rules guarded by the owning algebra and space; there is no central switch on
 algebra subtypes. Optional callbacks provide eigenfamilies and representation
 conversions. Shared rule storage loads before spaces, while the algebra engine
@@ -127,8 +123,8 @@ endomorphism signatures. False property flags mean unasserted properties.
 
 The source root now contains only the package module. Implementation lives in
 `algebra/`, `spaces/`, `qexpression/`, `states/`, `indices/`, and `operations/`;
-each folder has an explicit entry file. Specific state families live under
-`states/families/`. Tests mirror these features, and public exports are centralized
+each folder has an explicit entry file. Concrete algebras and their state
+families live together under `src/families/`. Tests mirror these features, and public exports are centralized
 in the package module. The [project guide](project_guide.md) maps ownership and
 recommended review entry points.
 
@@ -196,8 +192,9 @@ four example scripts also pass.
 Identities on one boundary factor now display as `I` in both text and LaTeX;
 this includes primitive, continuous, Fock, section, and sector spaces. Explicit
 multi-factor identities retain their qualified blackboard-bold notation. The
-global `IDENTITY` remains unqualified blackboard bold. Domain information remains
-available through `signature`.
+global `IDENTITY` was unqualified blackboard bold at this checkpoint. The later
+[scalar-expression change](../src/scalar_expressions.md) displays the empty
+scalar unit as `1`. Domain information remains available through `signature`.
 
 The demo notebook now includes dedicated identity and eigenstate printing
 examples, including numeric coherent versus number states, qualified bras and
@@ -243,7 +240,7 @@ refreshed (61 LaTeX outputs).
 
 ## Analytic normalization and commutators
 
-Added `normalform`, `commutator`, `anticommutator`, and `nested_commutator` as
+Added `expand`, `commutator`, `anticommutator`, and `nested_commutator` as
 explicit analytic operations on endomorphisms. The normalizer expands polynomial
 expressions into temporary associative ordered words, applies scoped adjacent
 product rules, collects scalar coefficients, and reconstructs ordinary `QExpr`
@@ -322,7 +319,7 @@ it has no parameter, center, or truncation settings. Add it only after the main
 expression API works, using the same implementation path.
 
 Keep algebraic distribution/normalization distinct from Taylor expansion. Do not
-redirect `normalform`, existing `expand=true` representation conversion, or
+redirect `expand`, existing `expand=true` representation conversion, or
 ordinary `exp` construction into power-series evaluation. SW generator solving,
 block elimination, time-dependent frame transformations, and QuantumDevices
 migration are outside this task.
@@ -523,7 +520,7 @@ Cover poles at the center, nonanalytic expansions when detectable, unresolved
 derivative evaluation, and unsupported noncommuting constant exponents. Symbolic
 results are formal local Taylor polynomials, not convergence-radius claims.
 
-Use call-local caching and explicit expansion budgets compatible with normalform's
+Use call-local caching and explicit expansion budgets compatible with expand's
 existing max_steps/max_terms/max_depth conventions where appropriate. Do not build
 huge intermediate expressions only to truncate them afterward. Preserve existing
 scalar assumptions and direct overlap argument ordering, hbar display metadata,
@@ -534,7 +531,7 @@ semantics to make a series test pass.
 
 Suggested source ownership (adapt minimally to existing includes):
 
-    src/operations/differentiation.jl
+    src/series/rules/derivative_fallback.jl
     src/series/series.jl
     src/series/context.jl
     src/series/coefficients.jl
@@ -593,7 +590,7 @@ scalar reciprocal recurrence, call-local caching and expansion budgets. No publi
 series expression hierarchy was introduced. The private coefficient engine and
 separate scalar/exponential rules live in `src/series/`; internal ordered
 polynomial differentiation and the Symbolics fallback live in
-`src/operations/differentiation.jl`.
+`src/series/rules/derivative_fallback.jl`.
 
 The exported extension protocol consists of `series_rule`, `SeriesContext`,
 `series_coefficients`, and `series_depends`. Immutable per-call rule tuples run in
@@ -635,7 +632,7 @@ series, ordered operator coefficients, a conjugation assertion through degree fi
 nonzero-center conjugation, and a derivative-fallback example.
 
 All four example scripts also pass. Their run exposed a stale structural-overlap
-assertion in `examples/states_and_traces.jl`; it now explicitly simplifies both
+assertion in the former states-and-traces script; it now explicitly simplifies both
 sides, matching the existing directed-overlap contract without changing algebra
 or printing behavior.
 
@@ -716,8 +713,8 @@ The next analytic layer uses the existing QExpr/series/SW infrastructure:
    verified Kerr formulas, separated drive corrections, gap conditions and a
    deliberately rejected resonance. Refresh saved math outputs and document scope.
 
-Implementation is in `src/operations/occupation_functions.jl` and
-`src/perturbation/occupation_solver.jl`, with integration into normal forms,
+Implementation is in `src/operations/occupation/functions.jl` and
+`src/perturbation/solvers/occupation.jl`, with integration into normal forms,
 adjoints, inverses, TermInterface reconstruction, substitution, differentiation,
 series, number-state action and native display. The SW recursion is unchanged.
 Known function poles are rejected during explicit evaluation. The initial solver
@@ -809,8 +806,8 @@ can be expensive; scalar simplification cost is not bounded by expansion budgets
 6. Expand the notebook with these comparisons and the three-mode coupler reference;
    document what remains before quantitative analysis of the two real tutorials.
 
-Implementation lives in `src/operations/mixed_transitions.jl` and
-`src/perturbation/transitions.jl`. Existing occupation functions, BlockDecomposition,
+Implementation lives in `src/operations/occupation/transition_algebra.jl` and
+`src/perturbation/solvers/transitions.jl`. Existing occupation functions, BlockDecomposition,
 SWResult, general frames and the order-by-order driver remain the shared expression
 and execution paths. The dev examples were inspected remotely; their expensive
 numerical builds/calibrations were not run and their source repository was not
@@ -840,7 +837,7 @@ calibration fidelity is claimed by these reference models.
 
 ## Prescribed perturbative similarity workflow (2026-12-09)
 
-Added `examples/perturbative_similarity.jl` as a bridge between general series
+Added the prescribed-similarity example as a bridge between general series
 expansion and the existing SW solvers. It prescribes `H=H0+y*V` and
 `S=y*S1+y^2*S2`, computes `exp(S)*H*exp(-S)` through cubic order, and checks the
 result against independently written nested-commutator coefficients. The cubic
@@ -880,9 +877,9 @@ are preserved; the local manifest's package entry was renamed and checked with
 `Pkg.resolve()`.
 
 All imports, qualified extension methods, test aliases, documentation links,
-and notebook bootstrap checks use the new name. The interactive tour is now
-`examples/SymbolicQuantumTheory.ipynb`. The checkout directory keeps its current
-filesystem location; Julia package loading uses the renamed project/module.
+and notebook bootstrap checks use the new name. The then-single interactive
+tour has since been split into [topic notebooks](../../examples/README.md).
+The checkout directory keeps its current filesystem location.
 
 Verification under the new name: **1,015 assertions pass in 38 testsets**,
 all five standalone examples pass, and all **51 notebook code cells** executed
@@ -921,7 +918,7 @@ nine products independently against 2×2 matrices; the canonical example compare
 the two orientations of XP-PX=iI without claiming a finite CCR representation.
 
 The [public guide](../src/typed_algebras.md), new
-[standalone example](../../examples/typed_algebras.jl), and three notebook cells
+[standalone example](../../examples/typed_maps_and_geometry.ipynb), and three notebook cells
 show typed maps, explicit relation orientation, and representation isolation.
 The notebook's aligned result helper is preserved.
 
@@ -989,8 +986,48 @@ mixing are rejected. See [typed calculus](../src/typed_calculus.md) and
 [migration progress](migration_progress.md). Phase 8 now adds optional theory records,
 finite states/lattices, explicit transport, declared fields/locality, and rational
 polynomial/module adapters. See the [extension guide](../src/theory_extensions.md)
-and [future roadmap](future_roadmap.md). Phase 9 is next.
+and [future roadmap](future_roadmap.md). Phase 9 is verified in [migration progress](migration_progress.md).
 
 Phase-7 verification: Validation: 1,549 passing assertions across 51 testsets; all 10 example
 scripts pass. The notebook has 62 executed code cells and 67 aligned LaTeX
 outputs. `git diff --check` passes.
+
+## Local coordinate transformations and family separation (2026-12-10)
+
+The explicit transformation selector on `rewrite` preserves the existing
+operator-basis shorthand and the constructor-only, single-pass contract.
+The oscillator and Cartesian configuration families have independent hooks.
+The legacy canonical defaults retain the combined dimensionless convention.
+An explicit one-pair bridge represents an oscillator on a chosen Cartesian
+coordinate without identifying its state space or inferring units.
+
+The local chart layer keeps one physical base and separate typed section
+carriers, with scoped inverse/metric conditions and explicit densities.
+Chart rewrites transport scalar expressions, local sections, supported
+ordered differential operators and full-patch formal chart integrals.
+The hydrogen example checks Cartesian–spherical kinetic action, orbital
+separation and weighted-to-flat radial action. The layer does not implement
+a global atlas, Hilbert basis changes, general operator domains, or
+quantization. See the [public contract](../src/coordinate_transformations.md)
+and the [implementation checklist](target_space_coordinates_plan.md).
+
+Verification: 2,168 passing assertions across 80 testsets, plus the
+hydrogen and legacy continuous-space examples and the public guide's Julia
+snippets. The notebook was not changed. The documentation links and
+`git diff --check` pass.
+
+## Independent topic notebooks (2026-12-10)
+
+The [example index](../../examples/README.md) now links nine notebooks that
+each run in a fresh Julia session. The hydrogen notebook derives the chart
+measure and angular quantization conditions, checks both orbital differential
+actions on explicit normalized harmonics, and defines its own joint
+eigenfamily. It also checks separation and the regular 1s radial candidate.
+The monolithic tour and standalone scripts are retired. Their worked
+calculations are grouped by topic, and the prescribed-similarity regression
+owns its independent reference calculation under the test tree.
+
+Verification: 2,168 assertions across 80 testsets. The independent notebook
+runs executed 106 code cells and saved 89 LaTeX outputs. KaTeX checked those
+outputs and 304 Markdown math fragments, XeLaTeX compiled the combined
+check, and the aligned result helper remains unchanged in each notebook.

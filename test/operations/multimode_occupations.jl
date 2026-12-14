@@ -3,7 +3,7 @@
     h1=ContinuousSpace(:multi_one);h2=ContinuousSpace(:multi_two)
     a=operators(h1);b=operators(h2); ns=(a.n,b.n); full=(h1,h2)
     F(f)=occupation_function(ns,f)
-    eq(x,y)=normalform(x-y;space=full).op===:zero
+    eq(x,y)=expand(x-y;space=full).op===:zero
     f=F((x,y)->1/(ω+K*x+χ*y))
     @test eq(a.a*f,F((x,y)->1/(ω+K*(x+1)+χ*y))*a.a)
     @test eq(b.adag*f,F((x,y)->1/(ω+K*x+χ*(y-1)))*b.adag)
@@ -22,7 +22,7 @@
     @test eq(substitute(f,Dict(K=>0)),F((x,y)->1/(ω+χ*y)))
     @test eq(power_series(F((x,y)->1/(ω+λ*x*y));parameter=λ,order=2),F((x,y)->1/ω-λ*x*y/ω^2+λ^2*x^2*y^2/ω^3))
     @test eq(occupation_diagonal(a.adag*b.a+F((x,y)->x*y),ns),F((x,y)->x*y))
-    @test signature(normalform(f*a.a))==signature(identityoperator(full))
+    @test signature(expand(f*a.a))==signature(identityoperator(full))
     for k in -2:2,l in -2:2
         A=k<0 ? a.a^(-k) : a.adag^k
         B=l<0 ? b.a^(-l) : b.adag^l
@@ -31,7 +31,7 @@
     @test_throws ArgumentError occupation_function((a.n,a.n),(x,y)->x+y)
     @test_throws ArgumentError occupation_function((),()->1)
     @test_throws ArgumentError occupation_function(ns,(ν,ν),ν)
-    @test_throws ArgumentError normalform(f*operator(:B,h1))
+    @test_throws ArgumentError expand(f*operator(:B,h1))
     @test !occursin("occupation",repr(f))
     @test !occursin("occupation",repr(MIME"text/latex"(),f))
     @test occursin("multi",repr(MIME"text/latex"(),f))

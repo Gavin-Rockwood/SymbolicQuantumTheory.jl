@@ -33,7 +33,7 @@ function Base.:+(a::QExpr,b::QExpr)
     for t in terms
         c,base=t.op===:scale ? t.args : (1,t)
         if !haskey(coeff,base); push!(order,base); coeff[base]=c
-        else; coeff[base]=Symbolics.simplify(coeff[base]+c); end
+        else; coeff[base]=simplify_scalar_coefficient(coeff[base]+c); end
     end
     sort!(order;by=structuralkey)
     out=Tuple(scale(coeff[t],t) for t in order if !scalarzero(coeff[t]))
@@ -54,6 +54,10 @@ function Base.adjoint(x::QExpr)
     ismorphism(x) && return morphism_adjoint(x)
     x===IDENTITY && return x
     x.op===:adjoint && return only(x.args)
+    x.op===:overlap && return overlap(reverse(x.args)...)
+    x.op===:trace && return tr(adjoint(only(x.args)))
+    x.op===:resolution && return x
+    x.op===:bound && return rebuild_bound(x.args[1],x.args[2],adjoint(x.args[3]))
     x.op===:zero && return zerooperator(Signature(x.sig.right,x.sig.left))
     x.op===:identity && return x
     x.op===:scale && return conj(x.args[1])*adjoint(x.args[2])
@@ -61,6 +65,8 @@ function Base.adjoint(x::QExpr)
     x.op===:mul && return adjoint(x.args[2])*adjoint(x.args[1])
     x.op===:power && return adjoint(x.args[1])^x.args[2]
     x.op===:exp && return exp(adjoint(only(x.args)))
+    x.op===:sin && return sin(adjoint(only(x.args)))
+    x.op===:cos && return cos(adjoint(only(x.args)))
     x.op===:occupation && return rebuild_occupation(x.args[1],conj(x.args[2]))
     x.op===:partialtrace && return partialtrace(adjoint(x.args[1]),x.args[2])
     if x.atom!==nothing
@@ -70,6 +76,7 @@ function Base.adjoint(x::QExpr)
     constructor_normalize(raw(:adjoint,(x,),Signature(x.sig.right,x.sig.left)))
 end
 Base.transpose(x::QExpr)=throw(ArgumentError("transpose is not defined; use adjoint"))
+Base.conj(x::QExpr)=isscalar(x) ? adjoint(x) : throw(ArgumentError("quantum conjugation requires a scalar; use adjoint for a map"))
 
 
 identitycoef(x::QExpr)=x===IDENTITY ? 1 : x.op===:scale && x.args[2]===IDENTITY ? x.args[1] : nothing

@@ -3,7 +3,7 @@ import LinearAlgebra
     @variables ω K g λ
     h=ContinuousSpace(:kerr_sw); o=operators(h)
     F(f)=occupation_function(o.n,f)
-    eq(a,b)=normalform(a-b).op===:zero
+    eq(a,b)=expand(a-b).op===:zero
     H0=ω*o.n+(K/2)*o.n*(o.n-1)
     blocks=BlockDecomposition(h,A->occupation_diagonal(A,o.n))
     solver=OccupationSolver(o.n;levels=0:6)
@@ -83,11 +83,11 @@ end
     # is singular here, but every required source and target has finite energy.
     rational=occupation_function(o.n,n->1/(n+1))
     rational_solution=solve_generator(OccupationSolver(o.n),rational,o.a,blocks)
-    @test normalform(commutator(rational,rational_solution.generator)-o.a).op===:zero
+    @test expand(commutator(rational,rational_solution.generator)-o.a).op===:zero
     # The lowering gap vanishes only at n=0, where a annihilates the vacuum.
     safe=occupation_function(o.n,n->n*(n+1)/2)
     sol=solve_generator(OccupationSolver(o.n),safe,o.a,blocks)
     @test length(sol.denominators)==1
     @test sol.denominators[1].shift == -1
-    @test normalform(commutator(safe,sol.generator)-o.a).op===:zero
+    @test expand(commutator(safe,sol.generator)-o.a).op===:zero
 end

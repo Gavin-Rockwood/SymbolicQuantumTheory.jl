@@ -17,7 +17,7 @@ f = morphism(:f,A,B)
 g = morphism(:g,B,D)
 compose(g,f)                 # f first, then g; also written g*f
 identitymap(A)
-normalform(g*(f+f))          # bilinearity, with products kept in order
+expand(g*(f+f))          # bilinearity, with products kept in order
 adjoint(g*f)                # adjoint(f)*adjoint(g)
 tensor(f,g)                 # ordered tensor product, not implicit composition
 ```
@@ -46,7 +46,7 @@ inferred from the monoidal flag. Those capabilities are later migration phases.
 
 `scope` on a typed morphism reports its endpoint and intermediate abstract objects;
 these are not ambient Hilbert-space supports. Ordinary construction preserves binary
-composition grouping; `normalform` may use associativity. Display and TermInterface
+composition grouping; `expand` may use associativity. Display and TermInterface
 reconstruction work on the same QExpr representation. Substitution validates arrow
 endpoints/context and keeps central scalar replacements scalar.
 
@@ -60,8 +60,8 @@ I = identitymap(F.object)
 ccr = AlgebraRelation(X*P-P*X,im*I; label=:CCR)
 Q = with_relations(F,(ccr,))
 strategy = RewriteStrategy(Q,RelationRewrite(ccr; leading=P*X))
-normalform(P*X; strategy)    # X*P - im*I
-normalform(P*X)              # P*X: no relation is selected implicitly
+expand(P*X; strategy)    # X*P - im*I
+expand(P*X)              # P*X: no relation is selected implicitly
 ```
 
 The initial presentation API supports one abstract carrier object, finite named
@@ -82,7 +82,7 @@ coefficients, such as a central hbar, remain supported. Adjoint relations may be
 oriented explicitly; the engine does not automatically complete an ideal or compute
 all consequences of a star presentation.
 
-`normalform` distributes, collects scalar coefficients and rewrites contiguous
+`expand` distributes, collects scalar coefficients and rewrites contiguous
 ordered words. It never swaps atoms solely because their names/supports differ.
 Strategies use defining-relation provenance, and their caches are call-local.
 A cycle or exhausted `max_steps`, `max_terms`, or `max_depth` budget raises an error.
@@ -95,12 +95,14 @@ Existing native SymbolicUtils callbacks can be explicitly adapted:
 using SymbolicUtils: @rule
 callback = @rule (~a * ~b) => (~a == X && ~b == P ? P : nothing)
 trusted = RewriteStrategy(F,TrustedRewrite(callback; provenance=:user_assumption))
-normalform(X*P; strategy=trusted)
+expand(X*P; strategy=trusted)
 ```
 
 This intentionally demonstrates a trusted user assumption, not a consequence of
-CCR. Trusted callbacks are tried on normalized complete words after matching
-relation rules, not used as an automatic subword matching engine. Results must be
+CCR. In `expand`, trusted callbacks are tried on expanded complete words after
+matching relation rules, not used as an automatic subword matching engine.
+In `simplify`, they are tried on existing expression nodes, so they can match a
+whole sum or function without first expanding it. Results must be
 parallel expressions built from declared generators. They cannot silently introduce
 foreign contexts or undeclared atoms. Identity expressions are valid callback inputs.
 A trusted callback can make false mathematical assertions; validation checks typing,
@@ -120,7 +122,7 @@ Matrices are copied into immutable storage, and `represent(expr, representation)
 returns fresh matrix storage. Symbolic matrix validation and general analytic
 operator representations are not part of this milestone.
 
-The [standalone example](../../examples/typed_algebras.jl) constructs all nine Pauli
+The [typed maps and geometry notebook](../../examples/typed_maps_and_geometry.ipynb) constructs all nine Pauli
 products and verifies them against independent 2×2 matrices. No Hilbert object is
 fabricated to declare the algebra. Matrix realization is an explicitly chosen
 finite representation, not a package-wide numerical quantum backend.
@@ -155,7 +157,13 @@ arbitrary categorical proofs, or implement general functors.
 The [typed calculus checkpoint](typed_calculus.md) now supports fixed-object formal
 exponentials, series, derivatives and provable frames. Finite states, traces and
 SW require explicit finite realization data; no analytic trace or positivity is
-inferred from a context alone. `normalform`, `simplify` and commutator operations
+inferred from a context alone. `expand` and commutator operations
 retain the ordered abstract path unless a finite model is explicitly supplied.
-Negative powers still require an inverse-witness extension and raise an error.
-No automatic invertibility or positivity is inferred.
+`simplify` uses local identities and scalar cleanup without general polynomial
+expansion or implicit finite realization. It accepts a scoped `strategy`, just
+as `expand` does. For generic X and Y, `simplify((X+Y)^2)` keeps the square,
+while `expand((X+Y)^2)` distributes the four ordered products.
+Identity maps and formal exponentials of linear endomorphisms are invertible.
+For the latter, `inv(exp(A)) == exp(-A)` and `simplify` cancels the direct
+product in either order. Negative powers of arbitrary typed maps still raise
+an error. No general invertibility or positivity is inferred.

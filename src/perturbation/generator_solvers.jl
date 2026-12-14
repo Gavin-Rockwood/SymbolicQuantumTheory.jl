@@ -31,16 +31,16 @@ function sw_terms(x)
     x.op===:zero && return result
     for term in (x.op===:add ? x.args : (x,))
         c,base=term.op===:scale ? term.args : (1,term)
-        result[base]=sw_scalar(get(result,base,0)+c)
-        sw_scalar_zero(result[base]) && delete!(result,base)
+        result[base]=rational_scalar(get(result,base,0)+c)
+        rational_scalar_zero(result[base]) && delete!(result,base)
     end
     result
 end
 
 function sw_condition!(conditions,value;reason="denominator")
     value isa Number || throw(ArgumentError("$reason must be scalar"))
-    value=sw_scalar(value)
-    sw_scalar_zero(value) && throw(ArgumentError("zero $reason: resonant terms cannot be eliminated; retain them in a block"))
+    value=rational_scalar(value)
+    rational_scalar_zero(value) && throw(ArgumentError("zero $reason: resonant terms cannot be eliminated; retain them in a block"))
     raw=SymbolicUtils.unwrap(value)
     concrete = value isa Symbolics.Num ?
         (SymbolicUtils.isconst(raw) ? SymbolicUtils.unwrap_const(raw) : nothing) :
@@ -68,7 +68,7 @@ function sw_coordinates(columns,rhs,conditions)
     nextrow=1
     for col in 1:n
         nextrow>m && break
-        available=[i for i in nextrow:m if !sw_scalar_zero(matrix[i,col])]
+        available=[i for i in nextrow:m if !rational_scalar_zero(matrix[i,col])]
         isempty(available) && continue
         pivot=first(available)
         if pivot!=nextrow
@@ -76,20 +76,20 @@ function sw_coordinates(columns,rhs,conditions)
             values[nextrow],values[pivot]=values[pivot],values[nextrow]
         end
         divisor=sw_condition!(conditions,matrix[nextrow,col];reason="basis pivot")
-        matrix[nextrow,:]=Any[sw_scalar(v*exactinv(divisor)) for v in matrix[nextrow,:]]
-        values[nextrow]=sw_scalar(values[nextrow]*exactinv(divisor))
+        matrix[nextrow,:]=Any[rational_scalar(v*exactinv(divisor)) for v in matrix[nextrow,:]]
+        values[nextrow]=rational_scalar(values[nextrow]*exactinv(divisor))
         for i in 1:m
             i==nextrow && continue
             factor=matrix[i,col]
-            sw_scalar_zero(factor) && continue
-            matrix[i,:]=Any[sw_scalar(matrix[i,j]-factor*matrix[nextrow,j]) for j in 1:n]
-            values[i]=sw_scalar(values[i]-factor*values[nextrow])
+            rational_scalar_zero(factor) && continue
+            matrix[i,:]=Any[rational_scalar(matrix[i,j]-factor*matrix[nextrow,j]) for j in 1:n]
+            values[i]=rational_scalar(values[i]-factor*values[nextrow])
         end
         push!(pivots,nextrow=>col)
         nextrow+=1
     end
     for i in 1:m
-        all(sw_scalar_zero,matrix[i,:]) && !sw_scalar_zero(values[i]) &&
+        all(rational_scalar_zero,matrix[i,:]) && !rational_scalar_zero(values[i]) &&
             throw(ArgumentError("eliminated term $(rows[i]) is outside the eigenoperator span; extend the solver basis"))
     end
     result=Any[0 for _ in 1:n]
@@ -115,7 +115,7 @@ end
 function solve_generator(solver::EigenoperatorSolver,H0::QExpr,rhs::QExpr,
                          decomposition::BlockDecomposition;kwargs...)
     full=decomposition.space
-    clean(x)=sw_normal(x,full;kwargs...)
+    clean(x)=ordered_coefficient_normalize(x,full;kwargs...)
     remainder=clean(rhs)
     remainder.op===:zero && return GeneratorSolution(remainder)
     entries=solver.pairs
@@ -139,15 +139,15 @@ function solve_generator(solver::EigenoperatorSolver,H0::QExpr,rhs::QExpr,
             throw(ArgumentError("declared eigenoperator does not satisfy [H0,T]=gap*T: $operator"))
         diagonalpart(op,decomposition;kwargs...).op===:zero ||
             throw(ArgumentError("eigenoperator must belong to the eliminated sector: $operator"))
-        push!(operators,op);push!(gaps,sw_scalar(gap))
+        push!(operators,op);push!(gaps,rational_scalar(gap))
     end
     conditions=Any[]
     coefficients=sw_coordinates(sw_terms.(operators),sw_terms(remainder),conditions)
     result=zerooperator(full)
     for (coefficient,op,gap) in zip(coefficients,operators,gaps)
-        sw_scalar_zero(coefficient) && continue
+        rational_scalar_zero(coefficient) && continue
         denominator=sw_condition!(conditions,gap;reason="transition gap")
-        result += sw_scalar(coefficient*exactinv(denominator))*op
+        result += rational_scalar(coefficient*exactinv(denominator))*op
     end
     GeneratorSolution(clean(result);denominators=conditions)
 end

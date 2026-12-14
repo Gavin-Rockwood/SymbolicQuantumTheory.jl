@@ -74,7 +74,7 @@ end
 function morphism_insert!(poly,word,c,w)
     morphism_tick!(w)
     length(word)<=w.max_steps || throw(ArgumentError("morphism word exceeds work budget"))
-    c=Symbolics.simplify(get(poly,word,0)+c)
+    c=simplify_scalar_coefficient(get(poly,word,0)+c)
     scalarzero(c) ? delete!(poly,word) : (poly[word]=c)
     length(poly)<=w.max_terms || throw(ArgumentError("morphism normalization exceeded max_terms"))
     poly
@@ -135,7 +135,7 @@ end
 function morphism_reconstruct(poly,sig,w)
     terms=QExpr[]
     for word in sort!(collect(keys(poly));by=word->repr(map(structuralkey,word)))
-        c=Symbolics.simplify(poly[word]);scalarzero(c) && continue
+        c=simplify_scalar_coefficient(poly[word]);scalarzero(c) && continue
         term=isempty(word) ? identitymap(sig.domain) : foldl(compose,word)
         term.sig==sig || throw(ArgumentError("normalization changed morphism endpoints"))
         push!(terms,scalarone(c) ? term : c*term)
@@ -251,15 +251,10 @@ function morphism_structural(x,w,depth=0)
     isempty(x.args) && return x
     args=map(a->a isa QExpr ? morphism_structural(a,w,depth+1) : a,x.args)
     y=TI.maketerm(QExpr,TI.operation(x),args,nothing)
-    if y.op===:mul && all(a->a.op===:tensor,y.args)
-        a,b=y.args
-        if length(a.args)==length(b.args) && all(domain(f)==codomain(g) for (f,g) in zip(a.args,b.args))
-            return foldl(tensor,Tuple(compose(f,g) for (f,g) in zip(a.args,b.args)))
-        end
-    end
-    y
+    reduced=morphism_structural_reduction(y)
+    reduced===nothing ? y : reduced
 end
-function morphism_normalform(x;strategy=nothing,max_steps=100000,max_terms=10000,max_depth=256)
+function morphism_expand(x;strategy=nothing,max_steps=100000,max_terms=10000,max_depth=256)
     w=morphism_work(max_steps,max_terms,max_depth)
     strategy===nothing || (strategy isa RewriteStrategy ? presentation_check(x,strategy.presentation) :
         throw(ArgumentError("strategy must be a RewriteStrategy")))

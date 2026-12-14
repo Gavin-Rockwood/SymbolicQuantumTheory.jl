@@ -7,7 +7,7 @@ supplies its presentation and must match a supplied finite model's dimension.
 Mechanics distinguishes the history base from the configuration base. An
 algebra-first theory can omit both geometry and a state-space model.
 
-See the executable [theory examples](../../examples/theory_extensions.jl) and
+See the executable [theory examples](../../examples/theory_extensions.ipynb) and
 [future roadmap](../development/future_roadmap.md) for scope and deferred work.
 
 ## Finite states and lattice systems

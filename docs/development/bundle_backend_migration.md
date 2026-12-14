@@ -107,7 +107,7 @@ rerun the suite or alter runtime behavior.
 | `src/algebra/generators.jl` | Generator identity includes `spacekey`, name, and mode label | Separate abstract presentation generators from their represented generators and supports |
 | `src/states/EigenFamily.jl`, `constructors.jl` | State families and atoms refer directly to spaces | Preserve state identity while validating new represented-space capabilities |
 | `src/indices/` | Separate formal counting/continuous measures, indices and deltas | Connect bound domains to geometry without confusing symbolic measures with analytic certificates |
-| `src/algebra/normal_forms.jl` and occupation/mixed normalizers | Independent supports may be reordered | Require declared tensor structure for exchange; reject unsupported graded/braided paths |
+| `src/algebra/expansion.jl` and occupation/mixed normalizers | Independent supports may be reordered | Require declared tensor structure for exchange; reject unsupported graded/braided paths |
 | `src/series/`, `src/perturbation/` | Depend on signatures, supports, generator structure and ambient embedding | Adapt through protocols; keep mathematical algorithms wherever possible |
 | `src/qexpression/` display files | Inspect concrete space types and fields | Render through stable queries, retaining current notation by default |
 

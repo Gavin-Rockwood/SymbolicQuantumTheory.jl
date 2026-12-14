@@ -3,6 +3,8 @@ function cheap_normalize(x::QExpr)
     a,b=x.args
     a.op===:scale && return a.args[1]*(a.args[2]*b)
     b.op===:scale && return b.args[1]*(a*b.args[2])
+    central=central_product(a,b)
+    central===nothing || return central
     contraction=state_product(a,b)
     contraction===nothing || return contraction
     x
@@ -41,6 +43,8 @@ end
 
 function builtin_product(a,b)
     (a isa QExpr && b isa QExpr) || return nothing
+    inverse=exponential_inverse_product(a,b)
+    inverse===nothing || return inverse
     if isbra(a) && isoperator(b)
         action=eigen_action(adjoint(b),adjoint(a))
         action===nothing || return adjoint(action)

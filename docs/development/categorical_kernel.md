@@ -60,7 +60,7 @@ to the source presentation. Matrices are frozen on input and copied on output.
   dagger/tensor, substitution, scope and rendering.
 - `src/structure/presentations.jl`: relation/presentation records, strategy provenance,
   ordered polynomial work storage and bounded normalization.
-- `src/structure/representations.jl`: checked finite matrix representations, algebra
+- `src/representations/finite/matrix_representation.jl` and `src/structure/homomorphisms.jl`: checked finite matrix representations, algebra
   homomorphisms, and their supported composition.
 
 Expression-level files load after QExpr; names of later generic operations appear
@@ -83,7 +83,7 @@ composition and nonfaithful representations. Existing tests remain the check tha
 introducing a second signature type does not alter represented quantum calculations.
 
 See the [public guide](../src/typed_algebras.md) and
-[runnable example](../../examples/typed_algebras.jl). The notebook introduces the
+[runnable example](../../examples/typed_maps_and_geometry.ipynb). The notebook introduces the
 new kernel before its existing spin example and retains the aligned result helper.
 
 ## Limits and next checkpoint

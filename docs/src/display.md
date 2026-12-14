@@ -21,10 +21,26 @@ latexify(expr; env=:raw)              # LaTeX fragment for embedding/export
 repr(MIME"text/latex"(), expr)         # notebook math representation
 ```
 
+Named operators and generators carry hats in both LaTeX and terminal output:
+`Â`, `â†`, and `σ̂x` correspond to $\hat A$, $\hat a^\dagger$, and
+$\hat\sigma_x$. In LaTeX, a multi-letter base uses `\widehat`, as in
+$\widehat{AB}_i$. Subscripts, dagger markers, powers, mode labels, and space
+labels remain outside the accent. For example, `n_charge` displays as
+$\hat{n}_{\mathrm{charge}}$. Abstract typed endomorphisms also carry hats; general arrows
+between distinct objects retain their map notation. State labels, scalar
+parameters, and space names are not hatted. The identity keeps its distinct
+$\mathbb I$ notation.
+
+Scalar coefficients use parentheses only when their precedence requires them.
+For example, `2A`, `A/2`, and `2im*A` display as $2\hat A$,
+$\tfrac12\hat A$, and $2i\hat A$; `(1+2im)*A` displays as
+$(1+2i)\hat A$. Symbolic sums such as `(α+β)*A` and operator sums remain grouped.
+These are rendering choices, not algebraic rewrites.
+
 For a generic `A`, `B`, and `C` on the same space, terminal output includes
-`A * |ψ⟩`, `(A * B) * C`, and `A * (B * C)`. The two product groupings remain
+`Â * |ψ⟩`, `(Â * B̂) * Ĉ`, and `Â * (B̂ * Ĉ)`. The two product groupings remain
 visibly different. Repeated identical operator factors display as powers, so
-`p*p` constructs `p^2`. Expansion distributes sums while retaining powers of
+`p*p` constructs `p^2`, displayed as `p̂^2`. Expansion distributes sums while retaining powers of
 repeated factors: `(x+p)^2` expands to `x^2 + x*p + p*x + p^2`. Mixed products
 retain their order and grouping.
 Independent state factors use tensor-product notation; independent operator
@@ -33,14 +49,12 @@ kets, labeled generators, adjoints, sums, scaling, powers, exponentials, typed
 identities, partial traces, and formal sums/integrals. Zero is displayed as `0`;
 use `signature` to inspect its retained boundary information.
 
-`QuantumDisplay(position' * momentum)` renders a complete formal overlap in its
-requested bra–ket order. Overlaps store a directed complex-valued call without
-sorting their arguments. Explicit conjugation is displayed with the two states
-swapped. The same notation is used for bare overlap coefficients in
-quantum expressions. Explicit `real` and `imag` operations remain explicit, and
-native `Complex{Num}` arithmetic and its standalone Symbolics printer are unchanged.
-The demo notebook's labeled-result helper applies this scalar display view
-automatically.
+`position' * momentum` renders directly in its requested bra–ket order as a
+scalar quantum expression. Conjugation swaps its operands. Collapsed unresolved
+overlaps display as `𝕆(q | k)` through `QuantumDisplay`. For an unwrapped native
+`Complex{Num}`, Symbolics/Latexify still controls real/imaginary formatting.
+Explicit `real` and `imag` projections remain explicit. The notebook's labeled
+result helper already uses the package view for native scalars.
 
 The exported `hbar` scalar prints as `ℏ` in text and `\hbar` in LaTeX, including
 inside coefficients and powers. Its symbolic name remains `hbar`, and substitution
@@ -75,13 +89,14 @@ SymbolicUtils 4.51.0 APIs. Test them before broadening those dependency versions
 
 ## Identity notation
 
-Every identity displays as `𝕀` in text and $\mathbb{I}$ in LaTeX, without a
-space label. This applies to the global `IDENTITY`, single-space identities, and
-identities over explicit tensor factors. In composite expressions, untouched identity factors are omitted in compact
-display; explicit display retains them as $A\otimes\mathbb{I}$.
+An identity on a nonempty legacy space displays as `𝕀` in text and
+$\mathbb{I}$ in LaTeX, without a space label. The empty-boundary scalar unit
+displays as `1`, and a scaled scalar unit displays as just its coefficient.
+In composite expressions, untouched identity factors are omitted in compact
+display; explicit display retains them as $\hat{A}\otimes\mathbb{I}$.
 
 The display does not change the operator's domain: use `signature` to inspect its
-input and output spaces. Ordinary operators named `I` still display as `I`, and
+input and output spaces. Ordinary operators named `I` display as `Î`, and
 typed zeros display as `0`. Identity multiplication and traces retain their
 existing semantics.
 
@@ -104,8 +119,8 @@ separate from the notation used to identify their family.
 The coherent qualifier is retained for numeric amplitudes, so the coherent state
 `|1⟩_coh` differs visibly from the number state `|1⟩`. Bras place their qualifier
 on the left (`_x⟨q|`). Formal overlaps retain each side's qualifier, for example
-${}_x\langle q\mid k\rangle_p$, including when Symbolics displays real/imaginary
-parts or a conjugate of the overlap.
+${}_x\langle q\mid k\rangle_p$. Explicit scalar collapse changes the notation
+but retains the full states, including their qualifiers, in the symbolic arguments.
 
 Custom families default to their name as an upright qualifier. Configure them at
 declaration time:
@@ -137,12 +152,12 @@ identity factors are omitted. On a known joint space $H\otimes K$:
 
 | Stored expression | Compact display |
 | --- | --- |
-| `A*identityoperator(K)` for `A` on `H` | $A^{(H)}$ |
-| `identityoperator(H)*B` for `B` on `K` | $B^{(K)}$ |
-| `A*B` on independent factors | $A^{(H)}B^{(K)}$ |
+| `A*identityoperator(K)` for `A` on `H` | $\hat{A}^{(H)}$ |
+| `identityoperator(H)*B` for `B` on `K` | $\hat{B}^{(K)}$ |
+| `A*B` on independent factors | $\hat{A}^{(H)}\hat{B}^{(K)}$ |
 | `identityoperator(H)*identityoperator(K)` | $\mathbb{I}$ |
 
-Single-space expressions keep ordinary symbols. The inferred context uses all
+Single-space expressions omit support labels. The inferred context uses all
 spaces in the surviving expression, including quantum operands embedded in scalar
 coefficients, traces, and overlaps; it is not limited to the outer signature.
 For example, `tr(B)*A` labels both operators when their spaces differ, even though
@@ -156,9 +171,9 @@ H, K = HilbertSpace(:H), HilbertSpace(:K)
 A = operator(:A, H)
 embedded = A*identityoperator(K)
 
-display(embedded)                                  # A^(H)
-display(QuantumDisplay(embedded; explicit=true))    # A ⊗ 𝕀
-display(QuantumDisplay(A; space=TensorSpace((H,K)))) # A^(H)
+display(embedded)                                  # Â^(H)
+display(QuantumDisplay(embedded; explicit=true))    # Â ⊗ 𝕀
+display(QuantumDisplay(A; space=TensorSpace((H,K)))) # Â^(H)
 latexify(QuantumDisplay(embedded; explicit=true))
 ```
 

@@ -5,7 +5,6 @@ function operators(h::AbstractSpace)
     names = algebra(h).generators
     return NamedTuple{names}(map(name -> generator(h, name), names))
 end
-modeoperators(h::AbstractSpace,label) = (a=generator(h,:a;label),adag=generator(h,:adag;label),n=generator(h,:n;label))
 function generator_adjoint(x)
     pair = get(algebra(x.atom.data.space).adjoints, x.atom.name, nothing)
     pair === nothing && return raw(:adjoint, (x,), Signature(x.sig.right, x.sig.left))

@@ -89,9 +89,9 @@ end
     X,Y,Z=values(algebra_generators(F))
     P=with_relations(F,(AlgebraRelation(X*Y,im*Z),AlgebraRelation(X^2,identitymap(F.object))))
     rep=OperatorRepresentation(P,h,(x=ops.sx,y=ops.sy,z=ops.sz))
-    @test normalform(represent(X*Y-im*Z,rep)).op===:zero
+    @test expand(represent(X*Y-im*Z,rep)).op===:zero
     @test_throws ArgumentError OperatorRepresentation(P,h,(x=ops.sx,y=ops.sx,z=ops.sz))
-    @test tr(represent(X^2,rep))==2
+    @test collapse_scalars(tr(represent(X^2,rep)))==2
     w=configuration_line_model(:oscillator)
     rr=SpaceRepresentation(w;name=:oscillator,algebra=canonical_algebra())
     a=ContinuousSpace(rr);a2=ContinuousSpace(rr)

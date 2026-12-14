@@ -1,25 +1,40 @@
 qtrace(a) = throw(ArgumentError("formal trace cannot be numerically evaluated"))
+function rebuild_custom_scalar(::typeof(qtrace),args)
+    x=only(args)
+    x isa QExpr || throw(ArgumentError("trace operand must remain an endomorphism"))
+    term=tr(x)
+    scalarcall(qtrace,term.args...)
+end
 function tr(x::QExpr;model=nothing)
-    model!==nothing && return finite_trace(x,model)
+    model!==nothing && return model_scalar(finite_trace(x,model),model)
     ismorphism(x) && throw(ArgumentError("context has no declared trace; supply a representation"))
     isendo(x) || throw(ArgumentError("trace requires an endomorphism"))
-    x.op===:zero && return 0
+    raw(:trace,(x,),Signature())
+end
+
+function reduce_trace(x,work)
+    islegacy_scalar(x) && return x
+    x.op===:zero && return quantum_scalar(0)
     x.op===:scale && return x.args[1]*tr(x.args[2])
-    x.op===:add && return sum(tr(t) for t in x.args)
+    x.op===:add && return overlap_sum(x.args,tr,work)
     if x.op===:identity
         ds=map(dimension,x.sig.left)
-        all(d->d!==nothing,ds) && return prod(ds;init=1)
+        all(d->d!==nothing,ds) && return quantum_scalar(prod(ds;init=1))
     end
-    x.atom!==nothing && x.atom.kind===:operator && x.atom.data.unittrace && return 1
+    x.atom!==nothing && x.atom.kind===:operator && x.atom.data.unittrace && return quantum_scalar(1)
     if x.op===:mul
         a,b=x.args
+        islegacy_scalar(a) && return a*tr(b)
         isket(a) && isbra(b) && return overlap(adjoint(b),a)
     end
-    scalarcall(qtrace,x)
+    nothing
 end
 
 function partialtrace(x::QExpr,factors;model=nothing)
-    model!==nothing && return finite_partialtrace(x,model,factors)
+    if model!==nothing
+        result=finite_partialtrace(x,model,factors)
+        return result isa Number ? model_scalar(result,model) : result
+    end
     ismorphism(x) && throw(ArgumentError("abstract partial trace requires explicit duality and trace data"))
     isendo(x) || throw(ArgumentError("partial trace requires an endomorphism"))
     fs=boundary(factors)
@@ -35,6 +50,7 @@ function partialtrace(x::QExpr,factors;model=nothing)
     end
     if x.op===:mul
         a,b=x.args
+        islegacy_scalar(a) && return a*partialtrace(b,fs)
         if isoperator(a) && isoperator(b) && isempty(intersect(scope(a),scope(b)))
             all(h->h in a.sig.left,fs) && return partialtrace(a,fs)*b
             all(h->h in b.sig.left,fs) && return a*partialtrace(b,fs)

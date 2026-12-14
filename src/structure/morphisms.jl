@@ -46,7 +46,7 @@ function morphism_add(a::QExpr,b::QExpr)
     coeff=Dict{QExpr,Any}()
     for t in terms
         c,base=t.op===:scale ? t.args : (1,t)
-        coeff[base]=Symbolics.simplify(get(coeff,base,0)+c)
+        coeff[base]=simplify_scalar_coefficient(get(coeff,base,0)+c)
     end
     out=Tuple(coeff[t]*t for t in sort!(collect(keys(coeff));by=structuralkey) if !scalarzero(coeff[t]))
     isempty(out) ? zerooperator(a.sig) : length(out)==1 ? only(out) : raw(:add,out,a.sig)
@@ -76,17 +76,23 @@ function morphism_adjoint(x)
     x.op===:tensor && return foldl(tensor,map(adjoint,x.args))
     x.op===:power && return adjoint(x.args[1])^x.args[2]
     x.op===:exp && return exp(adjoint(only(x.args)))
+    x.op===:sin && return sin(adjoint(only(x.args)))
+    x.op===:cos && return cos(adjoint(only(x.args)))
     x.atom!==nothing && x.atom.data.selfadjoint && return x
     raw(:adjoint,(x,),MorphismSignature(codomain(x),domain(x)))
 end
 function morphism_power(x,n)
     isendo(x) || throw(ArgumentError("powers require an endomorphism"))
+    x.op===:identity && return x
     n>=0 || throw(ArgumentError("inverse morphisms require an explicit inverse witness; unsupported"))
     n==0 && return identitymap(domain(x))
     n==1 && return x
-    x.op in (:identity,:zero) && return x
+    x.op===:zero && return x
     raw(:power,(x,n),x.sig)
 end
+# Concrete realizations provide the exchange validation behind this hook.
+function check_tensor_exchange end
+
 function tensor(f::QExpr,g::QExpr,rest::QExpr...)
     ismorphism(f) && ismorphism(g) || throw(ArgumentError("tensor requires typed morphisms"))
     check_tensor_exchange(f);check_tensor_exchange(g)
@@ -107,31 +113,43 @@ function morphism_scope(x)
     Tuple(sort!(collect(out);by=x->repr((x.context.id,x.key))))
 end
 function morphism_substitute(x,replacements)
-    if haskey(replacements,x)
-        y=replacements[x]
-        y isa QExpr && ismorphism(y) && y.sig==x.sig ||
-            throw(ArgumentError("morphism substitution must preserve endpoints and context"))
-        return y
-    end
     isempty(x.args) && return x
     args=map(x.args) do a
         value=substitute(a,replacements)
         a isa Number && !(value isa Number) && throw(ArgumentError("central scalar substitution must remain scalar"))
         value
     end
+    substitution_unchanged(replacements,x.args,args) && return x
     TI.maketerm(QExpr,TI.operation(x),args,nothing)
 end
 function morphism_text(x,latex;context=IOContext(devnull),aliases=Dict())
     leaf(v)=math_leaf(v,latex;context,aliases)
-    x.op===:atom && return leaf(x.atom.name)
-    x.op===:identity && return latex ? "\\mathrm{id}_{"*leaf(domain(x).name)*"}" : "id_"*string(domain(x).name)
+    if x.op===:atom
+        differential=formal_differential_text(x.atom,leaf,latex)
+        differential===nothing || return differential
+        label=leaf(x.atom.name)
+        return isendo(x) ? math_named_operator(x.atom.name,label,latex) : label
+    end
+    x.op===:identity && return isscalar(x) ? "1" : latex ? "\\mathrm{id}_{"*leaf(domain(x).name)*"}" : "id_"*string(domain(x).name)
     x.op===:zero && return "0"
-    x.op===:scale && return "("*leaf(x.args[1])*") "*(x.args[2].op===:add ? "("*leaf(x.args[2])*")" : leaf(x.args[2]))
-    x.op===:add && return join(map(leaf,x.args)," + ")
-    x.op===:mul && return "("*leaf(x.args[1])*(latex ? " \\, " : " * ")*leaf(x.args[2])*")"
+    if x.op===:scale
+        c,body=x.args
+        return isscalar(body) && body.op===:identity ? math_coefficient(c,latex;context,aliases) : math_scaled(c,body,latex;context,aliases)
+    end
+    x.op===:add && return math_sum(x.args,leaf)
+    if x.op===:mul
+        child(v)=v.op in (:add,:mul,:scale,:tensor) ? math_fence(leaf(v),latex) : leaf(v)
+        return child(x.args[1])*(latex ? " \\, " : " * ")*child(x.args[2])
+    end
     x.op===:tensor && return join(map(leaf,x.args),latex ? " \\otimes " : " ⊗ ")
-    x.op===:exp && return latex ? "\\exp\\!\\left("*leaf(only(x.args))*"\\right)" : "exp("*leaf(only(x.args))*")"
-    x.op===:adjoint && return "("*leaf(only(x.args))*")"*(latex ? "^{\\dagger}" : "†")
-    x.op===:power && return "("*leaf(x.args[1])*")"*(latex ? "^{"*string(x.args[2])*"}" : "^"*string(x.args[2]))
+    x.op===:exp && return latex ? "e^{"*leaf(only(x.args))*"}" : "exp("*leaf(only(x.args))*")"
+    x.op in (:sin,:cos) && return (latex ? "\\" : "")*string(x.op)*math_fence(leaf(only(x.args)),latex)
+    if x.op in (:adjoint,:power)
+        child=first(x.args)
+        label=leaf(child)
+        base=child.op===:atom && !(latex && occursin(r"(?<!\\)\^",label)) ? label : math_fence(label,latex)
+        x.op===:adjoint && return base*(latex ? "^{\\dagger}" : "†")
+        return base*(latex ? "^{"*string(x.args[2])*"}" : "^"*string(x.args[2]))
+    end
     error("unsupported morphism display")
 end

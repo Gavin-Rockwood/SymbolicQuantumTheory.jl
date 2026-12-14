@@ -7,6 +7,29 @@ Their dev sources were inspected on 2026-12-08 (file blobs
 `f98c4417f734538d1ce9b3def757d529eaba8069`, respectively). This work changes
 SymbolicQuantumTheory only; neither tutorial's numerical calibration was run.
 
+## Tutorial-model notebook
+
+The [effective-model notebook](../../examples/quantumdevices_effective_models.ipynb)
+uses the tutorial Hamiltonians and parameters from the inspected local
+QuantumDevices checkout at `58fab01`. It reconstructs the charge-basis
+transmons without depending on QuantumDevices. It generates the symbolic
+three-state virtual-path rule using the package's ordered power series,
+then evaluates that rule over the physical intermediate states. This
+keeps the derivation tractable without a dense symbolic SW solve over
+the full multilevel system.
+
+For the transmon–resonator, the notebook checks the dressed cavity pull
+and transformed charge operator, then compares Stark shifts and gaps in
+a retained sideband block against numerical Sambe matrices. The weak
+drive agrees closely. At the tutorial amplitude, reduced-subspace weight
+and cutoff sensitivity prevent a quantitative claim about its calibrated
+carrier or pulse. For the tunable coupler, it freezes the idle projection
+at the tutorial flux settings. Second-order elimination is useful at
+reduced coupling, but agreement of the qutrit plateau exchange gap does
+not establish convergence of the plateau model or its conditional shift.
+An exact four-state spectral compression is also shown within each
+finite snapshot, not as a prediction for a flux ramp or coherent gate.
+
 The intended integration remains replacement of the QuantumDevices expression
 backend. Components and immediate upstream recipes will supply the minimal
 ambient space and construct these expressions directly. An old-expression-to-new-

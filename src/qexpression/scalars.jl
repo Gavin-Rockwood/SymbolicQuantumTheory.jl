@@ -12,6 +12,10 @@ function exactroot(v)
 end
 const SQRT_TWO = exactroot(2)
 
+struct ReducedPlanckDisplay end
+const hbar = Symbolics.wrap(SymbolicUtils.setmetadata(
+    Symbolics.unwrap(Symbolics.variable(:hbar; T=Real)), ReducedPlanckDisplay, true))
+
 # Symbolic scalar sums sort Const-wrapped quantum operands. Supply an internal
 # structural order without claiming that quantum expressions have numerical <.
 SymbolicUtils.:<ₑ(a::QExpr, b::QExpr) = structuralkey(a) < structuralkey(b)

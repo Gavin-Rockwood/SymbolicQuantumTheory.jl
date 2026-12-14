@@ -4,5 +4,11 @@ function rebuild_bound(index::Index,measure::AbstractMeasure,body)
     body isa Complex && return rebuild_bound(index,measure,real(body))+im*rebuild_bound(index,measure,imag(body))
     scalarcall(qbound,index,measure,body;real=true)
 end
-bound_sum(index::Index,body) = index.measure isa CountingMeasure ? rebuild_bound(index,index.measure,body) : throw(ArgumentError("sum requires counting measure"))
-bound_integral(index::Index,body) = index.measure isa ContinuousMeasure ? rebuild_bound(index,index.measure,body) : throw(ArgumentError("integral requires continuous measure"))
+function bound_sum(index::Index,body;complete=nothing)
+    index.measure isa CountingMeasure || throw(ArgumentError("sum requires counting measure"))
+    complete===nothing ? rebuild_bound(index,index.measure,body) : rebuild_resolution(index,index.measure,body,complete)
+end
+function bound_integral(index::Index,body;complete=nothing)
+    index.measure isa ContinuousMeasure || throw(ArgumentError("integral requires continuous measure"))
+    complete===nothing ? rebuild_bound(index,index.measure,body) : rebuild_resolution(index,index.measure,body,complete)
+end

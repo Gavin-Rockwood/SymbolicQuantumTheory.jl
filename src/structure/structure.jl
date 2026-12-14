@@ -1,3 +1,4 @@
 include("morphisms.jl")
 include("presentations.jl")
-include("representations.jl")
+include("simplification.jl")
+include("homomorphisms.jl")

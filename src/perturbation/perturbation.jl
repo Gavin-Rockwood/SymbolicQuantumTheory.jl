@@ -2,8 +2,9 @@ include("blocks.jl")
 include("generator_solvers.jl")
 include("schrieffer_wolff.jl")
 
-include("occupation_solver.jl")
+include("solvers/occupation.jl")
 
-include("time_dependent.jl")
+include("solvers/harmonic.jl")
+include("solvers/occupation_harmonic.jl")
 
-include("transitions.jl")
+include("solvers/transitions.jl")

@@ -32,16 +32,16 @@ end
 series_zero(x::QExpr)=zerooperator(x.sig)
 series_zero(x)=0
 series_iszero(x::QExpr)=x.op===:zero
-series_iszero(x)=scalarzero(Symbolics.simplify(x))
+series_iszero(x)=scalarzero(simplify_scalar_coefficient(x))
 function series_step!(ctx)
     ctx.steps+=1
     ctx.steps<=ctx.max_steps || throw(ArgumentError("power_series exceeded max_steps=$(ctx.max_steps)"))
 end
 function series_clean(x,ctx)
     series_step!(ctx)
-    x isa QExpr && isendo(x) && return normalform(x; max_steps=ctx.max_steps,
+    x isa QExpr && isendo(x) && return expand(x; max_steps=ctx.max_steps,
         max_terms=ctx.max_terms,max_depth=ctx.max_depth)
-    x isa QExpr ? x : Symbolics.simplify(x)
+    x isa QExpr ? x : simplify_scalar_coefficient(x)
 end
 function series_error(ctx,x,reason)
     throw(ArgumentError("power_series of $x in $(ctx.parameter) at $(ctx.center): $reason"))

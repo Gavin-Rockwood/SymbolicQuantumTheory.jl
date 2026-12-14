@@ -2,14 +2,95 @@
 # nested products retain their parentheses because grouping affects signatures.
 math_fence(s, latex) = latex ? "\\left(" * s * "\\right)" : "(" * s * ")"
 
+# Hats belong to operator symbols; scalars, states, and space labels keep their
+# own notation. Apply the hat before generator subscripts and adjoint markers.
+math_hat(label,latex)=latex ? "\\hat{"*label*"}" : label*"\u0302"
+
+const OPERATOR_SCRIPT = r"(?<!\\)[_^]"
+
+function math_named_operator(name::Symbol, label, latex)
+    latex || return math_hat(label,false)
+    # Work with Latexify's spelling of Greek and Unicode-scripted names, while
+    # keeping the accent on the base. A TeX command such as \sigma is one glyph.
+    script=findfirst(OPERATOR_SCRIPT,label)
+    base,suffix=if script===nothing || first(script)==firstindex(label)
+        label,""
+    else
+        i=first(script)
+        label[firstindex(label):prevind(label,i)],label[i:end]
+    end
+    if occursin(r"^[_^][A-Za-z0-9]$",suffix)
+        suffix=string(first(suffix),"{",last(suffix),"}")
+    end
+    command=length(replace(base,r"\\[A-Za-z]+|\\."=>"x"))>1 ? "\\widehat" : "\\hat"
+    accented=command*"{"*base*"}"
+    text_subscript=match(r"^[^_]+_([A-Za-z]{2,})$",string(name))
+    if text_subscript!==nothing
+        word=only(text_subscript.captures)
+        subscript="_{"*word*"}"
+        if endswith(suffix,subscript)
+            preceding=chop(suffix;head=0,tail=length(subscript))
+            accented*=preceding
+            occursin(r"(?<!\\)_",preceding) && (accented=math_fence(accented,true))
+            return accented*"_{\\mathrm{"*word*"}}"
+        end
+    end
+    accented*suffix
+end
+
+function math_coefficient(c,latex;context=IOContext(devnull),aliases=Dict())
+    leaf(v)=math_leaf(v,latex;context,aliases)
+    if c isa Complex
+        angle=math_phase_angle(c)
+        if angle!==nothing
+            phase=math_coefficient(angle,latex;context,aliases)
+            return latex ? "e^{"*phase*"\\,i}" : "exp("*phase*" * im)"
+        end
+        if scalarzero(real(c))
+            b=imag(c)
+            scalarone(b) && return latex ? "i" : "im"
+            isequal(b,-1) && return latex ? "-i" : "-im"
+            # A symbolic coefficient can end in a control word such as \omega.
+            suffix=latex ? (b isa Symbolics.Num ? "\\,i" : "i") : b isa Union{Integer,AbstractFloat} ? "im" : " * im"
+            return math_coefficient(b,latex;context,aliases)*suffix
+        end
+        scalarzero(imag(c)) && return math_coefficient(real(c),latex;context,aliases)
+        return math_fence(leaf(c),latex)
+    end
+    value=SymbolicUtils.unwrap(c)
+    additive=value isa SymbolicUtils.BasicSymbolic && TI.iscall(value) &&
+        (TI.operation(value)===(+) || (TI.operation(value)===(-) && length(TI.arguments(value))>1))
+    additive ? math_fence(leaf(c),latex) : leaf(c)
+end
+
+function math_scaled(coefficient,body,latex;context=IOContext(devnull),aliases=Dict())
+    islegacy_scalar(body) && body.op in (:identity,:globalidentity) &&
+        return math_coefficient(coefficient,latex;context,aliases)
+    rendered=math_leaf(body,latex;context,aliases)
+    quantum=body.op in (:add,:bound) ? math_fence(rendered,latex) : rendered
+    isequal(coefficient,-1) && return "-"*quantum
+    math_coefficient(coefficient,latex;context,aliases)*(latex ? "\\," : " ")*quantum
+end
+
+function math_sum(terms, leaf)
+    result = lstrip(leaf(first(terms)))
+    for term in Base.tail(terms)
+        rendered = lstrip(leaf(term))
+        result *= startswith(rendered, "-") ? " - " * lstrip(chop(rendered; head=1, tail=0)) : " + " * rendered
+    end
+    result
+end
+
 function math_leaf(x, latex; context=IOContext(devnull), aliases=Dict())
     x isa QExpr && return math_expression(x, latex; context, aliases)
     x isa Index && return math_leaf(x.name, latex; context, aliases)
     if !isempty(aliases) && x isa Number
-        x = Symbolics.substitute(x, aliases)
+        x = substitute(x, aliases)
     end
     overlap_args = math_overlap_operands(x)
     overlap_args === nothing || return math_scalar_call(qoverlap, overlap_args, latex; context)
+    overlap_sum = math_overlap_sum(x)
+    overlap_sum === nothing || return math_sum(overlap_sum,t->t isa Tuple ? math_overlap(t...,latex;context,collapsed=true) : math_leaf(t,latex;context))
     if latex
         value = x isa Number ? math_scalar_view(x, context) : x
         return String(Latexify.latexify(value isa AbstractString ? Symbol(value) : value; env=:raw))
@@ -45,8 +126,10 @@ function math_operator_label(label, x, latex; context=IOContext(devnull))
     end
     support = isendo(x) ? spaces_label(x.sig.left) :
         spaces_label(x.sig.right) * (latex ? " \\to " : " → ") * spaces_label(x.sig.left)
-    # Braces prevent a second superscript on generators such as a† or J².
-    return latex ? "{" * label * "}^{(" * support * ")}" : label * "^(" * support * ")"
+    # A bare TeX group can collapse to a scripted atom. A fence keeps its
+    # intrinsic superscript separate from the outer support superscript.
+    base = occursin('^', label) ? math_fence(label,true) : "{" * label * "}"
+    return latex ? base * "^{(" * support * ")}" : label * "^(" * support * ")"
 end
 
 function math_state_label(x, latex; context=IOContext(devnull), aliases=Dict())
@@ -83,22 +166,19 @@ function math_state(x, latex; bra=false, context=IOContext(devnull), aliases=Dic
     return (latex ? "\\left|" * label * "\\right\\rangle" : "|" * label * "⟩") * qualifier
 end
 
+generator_notation(x,latex) = algebra(x.atom.data.space).generator_notation(x.atom.name,latex)
+function scripted_generator(x,latex)
+    isgen(x) || return false
+    notation=generator_notation(x,latex)
+    notation!==nothing && notation.scripted
+end
+
 function math_generator(x, latex; context=IOContext(devnull), aliases=Dict())
-    name = x.atom.name
-    product = algebra(x.atom.data.space).product_rule
-    label = math_leaf(name, latex; context, aliases)
-    if product === pauli_product && name in (:sx, :sy, :sz)
-        axis = string(last(string(name)))
-        label = latex ? "\\sigma_{" * axis * "}" : "σ" * axis
-    elseif product in (boson_product, canonical_product) && name === :adag
-        label = latex ? "a^{\\dagger}" : "a†"
-    elseif product === angular_product && name in (:J2, :Jz, :Jplus, :Jminus)
-        suffix = Dict(:J2=>"2", :Jz=>"z", :Jplus=>"+", :Jminus=>"-")
-        value = suffix[name]
-        label = name === :J2 ? (latex ? "J^{2}" : "J²") : (latex ? "J_{" * value * "}" : "J_" * value)
-    end
+    notation=generator_notation(x,latex)
+    label=notation===nothing ? math_named_operator(x.atom.name,math_leaf(x.atom.name,latex;context,aliases),latex) : notation.label
     if x.atom.data.label !== nothing
         mode = math_leaf(x.atom.data.label, latex; context, aliases)
+        latex && occursin(r"(?<!\\)_",label) && (label=math_fence(label,true))
         label *= latex ? "_{" * mode * "}" : "[" * mode * "]"
     end
     return label
@@ -129,18 +209,30 @@ function math_expression(x::QExpr, latex; context=IOContext(devnull), aliases=Di
         if x.atom.kind in (:ket, :eigenket)
             return math_state(x, latex; context, aliases)
         end
-        label = x.atom.kind === :generator ? math_generator(x, latex; context, aliases) : leaf(x.atom.name)
+        label = x.atom.kind === :generator ? math_generator(x, latex; context, aliases) : math_named_operator(x.atom.name,leaf(x.atom.name),latex)
         return math_operator_label(label, x, latex; context)
     end
-    x.op in (:globalidentity, :identity) && return latex ? "\\mathbb{I}" : "𝕀"
+    x.op in (:globalidentity, :identity) && return islegacy_scalar(x) ? "1" : latex ? "\\mathbb{I}" : "𝕀"
     # Ordinary math omits typed-zero boundaries; the signature remains inspectable.
     x.op === :zero && return "0"
     a = x.args
-    if x.op === :occupation
+    if x.op === :overlap
+        return math_overlap(a...,latex;context)
+    elseif x.op === :trace
+        return (latex ? "\\operatorname{tr}" : "tr") * fence(only(a))
+    elseif x.op === :occupation
         rendered=leaf(a[2])
         ns=occupation_tuple(a[1])
         replacements=map((c,n)->leaf(c)=>leaf(n),occupation_coordinates(ns),ns)
-        return math_fence(replace(rendered,replacements...),latex)
+        if latex && math_space_labels(context)
+            # The scalar renderer adds `^` before substituting the displayed
+            # coordinates. Parenthesize only the bases receiving that power.
+            powers=map(p->(p.first*"^")=>(math_fence(p.second,true)*"^"),replacements)
+            rendered=replace(rendered,powers...,replacements...)
+        else
+            rendered=replace(rendered,replacements...)
+        end
+        return math_fence(rendered,latex)
     elseif x.op === :mul
         child(v) = v isa QExpr && v.op in (:add, :mul, :scale, :bound) ? fence(v) : leaf(v)
         independent = isempty(intersect((a[1].sig.left..., a[1].sig.right...), (a[2].sig.left..., a[2].sig.right...)))
@@ -151,7 +243,7 @@ function math_expression(x::QExpr, latex; context=IOContext(devnull), aliases=Di
             left_identity && return leaf(a[2])
             right_identity && return leaf(a[1])
         end
-        explicit_tensor = independent && (!tensor_operators || math_explicit(context))
+        explicit_tensor = independent && !any(islegacy_scalar,a) && (!tensor_operators || math_explicit(context))
         separator = explicit_tensor ? (latex ? " \\otimes " : " ⊗ ") : (latex ? " \\, " : " * ")
         result = child(a[1]) * separator * child(a[2])
         if isket(a[1]) && isbra(a[2]) && math_space_labels(context)
@@ -159,39 +251,32 @@ function math_expression(x::QExpr, latex; context=IOContext(devnull), aliases=Di
         end
         return result
     elseif x.op === :scale
-        coefficient, body = a
-        quantum = body.op in (:add, :bound) ? fence(body) : leaf(body)
-        isequal(coefficient, -1) && return "-" * quantum
-        if coefficient isa Real && !(coefficient isa Symbolics.Num) && coefficient < 0
-            return "-" * fence(-coefficient) * (latex ? "\\," : " ") * quantum
-        end
-        return fence(coefficient) * (latex ? "\\," : " ") * quantum
+        return math_scaled(a[1],a[2],latex;context,aliases)
     elseif x.op === :add
-        result = leaf(first(a))
-        for term in Base.tail(a)
-            rendered = leaf(term)
-            result *= startswith(rendered, "-") ? " - " * chop(rendered; head=1, tail=0) : " + " * rendered
-        end
-        return result
+        return math_sum(a,leaf)
     elseif x.op === :adjoint
         child = only(a)
         if child.atom !== nothing && child.atom.kind in (:ket, :eigenket)
             return math_state(child, latex; bra=true, context, aliases)
         end
-        base = child.op === :atom && !math_space_labels(context) ? leaf(child) : fence(child)
+        rendered=leaf(child)
+        base = child.op === :atom && !math_space_labels(context) && !scripted_generator(child,latex) &&
+            !(latex && occursin(r"(?<!\\)\^",rendered)) ? rendered : math_fence(rendered,latex)
         return base * (latex ? "^{\\dagger}" : "†")
     elseif x.op === :power
-        base = a[1].op === :atom && !math_space_labels(context) ? leaf(a[1]) : fence(a[1])
-        # Fence generators already rendered with a superscript, e.g. J² or a†.
-        a[1].atom !== nothing && a[1].atom.kind === :generator && (a[1].atom.name in (:J2, :adag)) && (base = fence(a[1]))
+        rendered=leaf(a[1])
+        base = a[1].op === :atom && !math_space_labels(context) && !scripted_generator(a[1],latex) &&
+            !(latex && occursin(r"(?<!\\)\^",rendered)) ? rendered : math_fence(rendered,latex)
         return latex ? base * "^{" * leaf(a[2]) * "}" : base * "^" * string(a[2])
     elseif x.op === :exp
-        return (latex ? "\\exp" : "exp") * fence(only(a))
+        return latex ? "e^{" * leaf(only(a)) * "}" : "exp" * fence(only(a))
+    elseif x.op in (:sin,:cos)
+        return (latex ? "\\" : "") * string(x.op) * fence(only(a))
     elseif x.op === :partialtrace
         factors = join((math_space(h, latex; context) for h in a[2]), ", ")
         return (latex ? "\\operatorname{tr}_{" * factors * "}" : "tr[" * factors * "]") * fence(a[1])
-    elseif x.op === :bound
-        return math_bound(a..., latex; context, aliases)
+    elseif x.op in (:bound,:resolution)
+        return math_bound(a[1:3]..., latex; context, aliases)
     end
     return leaf(x.op) * math_fence(join(leaf.(a), ", "), latex)
 end

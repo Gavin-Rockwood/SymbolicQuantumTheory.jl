@@ -5,7 +5,7 @@
     eq(x,y)=clean(x-y).op===:zero
     @test eq(differentiate(t*s.sx+t^2*s.sy,t),s.sx+2t*s.sy)
     A=operator(:A,h);B=operator(:B,h)
-    @test normalform(differentiate((A+t*B)^2,t)-(B*(A+t*B)+(A+t*B)*B)).op===:zero
+    @test expand(differentiate((A+t*B)^2,t)-(B*(A+t*B)+(A+t*B)*B)).op===:zero
     @test_throws ArgumentError differentiate(exp(A+t*B),t)
     @test eq(frame_transform(zerooperator(h),exp(-im*λ*t*s.sz);time=t,parameter=λ,order=3,hbar=η),η*λ*s.sz)
     # Nonzero zeroth-order frame, independent of the perturbation parameter.
@@ -45,8 +45,8 @@ end
     @test r.residual.op===:zero
     @test r.generator_coefficients[2].op===:zero
     @test isequal(r.time,t) && isequal(r.hbar,η)
-    @test any(d->SQT.sw_scalar_zero(d-(Δ+η*ν)),r.denominators)
-    @test any(d->SQT.sw_scalar_zero(d-(Δ-η*ν)),r.denominators)
+    @test any(d->SQT.rational_scalar_zero(d-(Δ+η*ν)),r.denominators)
+    @test any(d->SQT.rational_scalar_zero(d-(Δ-η*ν)),r.denominators)
     @test eq(transform(s.sx,r;order=1),s.sx+(2λ*g*Δ/D)*cos(ν*t)*s.sz)
     # The Hermitian circular drive isolates the sign of the frequency shift.
     rotating=H0+λ*g*(exp(im*ν*t)*sp+exp(-im*ν*t)*sp')

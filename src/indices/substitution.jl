@@ -1,5 +1,5 @@
 function substitute_bound(x::QExpr,replacements)
-    idx,m,body=x.args
+    idx,m,body=x.args[1:3]
     filtered=Dict(k=>v for (k,v) in replacements if !isequal(k,idx) && !isequal(k,indexvalue(idx)))
     # Rename the binder before substitution whenever a replacement contains it.
     occurs(v)=contains_index(v,idx)
@@ -7,7 +7,8 @@ function substitute_bound(x::QExpr,replacements)
         fresh=Index(idx.name,m)
         body=substitute(body,Dict(indexvalue(idx)=>indexvalue(fresh),idx=>fresh)); idx=fresh
     end
-    rebuild_bound(idx,m,substitute(body,filtered))
+    body=substitute(body,filtered)
+    x.op===:resolution ? rebuild_resolution(idx,m,body,x.args[4]) : rebuild_bound(idx,m,body)
 end
 
 function scalar_substitute_bound(idx,m,body,replacements)
