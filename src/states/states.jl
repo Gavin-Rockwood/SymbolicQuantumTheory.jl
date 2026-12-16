@@ -1,6 +1,7 @@
 include("conventions.jl")
 include("StateNotation.jl")
 include("EigenFamily.jl")
+include("eigenfamily_macro.jl")
 include("constructors.jl")
 include("normalization.jl")
 include("overlaps.jl")

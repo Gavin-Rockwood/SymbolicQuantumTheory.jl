@@ -1,6 +1,7 @@
 function cheap_normalize(x::QExpr)
     x.op===:mul || return x
     a,b=x.args
+    (a.op===:scale || b.op===:scale) && declared_product(a,b) && return x
     a.op===:scale && return a.args[1]*(a.args[2]*b)
     b.op===:scale && return b.args[1]*(a*b.args[2])
     central=central_product(a,b)

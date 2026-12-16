@@ -77,7 +77,8 @@ All algebras share this representation. `pauli_algebra()`, `boson_algebra()`,
 `canonical_algebra()`, and `angular_momentum_algebra()` are factories returning
 `Algebra` objects. `Algebra()` declares no generators or extra rules.
 
-Custom algebras can declare `generators`, involutive `adjoints`, and
+The [custom algebra guide](custom_algebras.md) describes the declarative `@algebra` interface.
+At the constructor level, custom algebras can declare `generators`, involutive `adjoints`, and
 `invertible_generators`. Unspecified generator adjoints remain formal. An optional
 `product_rule(a,b)` callback is installed as a native simplify rule, guarded to
 receive only declared generators on the same owning space. It returns a
@@ -330,6 +331,11 @@ norm, including generalized states. Distinct declarations have unknown overlap,
 not automatic orthogonality. Tensor norms derive from factor norms; scaled-state
 norms include conjugate coefficients. Outer products contract with states and
 outer products without a generic reassociation rule.
+
+See [family declarations](family_extensions.md) for callable families,
+operator-based construction, named defaults, and individual eigenstates.
+`F(labels...)` is equivalent to `ket(F, labels...)`. Named defaults from
+`eigenfamilies(H)` share identity by space and registered name.
 
 `EigenFamily(H,:name; observables, eigenvalues, validator, normalized=true,
 orthogonal=false)` declares a joint family. Eigenvalues are functions of labels;

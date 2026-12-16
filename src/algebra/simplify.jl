@@ -62,11 +62,11 @@ function simplify_tick!(work)
     work.steps+=1
     work.steps<=work.max_steps || throw(ArgumentError("simplify exceeded max_steps"))
 end
-function simplification_walk(f,x,work,depth=0)
+function simplification_walk(f,x,work,depth=0; preserve_actions=false)
     simplify_tick!(work)
     depth<=work.max_depth || throw(ArgumentError("simplify exceeded max_depth"))
-    if x isa QExpr && TI.iscall(x)
-        args=map(a->a isa QExpr ? simplification_walk(f,a,work,depth+1) : a,x.args)
+    if x isa QExpr && TI.iscall(x) && !(preserve_actions && x.op === :mul && declared_product(x.args...))
+        args=map(a->a isa QExpr ? simplification_walk(f,a,work,depth+1; preserve_actions) : a,x.args)
         isequal(args,x.args) || (x=TI.maketerm(QExpr,TI.operation(x),args,nothing))
     end
     y=f(x)
@@ -202,7 +202,7 @@ function simplify(x::QExpr;positive=(),simplify_fractions::Bool=true,
     current=x
     seen=Set{Any}((x,))
     for _ in 1:max_passes
-        next=simplification_walk(current,work) do node
+        next=simplification_walk(current,work; preserve_actions=true) do node
             conjugated = conjugated_overlap(node)
             conjugated === nothing || return conjugated
             if node isa QExpr

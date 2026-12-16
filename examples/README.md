@@ -16,6 +16,8 @@ checks, and the closing exercise suggests one change to make and predict.
 | [Typed maps and geometry](typed_maps_and_geometry.ipynb) | Typed composition, relations, all nine Pauli products in matrices, weighted sections and operator realizations |
 | [Composites and Fock statistics](composites_and_fock.ipynb) | Occurrences, direct sums, duality, finite Fock spaces, parity and formal field accumulations |
 | [Theory extensions](theory_extensions.ipynb) | Algebraic states, lattice and field declarations, transport, locality, affine pullback and semilinear modules |
+| [Custom algebras](custom_algebras.ipynb) | Declare oscillator, Pauli, and single-mode fermion relations and check them with matrices |
+| [A transmon from scratch](transmon_from_scratch.ipynb) | Standalone charge algebra, directed translations, symbolic Hamiltonian action, and charge-basis diagonalization |
 | [Hydrogen and orbital eigenstates](hydrogen_coordinates.ipynb) | Cartesian–spherical transport, orbital quantization, custom joint eigenstates, and separated radial action |
 | [Series and calculus](series_and_calculus.ipynb) | Ordered power series, typed differentiation and a prescribed similarity transform checked against direct matrix exponentials |
 | [Static Schrieffer–Wolff](schrieffer_wolff.ipynb) | Spin and dispersive spin–oscillator examples, typed block models and transformed observables |

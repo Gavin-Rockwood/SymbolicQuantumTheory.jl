@@ -3,6 +3,7 @@ function angular_momentum_algebra(; orbital=false, fixed_j=nothing)
     return Algebra(; generators=(:J2, :Jz, :Jplus, :Jminus),
         adjoints=(J2=:J2, Jz=:Jz, Jplus=:Jminus, Jminus=:Jplus),
         product_rule=angular_product, family_factory=angular_family,
+        families=(angular_momentum=h -> angular_family(h, :angular_momentum),),
         parameters=(orbital=orbital, fixed_j=fixed_j),generator_notation=angular_notation)
 end
 

@@ -48,9 +48,14 @@ export Algebra, pauli_algebra, boson_algebra, angular_momentum_algebra, canonica
        IDENTITY, identityoperator, zerooperator, operators, modeoperators, QAlgebraRules, extended_algebra,
        simplify, constructor_rules, simplify_rules
 
-export StateNotation, EigenFamily, eigenfamily, hbar, normalization, normalization_convention,
+export StateNotation, EigenFamily, EigenFamilyTemplate, @eigenfamily, eigenfamily, eigenfamilies,
+       hbar, normalization, normalization_convention,
        UnitNorm, UnspecifiedNorm, DeltaNormalized, overlap, collapse_scalars, complete_basis,
        fock_state, position_state, momentum_state, coherent_state
+export @algebra, @product_rules, @commutation_rules, @anticommutation_rules,
+       ProductRules, CommutationRules, AnticommutationRules,
+       generators, adjoints, product_rules, commutation_rules, anticommutation_rules,
+       derived_operators, family_names, parameters
 export Index, indexvalue, CountingMeasure, ContinuousMeasure, delta, DiracDelta, KroneckerDelta,
        bound_sum, bound_integral, expand_finite
 export partialtrace, assumptions, tr, ishermitian, expectation, substitute, set_zero,
@@ -84,6 +89,7 @@ include("algebra/algebra.jl")
 include("indices/indices.jl")
 include("functions/functions.jl")
 include("states/states.jl")
+include("algebra/macro.jl")
 include("families/families.jl")
 include("operations/operations.jl")
 include("geometry/smooth/smooth.jl")

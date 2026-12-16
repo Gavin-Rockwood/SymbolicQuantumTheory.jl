@@ -30,7 +30,9 @@ function configuration_algebra(;hbar)
     quantum_positive(hbar,"hbar")
     product=(a,b)->configuration_product(a,b,hbar)
     Algebra(;generators=(:x,:p),adjoints=(x=:x,p=:p),product_rule=product,
-        family_factory=configuration_family)
+        family_factory=configuration_family,
+        families=(position=h -> configuration_family(h, :position),
+                  momentum=h -> configuration_family(h, :momentum),))
 end
 function configuration_product(a,b,hbar)
     isgen(a) && isgen(b) && a.atom.data.space==b.atom.data.space || return nothing

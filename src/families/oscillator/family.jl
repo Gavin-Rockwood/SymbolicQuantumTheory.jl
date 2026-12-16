@@ -7,6 +7,8 @@ include("expectations.jl")
 function oscillator_algebra()
     Algebra(;generators=(:a,:adag,:n,:x,:p),adjoints=(a=:adag,adag=:a,n=:n,x=:x,p=:p),
         product_rule=oscillator_product,family_factory=oscillator_family,
+        families=(number=h -> oscillator_family(h, :number),
+                  coherent=h -> oscillator_family(h, :coherent),),
         representation=oscillator_representation,basis_targets=(:ladder,:quadrature),
         generator_notation=boson_notation,ladder_basis=(:a,:adag,:n))
 end

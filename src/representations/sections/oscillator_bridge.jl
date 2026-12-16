@@ -13,8 +13,7 @@ struct OscillatorBridge <: RewriteTransformation
     units::Symbol
     function OscillatorBridge(oscillator::AbstractSpace,configuration::ChartSectionModel;
                               mass,frequency,hbar,units)
-        product=algebra(oscillator).product_rule
-        product in (oscillator_product,canonical_product) ||
+        any(p -> p.callback in (oscillator_product, canonical_product), algebra(oscillator).products) ||
             throw(ArgumentError("bridge requires one explicitly declared oscillator mode"))
         length(configuration.chart.coordinates)==1 ||
             throw(ArgumentError("bridge requires one Cartesian configuration coordinate"))

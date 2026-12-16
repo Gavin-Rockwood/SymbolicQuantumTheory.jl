@@ -16,6 +16,68 @@ z = ψ' * φ                                 # unknown complex Symbolics scalar
 @assert H in scope(z)                        # operands retained, no name registry
 ```
 
+State families are callable. Bind a custom family once to reuse its states,
+or declare eigenvalues directly on an individual ket.
+
+```julia
+using SymbolicQuantumTheory
+h = HilbertSpace(:mode; algebra=canonical_algebra())
+o = operators(h)
+ψ = eigenfamilies(h).number(3)
+H = o.x^2 + o.p^2
+energy = EigenFamily(H; name=:energy, eigenvalue=n -> 2n + 1)
+@assert simplify(H * energy(2)) == 5 * energy(2)
+χ = ket(:χ, h; eigenvalues=(H => 5,))
+@assert simplify(H * χ) == 5χ
+```
+
+Use `@algebra` to declare generators, relations, and state families together.
+For a transmon, the two directed charge translations are adjoints of each
+other. Their average is the Josephson operator `jump`.
+
+```julia
+using SymbolicQuantumTheory
+
+@algebra transmon operators=o begin
+    @generators charge shift_plus shift_minus
+    @adjoints begin
+        charge => charge
+        shift_plus => shift_minus
+    end
+    @invertible shift_plus shift_minus
+    @commutation_rules begin
+        [o.charge, o.shift_plus] => o.shift_plus
+        [o.charge, o.shift_minus] => -o.shift_minus
+    end
+    @product_rules begin
+        o.shift_plus * o.shift_minus => 1
+        o.shift_minus * o.shift_plus => 1
+    end
+    @eigenfamily charge(n::Int) begin
+        orthogonal = true
+        o.charge * charge(n) => n * charge(n)
+        o.shift_plus * charge(n) => charge(n + 1)
+        o.shift_minus * charge(n) => charge(n - 1)
+    end
+    @derived begin
+        jump = (o.shift_plus + o.shift_minus) / 2
+    end
+end
+
+q1 = HilbertSpace(:q1; algebra=transmon)
+o = operators(q1)
+charge_ket = eigenfamilies(q1).charge
+@assert commutator(o.charge, o.shift_plus) == o.shift_plus
+@assert simplify(expand(o.jump * charge_ket(0))) == (charge_ket(1) + charge_ket(-1)) / 2
+```
+
+Each Hilbert space using `transmon` gets its own bound charge family.
+The [custom algebra guide](docs/src/custom_algebras.md) explains declaration
+sections and rule reuse. The [family extension guide](docs/src/family_extensions.md)
+covers standalone `@eigenfamily` declarations and the `EigenFamily` constructor
+for use with existing algebras. The [transmon notebook](examples/transmon_from_scratch.ipynb)
+derives the Hamiltonian action and computes the low-energy spectrum.
+
 Run the tests with `julia --project=. test/runtests.jl`.
 For interactive examples, choose a topic from the [notebook index](examples/README.md).
 Start an IJulia kernel in the examples directory or repository root and run that

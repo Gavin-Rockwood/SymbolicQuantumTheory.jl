@@ -46,7 +46,43 @@ function eigen_exponential(value)
     exp(value)
 end
 
+function declared_observable(a, k)
+    k.atom !== nothing && k.atom.kind === :eigenket || return nothing
+    findfirst(o -> isequal(a, o), k.atom.data.family.observables)
+end
+
+function has_declared_action(a, member)
+    hook = member.family.action_hook
+    hook isa FamilyActions || return false
+    while family_action_index(hook, a, member) === nothing
+        a.op === :power && a.args[2] > 1 || return false
+        a = first(a.args)
+    end
+    return true
+end
+
+# Preserve an exact declaration before simplification can rewrite its operands.
+function declared_product(a, b)
+    if a.op === :adjoint && isbra(a) && isoperator(b)
+        k = only(a.args)
+        k.atom !== nothing && k.atom.kind === :eigenket || return false
+        a, b = adjoint(b), k
+    end
+    b.atom !== nothing && b.atom.kind === :eigenket || return false
+    has_declared_action(a, b.atom.data) && return true
+    while declared_observable(a, b) === nothing
+        a.op in (:power, :exp, :sin, :cos) || return false
+        a = first(a.args)
+    end
+    true
+end
+
 function eigenvalue(a,b)
+    i = declared_observable(a,b)
+    if i !== nothing
+        d = b.atom.data
+        return d.family.eigenvalues[i](d.labels...)
+    end
     a.op===:scale && begin
         v=eigenvalue(a.args[2],b); return v===nothing ? nothing : a.args[1]*v
     end
@@ -66,10 +102,6 @@ function eigenvalue(a,b)
         vs=map(t->eigenvalue(t,b),a.args)
         any(isnothing,vs) && return nothing
         return a.op===:add ? sum(vs) : prod(vs)
-    end
-    f=b.atom.data.family
-    for (o,v) in zip(f.observables,f.eigenvalues)
-        isequal(a,o) && return v(b.atom.data.labels...)
     end
     nothing
 end

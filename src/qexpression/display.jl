@@ -134,7 +134,7 @@ end
 
 function math_state_label(x, latex; context=IOContext(devnull), aliases=Dict())
     atom = x.atom
-    atom.kind === :ket && return math_leaf(atom.name, latex; context, aliases)
+    (atom.kind === :ket || atom.data.family.notation.show_name) && return math_leaf(atom.name, latex; context, aliases)
     label = join((math_leaf(v, latex; context, aliases) for v in atom.data.labels), ", ")
     if atom.data.degeneracy !== nothing
         label *= "; " * math_leaf(atom.data.degeneracy, latex; context, aliases)

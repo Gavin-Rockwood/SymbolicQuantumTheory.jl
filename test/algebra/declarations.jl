@@ -34,3 +34,5 @@
     J = HilbertSpace(:fixed; algebra=angular_momentum_algebra(fixed_j=1))
     @test_throws ArgumentError ket(eigenfamily(J, :angular_momentum), 2, 0)
 end
+
+include("declarations_v2.jl")

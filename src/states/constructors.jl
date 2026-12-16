@@ -24,8 +24,24 @@ function build_ket(name::Symbol, space::AbstractSpace; key, normalized::Bool,
     return raw(:atom, (), Signature(space, ()); atom)
 end
 
-"""Declare a fresh named ket; equal printed names do not identify the same state."""
-function ket(name::Symbol, space::AbstractSpace; normalized=true)
+"""
+    ket(name::Symbol, space; normalized=true, eigenvalues=())
+
+Declare a fresh named ket, optionally with a tuple of `observable => value`
+pairs. Equal printed names do not identify the same state.
+"""
+function ket(name::Symbol, space::AbstractSpace; normalized=true, eigenvalues=())
+    if !isempty(eigenvalues)
+        pairs = Tuple(eigenvalues)
+        all(p -> p isa Pair && last(p) isa Number, pairs) ||
+            throw(ArgumentError("expected observable => scalar pairs"))
+        observables = map(first, pairs)
+        allunique(observables) || throw(ArgumentError("duplicate observable"))
+        projections = ntuple(i -> (values...) -> values[i], length(pairs))
+        family = EigenFamily(space, name; observables, eigenvalues=projections,
+                             normalized, notation=StateNotation(show_name=true))
+        return family(map(last, pairs)...)
+    end
     convention = normalized ? UnitNorm() : UnspecifiedNorm()
     return build_ket(name, space; key=uuid4(), normalized, convention)
 end
@@ -41,3 +57,6 @@ end
 """Construct the adjoint of a named ket or a labeled eigenfamily member."""
 bra(name::Symbol, space::AbstractSpace; kwargs...) = adjoint(ket(name, space; kwargs...))
 bra(family::EigenFamily, labels...; kwargs...) = adjoint(ket(family, labels...; kwargs...))
+
+ket(h::AbstractSpace, name::Symbol, labels...; kwargs...) = eigenfamily(h, name)(labels...; kwargs...)
+bra(h::AbstractSpace, name::Symbol, labels...; kwargs...) = adjoint(ket(h, name, labels...; kwargs...))
