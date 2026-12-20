@@ -1,6 +1,6 @@
 import Symbolics
 
-"""The requirement that a scalar is nonzero."""
+"""Evidence that a scalar or vector differs from zero."""
 Nonzero() = Property(:nonzero)
 
 function guarded_divide end

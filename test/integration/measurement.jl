@@ -13,17 +13,17 @@ using Symbolics: @variables
     @test (adjoint(ψ) * adjoint(U)) * (P * (U * ψ)) == result.expression
     @test quantum_role(result.expression) === :scalar
     @test domain(result.map) == codomain(result.map) == C
-    steps = reverse(map(interpret_map, expected))
+    steps = reverse(map(generate_map, expected))
     @test map(domain, steps) == (C, H, H, H, H)
     @test map(codomain, steps) == (H, H, H, H, C)
     @test result.scalar == evaluate(result.map, 1, result.relations)
     @test result.squared_norm == result.probability
     @test result.raw_squared_norm == squared_norm(result.projected, result.relations)
-    projector = interpret_map(P)
+    projector = generate_map(P)
     @test simplify_operator(adjoint(projector) ∘ projector) == projector
     @test result.projection_law == Equation(adjoint(projector) ∘ projector, projector)
     law = result.projection_law
-    evolved = interpret_map(U) ∘ interpret_map(ψ)
+    evolved = generate_map(U) ∘ generate_map(ψ)
     @test result.gram == adjoint(evolved) ∘ (law.left ∘ evolved)
     @test result.reduced_gram == adjoint(evolved) ∘ (law.right ∘ evolved)
     @test result.gram != result.reduced_gram
@@ -36,7 +36,7 @@ using Symbolics: @variables
     @test satisfies(result.probability, Nonnegative(), result.relations)
     @test satisfies(result.probability, AtMost(1), result.relations)
     @test satisfies(result.complement, Nonnegative(), result.relations)
-    @test !satisfies(interpret_map(result.projected), Normalized())
+    @test !satisfies(generate_map(result.projected), Normalized())
 
     I_H = operator(identitymap(H))
     O_H = operator(zero(End(H)))
@@ -65,10 +65,10 @@ using Symbolics: @variables
     @test_throws ArgumentError measurement(undecided, U, P)
     @test_throws ArgumentError measurement(ψ, operator(:unverified, H), P)
     @test_throws ArgumentError measurement(ψ, U, operator(:unverified, H))
-    scoped = extend(Relations(), Assumption(interpret_map(undecided), Isometry()))
+    scoped = extend(Relations(), Assumption(generate_map(undecided), Isometry()))
     local_result = measurement(undecided, U, P, scoped)
     @test local_result.squared_norm == local_result.probability
-    @test !satisfies(interpret_map(undecided), Normalized())
+    @test !satisfies(generate_map(undecided), Normalized())
 end
 
 @testset "Concrete projection preserves the retained norm" begin
@@ -92,11 +92,13 @@ end
     @test first(substitute(result.gram, law.left, law.right, result.relations)) == result.reduced_gram
     @test measurement(ψ, U, U - P).squared_norm == result.complementary_squared_norm
     @test ket_vector(result.projected) == (3 // 5) * e₁
-    @test !satisfies(interpret_map(result.projected), Normalized())
+    @test !satisfies(generate_map(result.projected), Normalized())
     @test measurement(im * ψ, U, P).probability == 9 // 25
 
     half = (1 // 2) * U
-    @test expectation(ψ, U, half) == 1 // 2
-    @test squared_norm(half * U * ψ) == 1 // 4
+    @test squared_norm(ψ) == simplify(ψ' * ψ) == 1
+    @test expectation(ψ, half) == simplify(ψ' * half * ψ) == 1 // 2
+    @test expectation(ψ, U, half) == simplify(ψ' * U' * half * U * ψ) == 1 // 2
+    @test squared_norm(half * U * ψ) == simplify((half * U * ψ)' * (half * U * ψ)) == 1 // 4
     @test_throws ArgumentError measurement(ψ, U, half)
 end

@@ -1,0 +1,47 @@
+:root {
+  --julia-blue: #4063d8;
+  --julia-purple: #9558b2;
+  --julia-red: #cb3c33;
+  --julia-green: #389826;
+  --vp-c-brand-1: #0890df;
+  --vp-c-brand-2: #0599ef;
+  --vp-c-brand-3: #0c9ff4;
+  --vp-button-brand-border: #d1d5db;
+  --vp-button-brand-bg: #0087d7;
+  --vp-button-brand-hover-border: var(--vp-c-bg-alt);
+  --vp-button-brand-hover-bg: var(--julia-blue);
+  --vp-font-family-base: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --vp-font-family-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: -webkit-linear-gradient(120deg, var(--julia-green) 30%, var(--julia-blue), var(--julia-purple));
+}
+.dark {
+  --vp-c-brand-1: #42d392;
+  --vp-c-brand-2: #35eb9a;
+  --vp-c-brand-3: #155f3e;
+  --vp-button-brand-border: #35eb9a;
+  --vp-button-brand-bg: #155f3e;
+  --vp-button-brand-hover-border: #2b855c;
+  --vp-button-brand-hover-bg: #2b855c;
+}
+.vp-doc { line-height: 1.75; }
+.vp-doc h2 { margin-top: 2.5rem; }
+.vp-doc table { width: 100%; }
+.vp-doc img { border-radius: 8px; background: #fff; }
+.vp-doc pre, .vp-doc code { font-variant-ligatures: none; }
+mjx-container[jax='SVG'] { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+@media (max-width: 640px) {
+  .vp-doc table { font-size: 0.875rem; }
+  .VPHero .text { font-size: 32px; line-height: 1.2; }
+}
+
+.VPHero .name {
+  font-size: clamp(1.5rem, 4.3vw, 3rem);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 360px) {
+  .VPNavBarTitle .title {
+    font-size: 13px;
+  }
+}

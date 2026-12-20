@@ -1,0 +1,102 @@
+"""
+    HilbertSpace(name; dimension=nothing, field=ComplexField(), pairing=:standard)
+
+Declare a Hilbert space with its selected pairing. A supplied finite dimension
+establishes completeness. Omitting the dimension declares completeness directly.
+"""
+function HilbertSpace(name::Symbol; dimension=nothing, field=ComplexField(),
+                      pairing=:standard, properties=())
+    declarations = dimension === nothing ? properties :
+                   (properties..., FiniteDimensional(field, dimension))
+    return InnerProductSpace(VectorSpace(name, field), pairing;
+                             properties=declarations, complete=dimension === nothing)
+end
+
+"""Declare a self-adjoint operator for the selected Hilbert pairing."""
+function observable(name::Symbol, space::AbstractSpace; properties=(), pairing=nothing)
+    data = canonical_pairing(space, pairing, Relations())
+    return operator(name, space; properties=(properties..., SelfAdjoint(data)), pairing=data)
+end
+
+const CANONICAL_ALGEBRA_GROUPS = (:operators, :families, :derived)
+const CANONICAL_ALGEBRA_RESERVED_NAMES =
+    (:space, :products, :actions, :commutators, :adjoints, :traces, :core,
+     CANONICAL_ALGEBRA_GROUPS..., QALGEBRA_PRIVATE_FIELDS...)
+
+quantum_factory_scalar(::Type{CanonicalQuantumMechanics}, value) =
+    value isa ScalarValue && belongs(value, ComplexField())
+
+function renamed_quantum_special_space(::Type{CanonicalQuantumMechanics}, space, name)
+    native_field_kind(space) === :complex || return nothing
+    return HilbertSpace(name; dimension=1, pairing=pairing_data(space))
+end
+
+function validate_quantum_members(::Type{CanonicalQuantumMechanics}, members)
+    all(expression -> expression isa CanonicalExpr,
+        (values(members.operators)..., values(members.derived)...)) ||
+        throw(ArgumentError("an algebra namespace requires unbound quantum expressions"))
+    all(family -> family isa Function, members.families) ||
+        throw(ArgumentError("an algebra namespace requires unbound basis functions"))
+    return nothing
+end
+
+"""
+    QAlgebra([space]; products=(), actions=(), commutators=(), adjoints=(), traces=())
+
+Keep ordered quantum rules and their corresponding core rules. Premises on a
+`RewriteRule` stay local and are required before either representation is used.
+Formal adjoint pairs declare an involution of the local operators.
+Trace pairs assert the ordinary scalar trace of an entire local operator.
+On an algebra returned by `@algebra`, access each declared member by name or
+through the grouped named tuples `.operators`, `.families`, and `.derived`.
+These properties bind their members to the local algebra when accessed.
+Call a declaration as `algebra(:name)` or `algebra(space)` to rebuild it
+for another system. Keywords can override scalar coefficients captured by
+the declaration.
+"""
+function QAlgebra{CanonicalQuantumMechanics}(space::Union{Nothing,AbstractSpace}=nothing;
+        products=(), actions=(), commutators=(), adjoints=(), traces=(),
+        operators::NamedTuple=(;), families::NamedTuple=(;),
+        derived::NamedTuple=(;), factory=nothing)
+    return QAlgebra{CanonicalQuantumMechanics}(space, (; products, actions, commutators, adjoints, traces),
+                                               (; operators, families, derived), factory)
+end
+
+QAlgebra(space::Union{Nothing,AbstractSpace}=nothing; kwargs...) =
+    QAlgebra{CanonicalQuantumMechanics}(space; kwargs...)
+
+"""Construct the indexed ket from a declared basis on an algebra instance."""
+function ket(data, algebra::QAlgebra{CanonicalQuantumMechanics}; basis)
+    families = getfield(algebra, :_members).families
+    family = basis isa Symbol ? get(families, basis, nothing) : nothing
+    family isa DeclaredBasisFamily && family.reference.kind === :basis ||
+        throw(ArgumentError("the algebra has no declared basis named $(repr(basis))"))
+    labels = data isa Tuple ? data : (data,)
+    return getproperty(algebra, basis)(labels...)
+end
+
+@inline function Base.getproperty(value::QAlgebra{CanonicalQuantumMechanics}, name::Symbol)
+    name === :space && return getfield(value, :space)
+    if name in (:products, :actions, :commutators, :adjoints, :traces)
+        return getfield(getfield(value, :_rules), name)::Tuple
+    elseif name === :core
+        return getfield(getfield(value, :_properties), :core)::Algebra
+    elseif name in CANONICAL_ALGEBRA_GROUPS
+        members = getfield(getfield(value, :_members), name)::NamedTuple
+        return map(member -> bind_quantum_member(member, value), members)
+    end
+    return quantum_member_property(value, name)
+end
+
+function Base.show(io::IO, value::QAlgebra{CanonicalQuantumMechanics})
+    print(io, "QAlgebra{", nameof(CanonicalQuantumMechanics), "}(")
+    if value.space !== nothing
+        show(io, value.space)
+        print(io, ", ")
+    end
+    print(io, "products=", length(value.products), ", actions=", length(value.actions),
+          ", commutators=", length(value.commutators))
+    isempty(value.adjoints) || print(io, ", adjoints=", length(value.adjoints))
+    isempty(value.traces) || print(io, ", traces=", length(value.traces))
+    print(io, ')')
+end

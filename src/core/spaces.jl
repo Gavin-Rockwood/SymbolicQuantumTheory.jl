@@ -40,7 +40,8 @@ struct Space{S,M,A<:Tuple,U,P<:Tuple,D<:Tuple} <: AbstractSpace
 end
 
 validate_space_construction(method, arguments, declarations) = nothing
-space_identity_structures(method, declarations) = declaration_set(declarations)
+space_identity_structures(method, declarations) = declaration_identity(declarations)
+space_identity_arguments(method, arguments) = arguments
 
 check_defining_data(::Space) = nothing
 
@@ -55,17 +56,31 @@ function Space(underlying::AbstractSpace, declarations::Tuple{Vararg{AbstractStr
     return Space(Space, (underlying,), underlying, properties, declarations)
 end
 
-function space_identity(space::Space)
-    # The structured-space constructor already stores the underlying space
-    # as its sole operand. Counting it twice repeats work at each layer.
-    underlying = space.method === Space ? nothing : space.underlying
-    return (space.method, space.arguments, underlying,
-            space_identity_structures(space.method, space.structures), declaration_set(space.properties))
+space_identity_arguments(space::Space) = space_identity_arguments(space.method, space.arguments)
+space_identity_structures(space::Space) = space_identity_structures(space.method, space.structures)
+
+# The structured-space constructor already stores the underlying space as its
+# sole argument. Including it again repeats the same work at every layer.
+space_identity_underlying(space::Space) = space.method === Space ? nothing : space.underlying
+
+function Base.isequal(left::Space, right::Space)
+    left === right && return true
+    return isequal(left.method, right.method) &&
+           isequal(space_identity_arguments(left), space_identity_arguments(right)) &&
+           isequal(space_identity_underlying(left), space_identity_underlying(right)) &&
+           isequal(space_identity_structures(left), space_identity_structures(right)) &&
+           isequal(declaration_identity(left.properties), declaration_identity(right.properties))
 end
 
-Base.isequal(left::Space, right::Space) = isequal(space_identity(left), space_identity(right))
 Base.:(==)(left::Space, right::Space) = isequal(left, right)
-Base.hash(space::Space, seed::UInt) = hash(space_identity(space), hash(Space, seed))
+
+function Base.hash(space::Space, seed::UInt)
+    seed = hash(declaration_identity(space.properties), hash(Space, seed))
+    seed = hash(space_identity_structures(space), seed)
+    seed = hash(space_identity_underlying(space), seed)
+    seed = hash(space_identity_arguments(space), seed)
+    return hash(space.method, seed)
+end
 
 hasprop(space::Space, property::Property) =
     any(declaration -> isequal(declaration, property), space.properties)

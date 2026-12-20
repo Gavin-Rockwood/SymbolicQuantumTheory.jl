@@ -2,25 +2,159 @@
 
 ## Start here
 
+**Basis selection.** See the [quantum roadmap](quantum/roadmap.md)
+and [state families](quantum/state_families.md). Gavin chose
+`ket(:ψ, H)` for a general ket on a Hilbert space. With an algebra
+instance as the second argument, `ket(0, Qubit; basis=:z)` and
+`ket((0,), Qubit; basis=:z)` both delegate to `Qubit.z(0)`.
+The [Bell declaration](../examples/joint_measurement.ipynb) calls this
+basis `z`. The [two-basis notebook](../examples/multiple_bases.ipynb)
+also uses `x`. A bare tuple on a space denotes a general indexed ket.
+
+**State families.** The [eigenfamilies notebook](../examples/eigenfamilies.ipynb)
+uses `@observable` and `@eigenfamily` to demonstrate degeneracy.
+`@family` supports labelled states with no implicit norm.
+`@normalized` or `@orthonormal` supplies additional evidence.
+Use `EigenFamily` to declare a spectrum for an existing composite
+operator.
+
+**Basis changes.** The [basis change notebook](../examples/basis_change.ipynb)
+uses target rows and source columns. `with_overlaps` returns a new
+algebra instance. `overlap_matrix` preserves unknown entries, while
+`basis_change` and `change_basis` require a verified full transform.
+
+**Operator matrices.** [Ordered bases](../examples/operator_matrices.ipynb)
+set the output rows and input columns. For an infinite family, supply
+finite labels, as in `operator_matrix(Charge.S, Charge.charge; labels=-2:2)`.
+Use a tuple of ranges for independent axes and a vector of tuples for
+specific combinations. The [charge cutoff](../examples/charge_cutoff.ipynb)
+shows why the full product must act before the cutoff.
+
+**Explicit transformations.** The [ordered algebra notebook](../examples/ordered_algebra.ipynb)
+checks products and factorizations against exact matrices. Use `expand`,
+`collect_coefficients`, `factor_left` and `factor_right` to choose each
+operation. Use `substitute` with a scoped equation or `rewrite_once` with
+a directed rule. Keep the returned relations for the next step.
+
+**Ordering.** [Charge shift ordering](../examples/operator_ordering.ipynb)
+uses `order_operators(expr, (S, N); trace=true)` to put the shift first.
+
+**Indexed sums.** The [identity resolution example](../examples/identity_resolution.ipynb)
+uses `resolution(z; trace=true)` to inspect the basis and labels.
+`bound_sum` binds one or more indices. `expand` evaluates finite sums.
+Infinite sums stay formal. An explicit finite selection of an orthonormal
+family gives a projector.
+
+**Traces and density operators.** See the [trace notebook](../examples/finite_trace.ipynb)
+and [design notes](quantum/traces.md). Declare a scalar value with `@trace Z = 0`
+inside `@algebra`. Use `tr(A)` for a full trace and `operator_matrix`
+for an explicit cutoff. `density(ψ)` builds the projector of a normalized
+ket. `density(ρ)` checks an operator for positivity and unit trace.
+Inspect `density_conditions(ρ)` before adding justified assumptions and
+equations to the local relations.
+
+**Subsystems.** In [the Bell example](../examples/bell_reduction.ipynb),
+`ptrace(ρ, b)` traces out the second qubit. Use a tuple to trace out several
+systems. The exposed endpoints determine the support of each reduction.
+An implicit identity on a traced system contributes its dimension.
+
+**Documentation.** The [package guide](../docs/README.md) covers the
+rebuild through finite coordinates and operator matrices (B). Keep it a
+few features behind implementation. Use the notebooks and this plan for
+newer work until the public API has settled. Keep the V1 material separate.
+From the repository root, `sh docs/preview.sh` builds the guide with
+DocumenterVitepress and serves it on the loopback interface. The build
+uses an isolated [Julia project](../docs/Project.toml) and
+[npm dependencies](../docs/package.json). Keep generated HTML out of git.
+
+**Source organization.** The [source inventory](source_inventory.md)
+tracks exports, shared helpers and include order. All five stages of
+the [reorganization](source_inventory.md#organization-review) are complete.
+[Shared expressions](../src/quantum/expressions/qexpr.jl) and
+[algebra bindings](../src/quantum/algebras/algebras.jl) load with
+[core](../src/core/core.jl) and the [interface](../src/quantum/interface.jl)
+alone. [Canonical mechanics](../src/quantum/formalisms/canonical/canonical.jl)
+owns the default expression constructor, system tracking, independent
+factor comparison and [canonical rules](../src/quantum/formalisms/canonical/algebras/rules.jl).
+[Finite label selection](../src/quantum/formalisms/canonical/states/finite_labels.jl)
+and [table construction](../src/quantum/formalisms/canonical/representations/tables.jl)
+now serve multiple operations. Each operation decides whether a selection
+must be complete. [Automatic simplification](../src/quantum/formalisms/canonical/simplification/local.jl)
+and [scalar contraction](../src/quantum/formalisms/canonical/simplification/scalar_contraction.jl)
+run independently of explicit expansion, rewriting, ordering and sums.
+[Shared display](../src/display/display.jl) loads with core alone.
+[Canonical display](../src/quantum/formalisms/canonical/display/display.jl)
+adds Dirac notation, diagram labels and bound sums. The [quantum roadmap](quantum/roadmap.md#d-mixed-states-and-subsystems)
+tracks the trace revision and subsystem work.
+
+**Algebra-driven simplification.** Each `QAlgebra` now prepares its
+[local rules](quantum/algebra_simplification.md) at construction. The
+[short notebook](../examples/algebra_simplification.ipynb) uses a single
+declaration in two instances and checks a ket action against `.core`.
+Run `julia --project=. benchmark/joint_measurement.jl` to compare
+construction, local actions, joint actions and scalar contractions.
+
+**Joint measurements.** The [Bell state notebook](../examples/joint_measurement.ipynb)
+shows how to measure one of two independent qubits. The
+[short wrappers](quantum/hilbert_space_roadmap.md#short-wrappers)
+use ordinary `QExpr` products for single and joint states. For example,
+`squared_norm(ψ)` simplifies `ψ' * ψ`. Shared simplification and
+property rules handle the mathematics.
+
 The seven phases of the [implementation plan](implementation.md) cover
 the single-system calculation. Start with the [Phase 7 notebooks](../examples/README.md#phase-7)
 to try [flat quantum expressions](quantum/formalisms.md) and the
 [canonical measurement calculation](quantum/hilbert_space_roadmap.md#first-calculation).
-Use `interpret_map` to inspect a full product and `interpret` to evaluate
-a scalar path at one. The measurement result retains the projected ket,
-the projection law, and the Gram maps before and after simplification.
+Use `generate_map` to inspect a full product and `interpret` to evaluate
+a scalar path at one. Measurement retains both projected kets at their
+original scale. A single-system result also records the projection law
+and the Gram maps before and after simplification.
+
+See [notebook display](core/maps/diagram_layout.md) for the distinction
+between a map signature, `diagram(map)` for paths and
+`structure_diagram(object)` for the structure of a map, space or point.
 
 Gavin chose [map algebras](core/algebra/map_algebras.md) for local
 composition and point rules. Maps can connect different spaces, as
 in the section law. The [linear presentation](core/algebra/presentations.md)
 is a separate proposal. Quantum expressions in `@algebra` select
 [`QAlgebra{F}`](quantum/algebras_and_families.md#quantum-rules-on-a-fixed-system).
+An `@algebra` declaration binds only its name in the caller. Access a
+member as `Charge.N` or destructure explicitly in a local scope.
+Declarations are [reusable by default](quantum/algebras_and_families.md#reusing-the-same-declaration).
+For two transmons, start with `q1 = Charge(:q1)` and `q2 = Charge(:q2)`.
+These are independent realizations. The [two-transmon notebook](../examples/tensor_actions.ipynb)
+uses their existing maps, vectors and local rules to compute a coupling
+entirely in core. Labelled factors keep their assignments in any insertion
+order. The [quantum version](../examples/two_transmons.ipynb) uses
+`*` for all products, including `q1.charge(2) * q2.charge(3)`. The
+[endpoints](core/constructions/tensor_products.md#5-symbolic-endpoints)
+of a partial product such as `q1.N * q2.charge(3)` describe the
+remaining input and both outputs. This works without lifting maps
+or completing Hilbert spaces. A many-body algebra can remain one system.
+Use [`generate_map`](../examples/generate_map.ipynb) to construct a
+single core map explicitly. Joint spaces use the physical spaces as
+factor keys. The [tensor unit convention](core/constructions/tensor_products.md#7-generating-one-map)
+accounts for the scalar ends of kets and bras.
+The [core Hilbert tensor product](implementation.md#core-hilbert-tensor-products)
+remains independent of symbolic measurements.
+The [macro selection rules](quantum/algebras_and_families.md#how-the-macro-chooses-the-algebra)
+cover the default quantum declaration, `@algebra Charge{CanonicalQuantumMechanics}`
+and the equivalent in-block `@formalism CanonicalQuantumMechanics`.
+Keep the canonical default in package assembly and the vocabulary in
+the selected parser. Rules over existing objects retain inference
+when no selector is supplied.
 The [spin-½ example](../examples/spin_half.ipynb) shows the quantum
 rules and the core map action. The [angular momentum example](../examples/angular_momentum.ipynb)
 keeps both labels free in `jm(j, m)`. One set of operators acts on
 states with different $j$ in the same space. Its `@basis` declaration
 uses [parameterized rules](core/algebra/map_algebras.md#rules-with-parameters)
 to evaluate `@eigen` and `@action` at the labels of the input ket.
+Use the [oscillator](../examples/harmonic_oscillator.ipynb) to check
+the formal adjoint pair at the vacuum. The [charge shift](../examples/charge_shift.ipynb)
+uses an explicit unitarity assumption, an integer translation, and a
+derived operator with an exact matrix element. The [domain notes](quantum/algebras_and_families.md#the-domain-of-the-charge-operator)
+explain the additional data required to work beyond the finite span.
 
 Keep adding short, runnable Julia notebooks to [examples/](../examples/README.md)
 as each phase introduces new operations. Update the index and run the
@@ -138,5 +272,4 @@ projection rewrite. These checks run in [the measurement integration tests](../t
 
 The [build order](implementation.md#build-order) separates the geometry
 branch from this calculation. Mixed-formalism expressions can wait.
-Tensor products, mixed states, dynamics and Fock spaces follow the
-single-system milestone.
+Subsystem reductions, dynamics and Fock spaces remain later work.

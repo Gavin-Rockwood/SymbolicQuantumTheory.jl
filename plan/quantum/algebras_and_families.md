@@ -5,8 +5,78 @@
 The same `@algebra` macro accepts [core map rules](../core/algebra/map_algebras.md)
 and [quantum expressions](formalisms.md) in separate blocks. Quantum
 rules produce a `QAlgebra{F}`, with the same formalism parameter as
-`QExpr{F}`. The wrapper keeps the quantum expressions for simplification
-and exposes the interpreted `Algebra` through `.core`.
+`QExpr{F}`. The canonical implementation keeps the quantum expressions
+for simplification and exposes the interpreted `Algebra` through `.core`.
+
+### How the macro chooses the algebra
+
+The [charge example](../../examples/charge_shift.ipynb) declares operators
+and a basis. These three spellings select the same canonical parser.
+
+| Header | Section in the block |
+| --- | --- |
+| `@algebra Charge{CanonicalQuantumMechanics} begin` | No selector needed |
+| `@algebra Charge begin` | `@formalism CanonicalQuantumMechanics` |
+| `@algebra Charge begin` | No selector, using the package default |
+
+Use at most one selector. The in-block form is shorthand for the
+parameterized header. The optional space follows the name, as in
+`@algebra Charge{CanonicalQuantumMechanics} H begin`. The name `Charge`
+still binds one reusable instance of `QAlgebra{CanonicalQuantumMechanics}`.
+The [package entry point](../../src/SymbolicQuantumTheory.jl) supplies
+the default. The [canonical parser](../../src/quantum/formalisms/canonical/algebras/parser.jl)
+owns sections such as `@operator`, `@basis` and `@overlaps`.
+
+The [selector](../../src/quantum/interface.jl) resolves a concrete
+`QuantumFormalism` type during macro expansion. Use a name bound at
+module scope, an alias there, or a qualified name such as
+`SymbolicQuantumTheory.CanonicalQuantumMechanics`. Local variables and
+function calls cannot select a parser. The selector is removed before
+dispatch to `quantum_algebra_macro(::Type{F}, caller, name, [space,] body)`.
+The [selection tests](../../test/quantum/canonical/formalism_selection.jl)
+show how another formalism can parse its own section.
+
+For a block of rules over existing objects with no selector,
+`build_algebra` examines the evaluated left sides. The
+[quantum dispatch method](../../src/quantum/algebras/algebras.jl)
+selects `QAlgebra{F}` for a `QExpr{F}`, including a quantum operand in a
+commutator pair. Ordinary map products and point actions use `Algebra`.
+
+### Algebra boundary
+
+`QAlgebra{F}` follows the same [one-way dependency](formalisms.md#formalism-boundary)
+as `QExpr{F}`. All formalisms share the `@algebra` entry point.
+Each formalism supplies its own
+declaration vocabulary and decides what its rules mean.
+
+| Owner | Responsibility |
+| --- | --- |
+| Core | Provide the macro entry point, ordinary map and point rules, and an extension point for other declarations. Core can load on its own. |
+| Shared quantum layer | Bind `QExpr{F}` to `QAlgebra{F}`. Manage names, captured inputs, reusable instances and ordered rule storage. Delegate validation and compilation to `F`. |
+| Canonical mechanics | Interpret operators, families, eigenvalues, adjoints and overlaps. Validate Hilbert spaces and label domains, prepare simplification rules and realize the corresponding core maps. |
+
+The [shared constructor](../../src/quantum/algebras/algebras.jl) checks
+member and rule formalisms and calls `compile_quantum_algebra(F, space, rules)`
+once per instance. The method returns a named tuple with normalized
+`rules`, private `prepared` data and optional public `properties`.
+Each rule category holds an ordered tuple. The [canonical compiler](../../src/quantum/formalisms/canonical/algebras/rules.jl)
+prepares `PreparedQuantumRule` values and exposes the underlying algebra
+as `.core`. Other formalisms choose their own member groups, rule
+categories and compiled representation.
+
+Keep the two forms of declaration distinct. Rules over existing
+expressions can dispatch on the evaluated operands. A declaration
+introducing new names needs a parser before those names have values.
+An explicit selector routes the entire declaration to one formalism,
+even if two parsers use the same section name. Loading another formalism
+must leave an existing declaration's meaning unchanged.
+
+The [isolation tests](../../test/quantum/algebras/shared.jl) load a test
+formalism with its own declaration section and compiler without loading
+canonical mechanics. The [reuse tests](../../test/quantum/canonical/reusable_algebras.jl)
+check independent canonical instances and locally bound names.
+
+### Local rules for existing operators
 
 Take spin $1/2$ in units with $\hbar=1$. Declare the actions at the
 two endpoints explicitly. The [spin notebook](../../examples/spin_half.ipynb)
@@ -35,7 +105,7 @@ down = ket(:↓, H; properties=(Normalized(),))
 end
 
 @assert simplify(J₊ * J₋ * up, spin) == up
-@assert evaluate(interpret_map(J₊), ket_vector(down), spin.core) == ket_vector(up)
+@assert evaluate(generate_map(J₊), ket_vector(down), spin.core) == ket_vector(up)
 ```
 
 The two levels of a ket action are related by evaluation at one.
@@ -72,77 +142,152 @@ to the user.
 
 ## Indexed families
 
+The [two-basis example](../../examples/multiple_bases.ipynb) uses
+`ket(0, Qubit; basis=:z)` as another spelling of `Qubit.z(0)`.
+See [state families and changes of basis](state_families.md) for
+the constructor, identity rules and spectral declarations.
+To specify overlaps between two complete finite bases, supply the
+target first, as in `@overlaps z y U`. See the
+[complex coordinate change](state_families.md#finite-change-of-basis)
+for the row and column conventions.
+
 The [angular momentum declaration](#angular-momentum-with-dependent-labels)
 uses `@operator` and `@basis` to bind generators and a family of kets.
-The charge example below sketches further extensions for restricted
-domains, adjoints, and incomplete families.
+The two integer examples show how the allowed labels affect adjoints
+and transitions. The oscillator has a lowest state. A charge translation
+has a predecessor for each label.
+
+### Harmonic oscillator
+
+In the [oscillator notebook](../../examples/harmonic_oscillator.ipynb)
+the number label runs over $0,1,2,\ldots$. On the finite span of these
+states the annihilation and creation operators are formal adjoints.
+Declaring that pair gives a meaning to `a'` inside the algebra.
+It asserts neither boundedness nor a choice of maximal domain.
+
+For $n>0$, lowering gives $a|n\rangle=\sqrt n\,|n-1\rangle$.
+At $n=0$, evaluate the weight first and return the zero ket.
+No ket with label $-1$ is needed. Raising gives
+$a^\dagger|n\rangle=\sqrt{n+1}\,|n+1\rangle$.
+Independently applying the two ordered products gives
+
+$$
+aa^\dagger|n\rangle=(n+1)|n\rangle,\qquad
+a^\dagger a|n\rangle=n|n\rangle.
+$$
+
+The difference is $|n\rangle$, including at the vacuum.
 
 ### Charge translations
 
-In the [V1 transmon example](../../V1/examples/transmon_families.jl),
-the user declares three generators, an adjoint pair, invertibility,
-two products, two commutators and both directions of a shift.
-Try writing only the information needed to calculate a matrix element.
+The [charge notebook](../../examples/charge_shift.ipynb) revisits
+the shift in the [V1 transmon example](../../V1/examples/transmon_families.jl).
+Declare the forward action and the unitarity assumption explicitly.
 
 ```julia
 @algebra Charge begin
-    @operator N domain=span(charge)
+    @operator N
     @unitary S
     @derived jump = (S + S') / 2
 
-    @eigenfamily charge(n ∈ ℤ) begin
-        orthonormal = true
+    @basis charge(n ∈ ℤ) begin
         @eigen N => n
         @action S => charge(n + 1)
     end
 end
 
-q = Charge(H)
-(; N, S, jump, charge) = q
+simplify(Charge.N * Charge.charge(2))     # 2|2⟩
+simplify(Charge.S' * Charge.charge(2))    # |1⟩
 
-simplify(N * charge(2))                   # 2|2⟩
-simplify(S' * charge(2))                  # |1⟩
-simplify(charge(3)' * jump * charge(2))   # 1//2
-simplify(commutator(N, S) * charge(2))    # |3⟩
+let
+    (; N, S, jump, charge) = Charge
+    @assert simplify(charge(3)' * jump * charge(2)) == 1//2
+    simplify(commutator(N, S) * charge(2))    # |3⟩
+end
 ```
 
-Here $H$ is a compatible complex Hilbert space. The proposed
-`span(charge)` denotes the subspace of finite linear combinations of
-charge vectors. See [the domain of the charge operator](#the-domain-of-the-charge-operator).
-The line `@unitary S` explicitly assumes unitarity. Binding the declaration
-to $H$ introduces local assumptions about this realization. Reject a
-known finite dimension for this infinite orthonormal family. A user can
-also bind two realizations on one space with distinct explicit names.
+Only `Charge` is bound in the caller. Its members are accessible
+directly or by group. For example, `Charge.operators.S` is the same
+operator as `Charge.S`. Use `Charge.families.charge` for the callable
+family and `Charge.derived.jump` for the derived operator. The
+destructuring above keeps the shorter names local to the `let` block.
 
-The third calculation is a useful first notebook. Display the expression
-as $\langle 3|J|2\rangle$ with $J=(S+S^\dagger)/2$. Show the optional
-steps $J|2\rangle=(|3\rangle+|1\rangle)/2$ and
-$(\langle3|3\rangle+\langle3|1\rangle)/2=1/2$. The original expression
-keeps its three factors until the user requests a transformation.
+Here `@unitary S` supplies the two unitary identities. Translation by
+one permutes the integers, so the inverse action lowers the charge by
+one. The expression `jump` uses exact rational coefficients.
+The number operator $N$ acts formally on finite linear combinations
+of the charge vectors. See [the domain of the charge operator](#the-domain-of-the-charge-operator).
+
+For $J=(S+S^\dagger)/2$, the two terms give
+$J|2\rangle=(|3\rangle+|1\rangle)/2$. Taking the overlap with
+$\langle3|$ gives $(\langle3|3\rangle+\langle3|1\rangle)/2=1/2$.
+
+### Reusing the same declaration
+
+An `@algebra` declaration provides a default realization. For example,
+`Charge.N` and `Charge.charge(0)` work immediately. Two transmons can
+share the declaration and have distinct charge spaces.
+
+```julia
+q1 = Charge(:q1)
+q2 = Charge(:q2)
+
+@assert q1.space != q2.space
+@assert simplify(q1.S * q1.charge(0)) == q1.charge(1)
+@assert simplify(q2.S' * q2.charge(1)) == q2.charge(0)
+@assert simplify(q1.charge(3)' * q1.jump * q1.charge(2)) == 1//2
+```
+
+Passing a compatible Hilbert space directly, as in `Charge(H)`, selects
+that space for the operators, family and lowered map rules. Each realization
+retains its own algebra for simplification. Repeating the same name with
+the same parameters gives the same structural identity. Use distinct
+names for different systems.
+
+Scalar coefficients used by a declaration keep their original values.
+For instance, `AngularMomentum(:spin; ℏ=1)` uses units with $\hbar=1$
+and leaves the original symbolic coefficient intact. Subsequent calls
+on that realization inherit its coefficients.
+
+The [symbolic product](formalisms.md#independent-systems) keeps each
+transmon's own maps and rules. The [core example](../../examples/tensor_actions.ipynb)
+checks the same calculation by embedding $S_1$ as $S_1\otimes I_2$.
+For the state with charges 2 and 3, the operator $N_1+10N_2$ gives
+the coefficient 32. Writing the second transmon first leaves that
+coefficient unchanged. Swapping the charges gives 23.
 
 ## Three ways to introduce spectral information
 
-| Situation | Proposed declaration | Content |
+| Situation | Declaration | Content |
 | --- | --- | --- |
-| One known state | `ket(:ψ, H; eigenvalues=(A => λ,))` | $A\lvert\psi\rangle=\lambda\lvert\psi\rangle$ |
-| An indexed spectrum | `energy = EigenFamily(A; labels=ℕ₀, eigenvalue=E)` | $A\lvert n\rangle=E(n)\lvert n\rangle$ |
-| Joint eigenstates and transitions | Standalone or nested `@eigenfamily` | Multiple spectral equations and actions on the same labels |
+| One known state | `eigenket(:ψ, A, λ)` | $A\lvert\psi\rangle=\lambda\lvert\psi\rangle$ with $\psi\ne0$ |
+| An indexed spectrum | `EigenFamily(:level, A, ℕ₀, E)` | $A\lvert n\rangle=E(n)\lvert n\rangle$ |
+| Joint eigenstates and transitions | `@eigenfamily` inside `@algebra` | Multiple spectral equations and actions on the same labels |
 
-An eigenstate must be nonzero. Normalization is an extra property.
-An eigenfamily can be defined for a composite operator such as a
-Hamiltonian. Declaring its eigenvalues supplies a hypothesis about
-the spectrum. It does not compute the spectrum. A family can also
-carry a degeneracy label, as in $|E,r\rangle$. Distinct labels alone
-give no orthogonality. A family of common eigenvectors gives no general
-commutation theorem outside their span.
+A family can describe an existing composite Hamiltonian. For example,
+given two operators on the same system, the following declaration
+assumes a particular energy law for their sum.
 
-Keep the callable family and the independent constructors from
-[V1's tests](../../V1/test/families/declarations.jl). In the
-[V1 macro](../../V1/src/states/eigenfamily_macro.jl), the syntax of the
-right side determined whether a line was a spectral equation or an
-action. Explicit `@eigen` and `@action` remove that guess and the need to
-repeat the input ket. The macro and the ordinary Julia constructors
-should produce the same inspectable declarations.
+~~~julia
+using SymbolicQuantumTheory
+
+space = HilbertSpace(:system)
+A, B = operator(:A, space), operator(:B, space)
+H = A + B
+level = EigenFamily(:level, H, 0:2, n -> 2n + 1)
+@assert simplify(H * level(1)) == 3 * level(1)
+~~~
+
+The constructor declares the law. It does not solve a spectral problem.
+A family of common eigenvectors gives no general commutation theorem
+outside their span. Labels such as $|E,r\rangle$ can distinguish states
+in the same eigenspace without fixing the angle between them. See
+[the eigenfamilies example](../../examples/eigenfamilies.ipynb).
+
+Inside `@algebra`, use `@eigen` for a scalar coefficient multiplying
+the current state and `@action` for the entire output state. The
+declaration selects the meaning explicitly, including when an action
+takes the state to zero.
 
 ## Map interpretation
 
@@ -155,8 +300,11 @@ L \xrightarrow{k} \mathrm{Kets}(H)
 \qquad n\mapsto k(n)\mapsto k(n)(1).
 $$
 
-Use a core map into `Kets(H)`. The atom for `charge(2)` wraps the
-evaluated map, with `.arguments = (k, 2)` on that map. A named label
+The ket map stores a structural reference to the declared family and
+its ordered labels. A bare tuple on a general ket has no family reference.
+A future extension could treat the family itself as a core map into
+`Kets(H)`. The atom for `charge(2)` would then wrap the evaluated
+map, with `.arguments = (k, 2)` on that map. A named label
 space can have concrete membership tests and symbolic membership
 requirements. Several labels use a product space with any joint
 restrictions. For $|j,m\rangle$, for instance, require $|m|\le j$ and
@@ -216,9 +364,9 @@ $$
 | $[N,S]\vert_D=S\vert_D$ | Both maps preserve $D$ and agree on its spanning family. Extending a pointwise calculation requires the general label law and linearity. |
 | $\langle m\vert n\rangle=\delta_{mn}$ | Orthonormality was declared. Keep the delta symbolic while label equality is unresolved. |
 
-For a general span, the core needs a subspace and inclusion before it
-can form restricted operators. Use `dense_domain` only with evidence
-of density. This is a dependency of the charge example.
+Representing the span as a restricted operator domain remains a separate
+step. The core needs a subspace and an inclusion. Use `dense_domain`
+only with evidence of density.
 
 ### When can the wrapper derive unitarity?
 
@@ -265,7 +413,10 @@ T^\dagger T=I_{H_M}-|M\rangle\langle M|,\qquad
 TT^\dagger=I_{H_M}-|-M\rangle\langle-M|.
 $$
 
-Test the two paths on $v_M$. Applying $S$ and then $S^\dagger$ before
+The [charge cutoff notebook](../../examples/charge_cutoff.ipynb) compares
+`operator_matrix(S' * S, charge; labels=-M:M)` with `T' * T` for
+`T = operator_matrix(S, charge; labels=-M:M)`.
+Applying $S$ and then $S^\dagger$ to $v_M$ before
 projecting returns $v_M$. Projecting after each factor returns zero.
 Keep compression of a whole expression distinct from multiplying the
 compressed generators. An exact [matrix representation](../../V1/src/representations/finite/matrix_representation.jl)
@@ -303,13 +454,16 @@ using Symbolics: @variables
     end
 end
 
-simplify(J₊ * jm(j, m))
-simplify(J₊ * jm(1, 1))
-simplify(Jz * jm(3//2, 1//2))
+let
+    (; J₊, Jz, jm) = AngularMomentum
+    simplify(J₊ * jm(j, m))
+    simplify(J₊ * jm(1, 1))
+    simplify(Jz * jm(3//2, 1//2))
+end
 ```
 
 The declaration binds the operators and family to the local algebra.
-Each declaration currently accepts one `@basis` family. An `@eigen`
+Each declaration can contain several `@basis` families. An `@eigen`
 rule specifies a scalar multiplying the input state. An `@action`
 rule specifies the whole result, including any change of labels.
 The labels come from the input ket each time a rule matches. The same
@@ -330,7 +484,7 @@ L=\coprod_{j\in\frac12\mathbb N_0}M_j
 $$
 
 `@basis` declares an orthonormal family whose closed span is the
-selected space. The proposed `@eigenfamily` would allow unknown completeness.
+selected space. Use `@eigenfamily` when completeness is unknown.
 This example includes one copy of each allowed spin. Additional copies
 require a multiplicity label.
 

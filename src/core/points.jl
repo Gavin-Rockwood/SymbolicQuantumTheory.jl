@@ -27,10 +27,14 @@ Point(space::AbstractSpace, name::Symbol; properties=()) =
 
 check_defining_data(::Point) = nothing
 
-point_identity(point::Point) =
-    (point.method, point.arguments, point.space, declaration_set(point.properties))
+point_identity_arguments(method, arguments) = arguments
 
-Base.isequal(left::Point, right::Point) = isequal(point_identity(left), point_identity(right))
+point_identity(point::Point) =
+    (point.method, point_identity_arguments(point.method, point.arguments),
+     point.space, declaration_identity(point.properties))
+
+Base.isequal(left::Point, right::Point) =
+    left === right || isequal(point_identity(left), point_identity(right))
 Base.:(==)(left::Point, right::Point) = isequal(left, right)
 Base.hash(point::Point, seed::UInt) = hash(point_identity(point), hash(Point, seed))
 

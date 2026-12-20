@@ -64,6 +64,28 @@ allows evaluation of $r$ on a point whose projection reduces to $p$.
 These calculations use maps between plain spaces. Bundle topology
 and continuity require their own declarations.
 
+### Reusing a rule block
+
+The [section example](../../../examples/algebra_actions.ipynb) uses
+maps with different endpoints. To use the same laws on a second
+pair of spaces, call the algebra with replacements for the inputs
+used in the declaration.
+
+```julia
+B₂, E₂ = Space(:Base2), Space(:Total2)
+π₂, s₂ = Map(:π, E₂, B₂), Map(:s, B₂, E₂)
+p₂, e₂ = Point(B₂, :p), Point(E₂, :e)
+bundle₂ = bundle(; B=B₂, π=π₂, s=s₂, p=p₂, e=e₂)
+
+@assert simplify(π₂ ∘ s₂, bundle₂) == identitymap(B₂)
+@assert evaluate(s₂, p₂, bundle₂) == e₂
+@assert evaluate(s, p, bundle) == e
+```
+
+Omitted inputs keep their values from the declaration. Each call checks
+the rebuilt rules against the supplied spaces. A declaration that creates
+its own operators can instead [bind them to a target space](../../quantum/algebras_and_families.md#reusing-the-same-declaration).
+
 For another example, a bundle map $\Phi:E\to F$ over $f:B\to C$
 has the following compatibility law.
 

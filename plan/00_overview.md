@@ -16,8 +16,11 @@ to the spaces.
 The mathematical core includes the symbolic foundations, algebra, and geometry.
 Vector bundles bring the algebra and geometry branches together. The quantum
 layer builds on this core and lives separately in `quantum/`.
-The [implementation plan](implementation.md) gives the proposed Julia
-source layout, build order and acceptance tests for Sol agents.
+The [source inventory](source_inventory.md) lists current files and exported
+names. The [implementation plan](implementation.md) gives the build
+order and acceptance tests for Sol agents. The
+[next quantum milestones](quantum/roadmap.md) begin with
+[state families and changes of basis](quantum/state_families.md).
 
 | Topic | Notes in reading order |
 | --- | --- |
@@ -25,7 +28,7 @@ source layout, build order and acceptance tests for Sol agents.
 | Maps and relations | [Function spaces and evaluation](core/maps/function_spaces.md) · [Maps](core/maps/maps.md) · [Composition](core/maps/composition.md) · [Relations and rewriting](core/relations.md) |
 | Domain checks | [Conditional operations and restrictions](core/domains.md) |
 | Symbolic integration | [Scalar arithmetic and rewriting](core/symbolic_integration.md) |
-| Universal constructions | [Products](core/constructions/products.md) · [Pullbacks](core/constructions/pullbacks.md) |
+| Universal constructions | [Products](core/constructions/products.md) · [Pullbacks](core/constructions/pullbacks.md) · [Tensor products and local actions](core/constructions/tensor_products.md) |
 | Algebra | [Map algebras](core/algebra/map_algebras.md) · [Algebraic structures](core/algebra/structures.md) · [Vector spaces and linear maps](core/algebra/vector_spaces.md) · [Linear map spaces](core/algebra/hom.md) · [Inner product spaces](core/algebra/inner_products.md) |
 | Analysis | [Completeness and Hilbert spaces](core/algebra/hilbert_spaces.md) · [Bounded linear maps](core/algebra/bounded_maps.md) · [Dual spaces and adjoints](core/algebra/duals_and_adjoints.md) · [Operator properties](core/algebra/operator_properties.md) |
 | Geometry | [Fiber bundles](core/geometry/fiber_bundles.md) · [Sections](core/geometry/sections.md) · [Vector bundles](core/geometry/vector_bundles.md) |
@@ -147,15 +150,51 @@ For a new law, draw the paths it equates and write out the equation.
 For an operation on points, trace a concrete input through the maps.
 Use these conventions in the planning notes and future user documentation.
 
-The eventual display tools should draw a map or a composite directly
-from its endpoints and operands. For an evaluation, show the point and
-its image beneath the corresponding spaces. For a relation, show the
-two paths and state whether their equality is assumed, derived, or still
-an open question. Drawing two paths alone must never introduce a relation.
+The [map diagrams notebook](../examples/map_diagrams.ipynb) uses
+the package's LaTeX display. A composite such as `g ∘ f` displays
+as $g\circ f\colon X\to Z$. Use `diagram(g ∘ f)` for the path
+through $Y$ in application order. The path follows the written
+operands so that explicit identities and repeated spaces stay visible.
+`diagram(g ∘ f, x)` shows the input and each successive image beneath
+the spaces. For a quantum expression, `diagram(expr)` generates
+the core map before drawing its path.
 
-Allow a space to occur at several positions in a diagram. For instance,
-the two copies of $X$ in a left-inverse triangle denote the same space.
-The layout must preserve that identity and the order of the maps.
+`diagram(a, b)` compares maps with the same endpoints. Two paths of
+two arrows each form a square. A caption gives the comparison's status.
+
+| Call | Meaning |
+| --- | --- |
+| `diagram(a, b)` | Ask whether the paths agree. An unresolved equality is marked open. |
+| `diagram(a, b; relations=R)` | Check using the equations and assumptions in the local scope. |
+| `diagram(Equation(a, b))` | Show the supplied assertion as assumed unless already derived or contradicted. |
+| `diagram(pullback(f, g))` | Draw the projections and defining maps with their derived equality. |
+
+Drawing two paths introduces no relation. An explicit contradiction
+is marked with $\ne$. Reusing a space at two vertices leaves its identity
+unchanged.
+
+### Reading a structural diagram
+
+For `q1 = Charge(:q1)`, the object labelled $\mathcal H_{\mathrm{q1}}$
+is the space `q1.space`. Its label identifies a system. Its structure
+determines the mathematical notation. The [structure notebook](../examples/diagram_structure.ipynb)
+uses `structure_diagram(generate_map(q1.N))` to inspect the operator
+and `structure_diagram(q1.space)` to start with the space. The
+[layout plan](core/maps/diagram_layout.md) describes how `depth` controls
+expansion and `properties=true` shows guarantees. An operator declaration alone
+does not establish self-adjointness, unitarity or boundedness.
+
+For a linear map $f:V\to W$ over $K$, the two linearity squares express
+the following equations.
+
+| Diagram | Equality |
+| --- | --- |
+| `diagram(f; law=:addition)` | $+_W\circ(f\times f)=f\circ +_V$ |
+| `diagram(f; law=:scalar_multiplication)` | $\mu_W\circ(\operatorname{id}_K\times f)=f\circ\mu_V$ |
+
+Each side is a path of core maps. A law diagram checks the linearity
+of the map in the supplied scope. It adds no equation to that scope.
+The same diagram can be drawn using MathJax or exported with `tikz`.
 
 ## A first consistency check
 

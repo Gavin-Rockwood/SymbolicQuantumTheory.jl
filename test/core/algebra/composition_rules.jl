@@ -223,3 +223,63 @@ end
     cycle = ParametricRule(value -> value == a ? (b,) : value == b ? (a,) : nothing, identity)
     @test_throws ArgumentError simplify(a, Algebra(; products=(cycle,)))
 end
+
+@testset "Reuse a rule-only declaration with new inputs" begin
+    B, E = Space.((:Base, :Total))
+    π, s = Map(:π, E, B), Map(:s, B, E)
+    b, e = Point(B, :b), Point(E, :e)
+    @algebra bundle begin
+        @products π ∘ s => identitymap(B)
+        @actions begin
+            s(b) => e
+            π(e) => b
+        end
+    end
+    direct = Algebra(; products=(π ∘ s => identitymap(B),), actions=(s(b) => e, π(e) => b))
+    @test bundle isa Algebra
+    @test bundle == direct == bundle()
+    @test hash(bundle) == hash(direct)
+    @test direct() === direct
+    @test_throws ArgumentError direct(; B)
+
+    B₂, E₂ = Space.((:SecondBase, :SecondTotal))
+    π₂, s₂ = Map(:π, E₂, B₂), Map(:s, B₂, E₂)
+    b₂, e₂ = Point(B₂, :b), Point(E₂, :e)
+    second = bundle(; B=B₂, π=π₂, s=s₂, b=b₂, e=e₂)
+    @test second == second()
+    @test simplify(π₂ ∘ s₂, second) == identitymap(B₂)
+    @test evaluate(s₂, b₂, second) == e₂
+    @test evaluate(π₂, e₂, second) == b₂
+    @test evaluate(s₂, b₂, bundle) == s₂(b₂)
+    @test evaluate(s, b, bundle) == e
+
+    @test_throws ArgumentError bundle(; Bmissing=B₂)
+    @test_throws ArgumentError bundle(; identitymap=identity)
+    @test_throws DimensionMismatch bundle(; B=B₂)
+    @test_throws DimensionMismatch bundle(; e=e₂)
+    B, π, s, b, e = B₂, π₂, s₂, b₂, e₂
+    @test bundle() == direct
+    @test bundle(; B, π, s, b, e) == second
+end
+
+@testset "A rule-only declaration can replace its explicit space" begin
+    V, W = Space.((:V, :W))
+    f, g = Map(:f, V, V), Map(:g, W, W)
+    x, y = Point(V, :x), Point(V, :y)
+    x₂, y₂ = Point(W, :x), Point(W, :y)
+    @algebra scoped V begin
+        @actions begin
+            let input = x
+                f(input) => y
+            end
+        end
+    end
+    @test scoped.space == V
+    @test evaluate(f, x, scoped) == y
+    clone = scoped(; V=W, f=g, x=x₂, y=y₂)
+    @test clone.space == W
+    @test evaluate(g, x₂, clone) == y₂
+    @test_throws ArgumentError scoped(; input=x₂)
+    @test_throws DimensionMismatch scoped(; V=W)
+    @test evaluate(f, x, scoped) == y
+end

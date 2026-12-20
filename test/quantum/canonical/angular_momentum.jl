@@ -1,22 +1,43 @@
 using Symbolics: @variables, value
 
-include(joinpath(@__DIR__, "..", "..", "..", "examples", "angular_momentum.jl"))
+function angular_momentum(; hbar=1)
+    ℏ = hbar
+    @algebra AngularMomentum begin
+        @operator J² Jz J₊ J₋
+        @commutators begin
+            [Jz, J₊] => ℏ * J₊
+            [Jz, J₋] => -ℏ * J₋
+            [J₊, J₋] => 2ℏ * Jz
+        end
+        @basis jm(j ∈ HalfIntegers(0), m ∈ -j:1:j) begin
+            @eigen J² => ℏ^2 * j * (j + 1)
+            @eigen Jz => ℏ * m
+            @action J₊ => ℏ * sqrt((j - m) * (j + m + 1)) * jm(j, m + 1)
+            @action J₋ => ℏ * sqrt((j + m) * (j - m + 1)) * jm(j, m - 1)
+        end
+    end
+    (; J², Jz, J₊, J₋, jm) = AngularMomentum
+    return (; H=AngularMomentum.space, J², Jz, J₊, J₋, jm, AngularMomentum)
+end
 
 @testset "Structured angular-momentum labels and symbolic actions" begin
     @variables j m ℏ
     (; H, J², Jz, J₊, J₋, jm, AngularMomentum) = angular_momentum(; hbar=ℏ)
     state = jm(j, m)
-    @test state == ket((j, m), H; properties=interpret_map(state).properties)
-    @test hash(state) == hash(jm(j, m))
-    @test isequal(only(interpret_map(state).arguments), (j, m))
+    @test state == ket((j, m), AngularMomentum; basis=:jm)
+    @test state != ket((j, m), H; properties=generate_map(state).properties)
+    @test hash(state) == hash(ket((j, m), AngularMomentum; basis=:jm))
+    label = only(generate_map(state).arguments)
+    @test SymbolicQuantumTheory.basis_name(label) === :jm
+    @test isequal(SymbolicQuantumTheory.basis_indices(label), (j, m))
     @test state != jm(j, m + 1)
     @test jm(3 // 2, -1 // 2) != jm(1 // 2, -1 // 2)
-    @test codomain(interpret_map(jm(3 // 2, -1 // 2))) == H
-    @test codomain(interpret_map(jm(1 // 2, -1 // 2))) == H
-    @test occursin(raw"\lvert{j,m}\rangle", repr(MIME"text/latex"(), state))
-    @test occursin(raw"\langle{j,m}\rvert", repr(MIME"text/latex"(), state'))
-    @test occursin(raw"\langle{j,m}\mid{j,m}\rangle", repr(MIME"text/latex"(), state' * state))
-    @test occursin(raw"\lvert{\frac{3}{2},\frac{-1}{2}}\rangle",
+    @test codomain(generate_map(jm(3 // 2, -1 // 2))) == H
+    @test codomain(generate_map(jm(1 // 2, -1 // 2))) == H
+    @test occursin(raw"\lvert{j,m}\rangle_{\mathrm{jm}}", repr(MIME"text/latex"(), state))
+    @test occursin(raw"\langle{j,m}\rvert_{\mathrm{jm}}", repr(MIME"text/latex"(), state'))
+    @test occursin(raw"\langle{j,m}\mid{j,m}\rangle_{\mathrm{jm}}", repr(MIME"text/latex"(), state' * state))
+    @test occursin(raw"\lvert{\frac{3}{2},-\frac{1}{2}}\rangle_{\mathrm{jm}}",
                    repr(MIME"text/latex"(), jm(3 // 2, -1 // 2)))
     @test_throws ArgumentError ket((), H)
     @test_throws ArgumentError ket(([],), H)
@@ -37,8 +58,8 @@ include(joinpath(@__DIR__, "..", "..", "..", "examples", "angular_momentum.jl"))
     @test simplify(J² * state) == (ℏ^2 * j * (j + 1)) * state
     @test simplify(state' * state) == 1
     @test simplify(jm(j, m + 1)' * state) == 0
-    @test evaluate(interpret_map(J₊), ket_vector(state), AngularMomentum.core) == ket_vector(raised)
-    @test evaluate(interpret_map(J₋), ket_vector(state), AngularMomentum.core) == ket_vector(lowered)
+    @test evaluate(generate_map(J₊), ket_vector(state), AngularMomentum.core) == ket_vector(raised)
+    @test evaluate(generate_map(J₋), ket_vector(state), AngularMomentum.core) == ket_vector(lowered)
 
     @test isequal(simplify(jm(3 // 2, 1 // 2)' * J₊ * jm(3 // 2, -1 // 2)), 2ℏ)
     @test simplify(jm(1, 1)' * jm(3 // 2, 1 // 2)) == 0

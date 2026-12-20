@@ -53,9 +53,48 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 - [Kets, bras, and quantum products](canonical_roles.ipynb) follows a flat product through its roles and compares overlaps with outer products.
 - [Symbolic measurement probabilities](symbolic_measurements.ipynb) follows a five-map measurement path and checks its relation to the projected norm.
 - [A concrete qubit measurement](qubit_measurement.ipynb) uses exact rational amplitudes and checks the difference between a projection and half the identity.
+- [Joint measurement of a Bell state](joint_measurement.ipynb) compares local and joint expectations and checks both probabilities for a projection on one qubit.
 
 ## Algebra actions
 
+- [Two bases on one qubit](multiple_bases.ipynb) compares a general ket with the `z` and `x` basis states and checks how one operator acts on each.
+- [Changing basis](basis_change.ipynb) converts qubit coordinates in both directions and checks the complex phases of reversed overlaps.
+- [Operator matrices](operator_matrices.ipynb) builds matrices from qubit actions and specifies the order of independent systems.
+- [Charge cutoff](charge_cutoff.ipynb) selects integer labels and shows why a truncated shift loses unitarity.
+- [Ordered algebra](ordered_algebra.ipynb) expands and factors noncommuting products and checks the results against qubit matrices.
+- [Ordering operators](operator_ordering.ipynb) moves the charge shift through two number operators, inspects the exchange steps and checks the resulting matrix.
+- [Resolving the identity](identity_resolution.ipynb) inserts a complete qubit basis between operators and compares an infinite charge sum with a finite projector.
+- [Eigenfamilies and degeneracy](eigenfamilies.ipynb) shows which overlaps follow from an energy equation and which need more information.
+- [Simplifying with a declared algebra](algebra_simplification.ipynb) follows an operator acting on a ket, inside an overlap and on one factor of a joint state. It checks the result against the core map action.
 - [Local rules for products and actions](algebra_actions.ipynb) checks a bundle section law and compares two raising maps on their own state spaces.
 - [Spin-½ operator algebra](spin_half.ipynb) declares raising and lowering actions, a commutator, and a matrix element with quantum notation.
-- [Angular momentum with structured kets](angular_momentum.ipynb) declares one indexed basis with `@algebra` and checks symbolic ladder actions, both endpoints, and an exact spin-3/2 transition.
+- [Angular momentum with structured kets](angular_momentum.ipynb) uses the members of `AngularMomentum` to check symbolic ladder actions, both endpoints, and an exact spin-3/2 transition.
+- [Integer charge and a unitary shift](charge_shift.ipynb) selects canonical mechanics with `@formalism`, checks an exact hopping matrix element and reuses `Charge` for two independent transmons.
+- [Harmonic oscillator ladder actions](harmonic_oscillator.ipynb) accesses the `Oscillator` algebra's members locally to check the formal adjoint, the vacuum, and the ordered actions in the commutator.
+
+## Density operators
+
+- [Traces and density operators](finite_trace.ipynb) uses `tr` and checks a mixture of qubit projectors.
+- [Reducing a Bell pair](bell_reduction.ipynb) uses `ptrace` to recover the maximally mixed state on either qubit.
+
+## Tensor products
+
+- [Tensor rules for two transmons](tensor_actions.ipynb) embeds operators on two factors and checks an asymmetric calculation with labelled factors.
+- [Two transmons with joint quantum expressions](two_transmons.ipynb) tracks open inputs, calculates a charge coupling, and applies a local shift.
+- [Generate a core map from a joint expression](generate_map.ipynb) compares the generated map with explicit indexed tensor maps and evaluates it using local charge rules.
+
+## Map diagrams
+
+- [Map diagrams](map_diagrams.ipynb) compares a bare map signature with its path, traces point images, and compares two paths in a square.
+- [Map and space structure](diagram_structure.ipynb) expands a charge map, inspects a space and point, and renders a linearity law with optional TikZ.
+- [Structure graphs with shared spaces](structure_graphs.ipynb) shows the shared target in a pullback and the distinct systems in a joint quantum map.
+
+For offline HTML with text outlines in place of Mermaid, set the output priority when exporting.
+
+```sh
+jupyter nbconvert --to html \
+  --NbConvertBase.display_data_priority=image/svg+xml \
+  --NbConvertBase.display_data_priority=text/latex \
+  --NbConvertBase.display_data_priority=text/plain \
+  examples/diagram_structure.ipynb
+```

@@ -1,7 +1,5 @@
 module SymbolicQuantumTheory
 
-import LinearAlgebra: ×
-
 export AbstractSpace, Space, AbstractStructure, NoStructure, Property
 export hasstructure, structure, hasprop, belongs, satisfies
 export Point, AbstractFunctionSpace, MapSpace, Maps, Signature, AbstractMap, Map
@@ -11,6 +9,7 @@ export ConditionStatus, Established, Contradicted, Unresolved, Not
 export condition_status, domain_requirements, domain_conditions
 export guarded_divide, ScalarQuotient, Nonzero, symbolic_rewrite_once
 export ×, ProductSpace, productspace, productpoint, projection, pairing, simplify_projection
+export tensor, ⊗, indexed_tensor, tensor_factors, tensor_map, tensor_unit_map, embed, tensor_rules
 export pullback, pullback_pair, pullback_point, concrete_map, concrete_point, EqualTo
 export GroupStructure, VectorSpaceStructure, FieldStructure, AlgebraStructure, HomSpace
 export RealField, ComplexField, VectorSpace, scalar_field, Linear, islinear, Hom, End
@@ -24,52 +23,27 @@ export algebraic_dual, continuous_dual, riesz, inverse_riesz, precomposition
 export DenseIn, dense_domain, expand_adjoint, simplify_operator
 export Isometry, Coisometry, SelfAdjoint, Idempotent, Unitary, OrthogonalProjection, Positive
 export QuantumFormalism, CanonicalQuantumMechanics, QExpr
-export QAlgebra, HilbertSpace, observable, commutator, HalfIntegers
+export QAlgebra, HilbertSpace, observable, commutator, HalfIntegers, ℤ, ℕ₀
+export expand, factor_left, factor_right, anticommutator
+export order_operators
+export rename_index, resolution
 export Kets, Bras, Operators, ket, bra, operator, basis_vector, Normalized
-export interpret, interpret_map, quantum_role, ket_vector
+export StateFamily, EigenFamily, eigenket, with_family
+export with_overlaps, basis_change, change_basis, overlap_matrix
+export operator_matrix, Spec, tr, trace_sum, ptrace, density, density_conditions
+export interpret, generate_map, quantum_role, ket_vector
+export diagram, tikz, structure_diagram, mermaid
 export measurement, expectation, squared_norm, unit_phase, UnitModulus, AtMost
 
-include("core/interface.jl")
-include("core/properties.jl")
-include("core/structures.jl")
-include("core/spaces.jl")
-include("core/points.jl")
-include("core/maps/function_spaces.jl")
-include("core/maps/signatures.jl")
-include("core/maps/maps.jl")
-include("core/membership.jl")
-include("core/maps/evaluation.jl")
-include("core/maps/composition_properties.jl")
-include("core/maps/composition.jl")
-include("core/relations.jl")
-include("core/domains.jl")
-include("core/rewriting.jl")
-include("core/symbolic/scalars.jl")
-include("core/symbolic/terminterface.jl")
-include("core/symbolic/rules.jl")
-include("core/constructions/products.jl")
-include("core/constructions/pullbacks.jl")
-include("core/algebra/structures.jl")
-include("core/algebra/vector_spaces.jl")
-include("core/algebra/hom.jl")
-include("core/algebra/operations.jl")
-include("core/algebra/algebras.jl")
-include("core/algebra/actions.jl")
-include("core/algebra/inner_products.jl")
-include("core/algebra/hilbert_spaces.jl")
-include("core/algebra/bounded_maps.jl")
-include("core/algebra/operator_properties.jl")
-include("core/algebra/duals.jl")
-include("core/algebra/adjoints.jl")
-include("quantum/formalisms.jl")
-include("quantum/qexpr.jl")
-include("quantum/canonical/spaces.jl")
-include("quantum/canonical/adjoints.jl")
-include("quantum/canonical/products.jl")
-include("quantum/algebras.jl")
-include("quantum/simplification.jl")
-include("quantum/families.jl")
-include("quantum/display.jl")
-include("quantum/canonical/measurements.jl")
+include("core/core.jl")
+include("display/display.jl")
+include("quantum/interface.jl")
+include("quantum/expressions/qexpr.jl")
+include("quantum/algebras/algebras.jl")
+include("quantum/formalisms/canonical/canonical.jl")
+
+# Keep the package's default declaration vocabulary at the assembly boundary.
+default_quantum_algebra(::Type{QAlgebra}) =
+    (CanonicalQuantumMechanics, canonical_algebra_section)
 
 end

@@ -5,6 +5,11 @@ coding tasks to Sol agents across every phase and the geometry branch.
 This includes test code, fixes and refactors. The coordinating agent
 plans the work and reviews the results.
 
+**Documentation.** A separate Sol agent maintains the [package guide](../docs/README.md).
+Keep the guide a few features behind the implementation so readers can
+rely on the examples. Its current scope ends at milestone B. Continue to
+add short notebooks when implementing new features.
+
 The seven phases lead to one basis-independent calculation.
 For a normalized ket
 $\psi$, a unitary $U$ and an orthogonal projection $P$, derive
@@ -21,12 +26,59 @@ below are proposals. The checkboxes describe work to verify during implementatio
 
 ## Rebuild status
 
-Phases 1–7, [map algebras](#map-algebras) and the
-[quantum wrapper](#quantum-algebras) are complete.
-All 1,362 assertions passed using `Pkg.test()` on Julia 1.13.2 and
-the direct test runner on Julia 1.12.1, both with `-O0`.
-All 21 [example notebooks](../examples/README.md) pass format validation.
-The spin-½ and angular momentum notebooks ran in fresh Julia 1.13 kernels.
+Phases 1–7, [map algebras](#map-algebras), the [quantum wrapper](#quantum-algebras),
+algebraic tensor products, [joint symbolic expressions](#tensor-products-and-local-actions),
+[joint map generation](#joint-map-generation), [map diagrams](#map-diagrams),
+[joint quantum measurements](#joint-quantum-measurements) and
+[algebra-driven simplification](#algebra-driven-simplification) are complete.
+[Hilbert tensor completion](#core-hilbert-tensor-products) remains separate work.
+
+The [state families milestone](quantum/state_families.md) adds
+general kets, multiple bases and independent spectral declarations.
+Finite representations support basis changes and operator matrices
+on selected states. Indexed sums and identity resolutions support
+[basis-independent traces, density operators and subsystem reductions](quantum/traces.md).
+Next are [purity and entropy](quantum/roadmap.md#d-mixed-states-and-subsystems).
+
+All 2,944 assertions passed using the direct test runner on Julia
+1.13.2 with `-O0`. The method ambiguity check found no ambiguities.
+All 41 [example notebooks](../examples/README.md) pass format validation.
+The [trace](../examples/finite_trace.ipynb) and [Bell reduction](../examples/bell_reduction.ipynb)
+notebooks ran in fresh Julia kernels.
+The [package guide](../docs/README.md) has 18 verified Julia examples
+through milestone B, with each page checked in its own module. The
+[VitePress build](../docs/make.jl) uses an isolated Julia project and npm. See the
+[local preview instructions](../docs/README.md#build-and-preview-locally).
+The map algebra, spin-½, angular momentum, oscillator and charge
+notebooks ran in fresh Julia 1.13 kernels. The two-transmon examples
+also ran in fresh kernels. They cover [explicit core maps](../examples/tensor_actions.ipynb),
+[joint quantum expressions](../examples/two_transmons.ipynb) and
+[map generation](../examples/generate_map.ipynb). The [Bell state
+notebook](../examples/joint_measurement.ipynb) checks both projected norms
+and the effect of flipping one qubit on the joint expectation.
+The [two-basis example](../examples/multiple_bases.ipynb) checks that
+`Z` flips `x(0)` and fixes `z(0)` on the same qubit.
+The [eigenfamilies notebook](../examples/eigenfamilies.ipynb) ran in a
+fresh Julia kernel. Its examples check degenerate overlaps, local
+equations and a standalone eigenvalue law.
+The [basis change notebook](../examples/basis_change.ipynb) verifies
+conjugate overlaps and an exact round trip between `y` and `z` coordinates.
+The [operator matrices](../examples/operator_matrices.ipynb) and
+[charge cutoff](../examples/charge_cutoff.ipynb) examples cover tensor
+ordering and the effect of truncating the charge shift.
+The [ordered algebra notebook](../examples/ordered_algebra.ipynb) compares
+symbolic expansion and factorization with exact matrices.
+The [operator ordering notebook](../examples/operator_ordering.ipynb)
+checks a sequence of charge exchanges and reports an unresolved pair.
+The [identity resolution notebook](../examples/identity_resolution.ipynb)
+ran in a fresh Julia kernel. It checks a finite basis insertion and an
+explicit charge projection. All five centered equations passed MathJax rendering.
+The [map diagrams](../examples/map_diagrams.ipynb),
+[charge structure](../examples/diagram_structure.ipynb) and
+[shared spaces](../examples/structure_graphs.ipynb) notebooks ran
+in fresh Julia 1.13 kernels. Their outputs include four native Mermaid
+graphs and one SVG compiled from TikZ-cd. MathJax rendered all nine
+LaTeX outputs.
 
 - The package retains its UUID. Mathematical objects use structural identity.
 - The test runner includes `test/core/maps/composition.jl` and
@@ -44,6 +96,20 @@ flowchart TD
     P4 --> P5["5 · Algebra and linear maps"]
     P5 --> P6["6 · Hilbert spaces and adjoints"]
     P6 --> P7["7 · Canonical measurement"]
+    P5 --> T["Tensor products and local actions"]
+    T --> H["Hilbert tensor products"]
+    P6 --> H
+    P7 --> C["Symbolic endpoints for independent systems"]
+    C --> N["Squared norms and expectations via QExpr"]
+    C --> E["Scoped evidence for joint expressions"]
+    N --> J["Joint quantum measurements"]
+    E --> J
+    J --> S["Algebra-driven simplification"]
+    T --> R["Compare the two-transmon results"]
+    C --> R
+    T --> U["Tensor unit identification"]
+    U --> M["Joint map generation"]
+    C --> M
     P4 --> G["Fiber bundles and sections"]
     G --> V["Vector bundles"]
     P5 --> V
@@ -57,13 +123,16 @@ This lets the first map tests run without a field or a product space.
 
 ## Proposed source layout
 
+For the current tree, public entry points and completed reorganization,
+see the [source inventory](source_inventory.md).
+
 Paths below are relative to `src/`. Each row gives the files to introduce
 in that phase, in suggested include order. Use `SymbolicQuantumTheory.jl`
 as the module entry point. The directories group related definitions.
 
 | Phase | Directory | Julia files |
 | --- | --- | --- |
-| 1 | `core/` | `interface.jl`, `properties.jl`, `structures.jl`, `spaces.jl` |
+| 1 | `core/` | `core.jl`, `interface.jl`, `properties.jl`, `structures.jl`, `spaces.jl` |
 | 2 | `core/` | `points.jl`, `membership.jl` |
 | 2 | `core/maps/` | `function_spaces.jl`, `signatures.jl`, `maps.jl`, `evaluation.jl`, `composition_properties.jl`, `composition.jl` |
 | 3 | `core/` | `relations.jl`, `domains.jl`, `rewriting.jl` |
@@ -71,10 +140,22 @@ as the module entry point. The directories group related definitions.
 | 4 | `core/constructions/` | `products.jl`, `pullbacks.jl` |
 | 5 | `core/algebra/` | `structures.jl`, `vector_spaces.jl`, `hom.jl`, `operations.jl` |
 | 6 | `core/algebra/` | `inner_products.jl`, `hilbert_spaces.jl`, `bounded_maps.jl`, `duals.jl`, `adjoints.jl`, `operator_properties.jl` |
-| 7 | `quantum/` | `formalisms.jl`, `qexpr.jl` |
-| 7 | `quantum/canonical/` | `spaces.jl`, `adjoints.jl`, `products.jl`, `measurements.jl` |
+| Finite trace | `core/algebra/` | `trace.jl` |
+| 7 | `quantum/` | `interface.jl`, `expressions/qexpr.jl` |
+| 7 | `quantum/formalisms/canonical/` | `canonical.jl`, `spaces.jl`, `adjoints.jl`, `products.jl`, `expressions.jl`, `measurements.jl` |
+| Independent systems | `quantum/formalisms/canonical/` | `endpoints.jl`, `realization.jl` |
 | Map algebras | `core/algebra/` | `algebras.jl`, `actions.jl` |
-| Quantum algebras | `quantum/` | `algebras.jl`, `simplification.jl`, `display.jl` |
+| Algebraic tensor products | `core/` | `constructions/tensors.jl`, `algebra/tensor_maps.jl`, `algebra/tensor_units.jl` |
+| Shared algebra bindings | `quantum/algebras/` | `algebras.jl` |
+| Canonical algebras | `quantum/formalisms/canonical/algebras/` | `algebras.jl`, `bindings.jl`, `declarations.jl`, `rules.jl`, `actions.jl`, `parser.jl` |
+| Automatic simplification | `quantum/formalisms/canonical/simplification/` | `rules.jl`, `local.jl`, `scalar_contraction.jl`, `joint.jl`, `joint_properties.jl` |
+| Canonical notation | `quantum/formalisms/canonical/display/` | `display.jl`, `dirac.jl`, `diagram_adapters.jl`, `sums.jl` |
+| State families, resolutions and density operators | `quantum/formalisms/canonical/states/` | `labels.jl`, `domains.jl`, `families.jl`, `finite_labels.jl`, `state_families.jl`, `overlap_rules.jl`, `overlaps.jl`, `resolutions.jl`, `density.jl` |
+| Representations and traces | `quantum/formalisms/canonical/representations/` | `tables.jl`, `basis_change.jl`, `matrix_labels.jl`, `operator_matrices.jl`, `trace.jl`, `partial_trace.jl` |
+| Explicit transformations and sums | `quantum/formalisms/canonical/transformations/` | `checks.jl`, `expansion.jl`, `coefficients.jl`, `rewriting.jl`, `exchanges.jl`, `ordering.jl`, `sums.jl` |
+| Shared rendering | `display/` | `display.jl`, `labels.jl`, `latex_scalars.jl` |
+| Map diagrams | `display/` | `diagrams.jl`, `diagram_structure.jl`, `diagram_display.jl`, `diagram_tikz.jl` |
+| Structure graphs | `display/` | `structure_diagrams.jl`, `structure_display.jl` |
 | Geometry | `core/geometry/` | `fiber_bundles.jl`, `sections.jl`, `vector_bundles.jl` |
 
 Declare shared query functions before adding methods that depend on
@@ -343,6 +424,8 @@ the same interface to spin raising maps.
 - [x] Instantiate [parameterized rules](core/algebra/map_algebras.md#rules-with-parameters)
   on demand for map products and point actions. Check the resulting
   expressions against the same spaces and domain conditions.
+- [x] Rebuild a rule block with new maps, points and spaces. Keep
+  omitted inputs and the original algebra unchanged.
 - [x] Reduce $\pi\circ s$ to $\mathrm{id}_B$ and show $s\circ\pi$
   is idempotent using only the declared section law.
 - [x] Keep unresolved membership visible and check conditional rules,
@@ -357,12 +440,25 @@ operator calculation with the underlying action on vectors. The
 [angular momentum notebook](../examples/angular_momentum.ipynb)
 keeps $j$ and $m$ as the two arguments of one state family, with
 $m$ ranging from $-j$ to $j$ in unit steps.
+The [oscillator](../examples/harmonic_oscillator.ipynb) and
+[charge shift](../examples/charge_shift.ipynb) show how the set of
+allowed labels affects the action of an adjoint.
 
-**Acceptance tests** in `test/quantum/canonical/algebras.jl`,
-`test/quantum/canonical/display.jl` and `test/quantum/canonical/angular_momentum.jl`
+**Acceptance tests** in `test/quantum/canonical/` cover `algebras.jl`,
+`namespaces.jl`, `reusable_algebras.jl`, `display.jl`, `angular_momentum.jl`
+and `charge_oscillator.jl`.
 
 - [x] Use `@algebra` with maps or with quantum expressions. Keep
   `QAlgebra{F}` rules and their core counterparts local to the calculation.
+- [x] Support a formalism in the header or as a single `@formalism`
+  section. Verify [parser dispatch](../test/quantum/canonical/formalism_selection.jl),
+  captured inputs, reusable declarations and the canonical default.
+- [x] Bind only the declared algebra name. Access operators, families
+  and derived expressions through that algebra or destructure them
+  explicitly. Check that declarations with repeated member names coexist.
+- [x] Use one charge declaration for two independent transmons and
+  realize the same declaration on an existing Hilbert space. Verify
+  local scalar overrides and independent core rules.
 - [x] Check products, commutators, ket actions and scalar overlaps, including
   both groupings of $J_+J_-|\uparrow\rangle$.
 - [x] Distinguish zero kets from scalar zeros. Preserve system and role
@@ -376,6 +472,166 @@ $m$ ranging from $-j$ to $j$ in unit steps.
 - [x] Use one set of operators for multiple values of $j$. Check both
   ladder products independently at the endpoints and in the interior,
   then use their difference and sum to verify the commutator and $J^2$.
+- [x] Use a formal adjoint pair on the nonnegative integers. Check the
+  oscillator commutator from the two ordered products at the vacuum and
+  on excited states.
+- [x] Infer the inverse action of a declared unitary integer translation.
+  Verify both unitary identities, a symbolic charge commutator and the
+  exact matrix element of a derived operator.
+
+## Tensor products and local actions
+
+Follow the [core tensor plan](core/constructions/tensor_products.md).
+Start with vector spaces and existing map algebras. The first three
+steps must demonstrate the joint calculation with the current quantum
+interface. Keep each step independently testable.
+
+- [x] **Positional and indexed tensor spaces and vectors** in `test/core/constructions/`.
+  Check fields, dimension, both groupings of three factors, repeated
+  positions, multilinearity, typed zero and a general unfactored point.
+- [x] **Maps and embedding** in `test/core/constructions/tensor_products.jl`. Check rectangular
+  maps, interchange, identities, ambiguous placement and a joint map
+  that cannot be split. Retain errors for noncomposable ordinary maps.
+  The [tensor notebook](../examples/tensor_actions.ipynb) shows two local actions.
+- [x] **Local rules** in `test/integration/tensor_actions.jl`.
+  Check independent parameterized actions and guarded rewrites. Use
+  `generate_map`, `ket_vector` and the two existing `.core` values
+  to obtain $6|2,3\rangle$ for the charge coupling. Verify the two
+  shift directions and the action on a superposition. Run this before
+  making any changes under `src/quantum/`.
+- [x] **Symbolic endpoints** in `test/quantum/canonical/`. Track inputs
+  and outputs by system without constructing lifted maps. Allow partial
+  products such as `q1.N * q2.charge(3)` and check both groupings when
+  supplying the remaining input. Keep local rule order and reject
+  incompatible same-system products. This step can precede completion.
+- [x] **Addition** in `test/quantum/canonical/`. Check the [sum rules](core/constructions/tensor_products.md#addition)
+  for local operators and kets. Preserve repeated terms. Accept joint
+  kets constructed in opposite factor orders and reject a sum of kets
+  on different systems.
+- [x] **Wrapper comparison** in `test/quantum/canonical/joint_expressions.jl`. Match each
+  short expression against the core result, including a second action
+  on a simplified ket. Preserve ordinary overlaps and outer products.
+  Check the disjoint commutator and verify $N_1+10N_2$ gives 32 on
+  the same labelled state in both construction orders.
+  Add `examples/two_transmons.ipynb` with a charge coupling and a local
+  shift. Link the new notebook from the example index, execute both in
+  fresh kernels and run the full regression suite.
+
+## Joint map generation
+
+The [map generation notebook](../examples/generate_map.ipynb) compares
+the quantum calculation with the action of a generated core map.
+See the [endpoint convention](core/constructions/tensor_products.md#7-generating-one-map).
+
+- [x] **Tensor unit** in `test/core/algebra/tensor_units.jl`. Check that
+  an input scalar is applied once, that scalar outputs multiply, and
+  that a physical copy of the scalar field remains a labelled factor.
+- [x] **Joint maps** in `test/integration/joint_map_generation.jl`.
+  Check products, sums, kets, partial products, bras and scalar paths.
+  Compare the maps with independently built tensors and verify the
+  action on concrete vectors and against the charge algebra rules.
+  Preserve declared adjoints and the domain conditions of restricted maps.
+
+## Joint quantum measurements
+
+Follow the [joint calculation](quantum/hilbert_space_roadmap.md#joint-quantum-measurements).
+Keep the public helpers short. They form ordinary `QExpr` products and
+call `simplify` with the caller's relations. Put reusable reductions
+in the simplifier and proof rules in the property queries. Use the
+same helpers for one system and many.
+
+- [x] **Squared norms** in `test/quantum/canonical/joint_expressions.jl`.
+  Start with `squared_norm(ψ) == simplify(ψ' * ψ) == 2` for the
+  two-transmon sum. Check complex coefficients, nonzero cross terms,
+  reversed system order and an unresolved local overlap. Keep the
+  existing rejection of partial products as kets.
+- [x] **Expectations** in `test/integration/joint_measurement.jl`.
+  Compare `expectation(ψ, A)` and `expectation(ψ, U, A)` with their
+  explicit products.
+  Check a local action, a coupled action and a nontrivial evolution.
+  Reject an unrelated system and retain the input scale.
+- [x] **Properties** in `test/quantum/canonical/joint_properties.jl`. Derive only the
+  evidence needed for measurement from local facts, ordinary products
+  and scoped relations. Check independent unitaries, a local projection
+  and its complement. Keep assumptions local. A sum of unitaries,
+  an unknown domain or an undeclared bound supplies no automatic proof.
+- [x] **Measurement** in `test/integration/joint_measurement.jl`.
+  Check the [Bell state](quantum/hilbert_space_roadmap.md#bell-state-acceptance-example),
+  global phase invariance and agreement of each outcome with its
+  projected squared norm. Reject an unnormalized state, unverified
+  evolution and `I/2` as a projection. Preserve the projected ket's scale.
+- [x] **Regression and example.** The symbolic calls work without
+  generating a joint map. The single-system results in
+  `test/integration/measurement.jl` still pass. The [Bell state
+  example](../examples/joint_measurement.ipynb) ran in a fresh Julia
+  kernel. The full suite includes a rewrite budget check for repeated
+  local actions.
+- [x] **Scalar performance.** Run the [Bell state benchmark](../benchmark/joint_measurement.jl)
+  after warm-up. Check the same products with changed algebra coefficients
+  and scoped overlap equations to detect reuse across calculations.
+
+## Algebra-driven simplification
+
+The [simplification plan](quantum/algebra_simplification.md) starts with
+the same declared operator acting on a ket, inside an overlap and on
+one factor of a joint state.
+
+- [x] Prepare basis rules per algebra instance and share their application
+  between local ket actions and scalar contraction.
+- [x] Reuse validated replacements for ordered products and commutators.
+  Retain the checks that depend on operands and scoped relations.
+- [x] Share the local reducer across independent systems and scalar paths.
+  Compare the results and allocations with the recorded baseline.
+
+## Core Hilbert tensor products
+
+The [formal construction](core/constructions/tensor_products.md#4-inner-products-and-completion)
+is an independent follow-up for explicit spaces and maps.
+
+- [ ] In `test/core/algebra/` verify the induced pairing, compatibility
+  with the scalar unit maps, completion, adjoints and a bounded unitary
+  example. Keep undeclared bounds and domain conditions unresolved.
+
+## Map diagrams
+
+The [display conventions](00_overview.md#diagrams-in-the-notes-documentation-and-package)
+apply to maps and to the paths behind quantum expressions. The
+[diagram notebook](../examples/map_diagrams.ipynb) shows the LaTeX
+output and saves a plain-text fallback.
+
+- [x] In `test/core/maps/diagrams.jl`, check application order, repeated
+  spaces, explicit identity arrows and successive point images.
+- [x] Distinguish open comparisons, supplied equalities, contradictions
+  and the intrinsic equality of a pullback square. Verify that inspecting
+  a relation in one scope leaves the next comparison unchanged.
+- [x] Check the notebook display of maps and the factor labels in a
+  generated quantum map. Preserve the ordinary Dirac display of a ket.
+- [x] Distinguish a named Hilbert space from its vector space and the
+  underlying set. Expand the structure to a requested depth and show
+  established properties in the active scope.
+- [x] Generate linearity squares from addition and scalar multiplication.
+  Verify the two paths, the scalar field and the source of the linearity
+  guarantee.
+- [x] Export TikZ-cd source, render SVG with a local TeX installation and
+  keep default LaTeX display independent of external executables. See the
+  [charge structure notebook](../examples/diagram_structure.ipynb).
+
+### Structure graphs
+
+The [notebook layout plan](core/maps/diagram_layout.md) separates ordinary
+map signatures, `diagram(map)` for paths and `structure_diagram(object)`
+for the structure of a map, space or point. The optional IJulia extension
+registers the Mermaid output format. The text outline uses the same
+nodes and relationships.
+
+- [x] Check the compact signature of a composite against the path showing
+  its intermediate space. Preserve point traces, law squares and TikZ export.
+- [x] Verify shared spaces in a pullback, labelled systems in a tensor
+  product and the carrier of a point. Check scoped properties, pending
+  requirements, depth limits and safe Mermaid labels.
+- [x] Execute the [structure](../examples/diagram_structure.ipynb) and
+  [shared spaces](../examples/structure_graphs.ipynb) examples. Inspect
+  saved outputs in JupyterLab and verify the outline in an HTML export.
 
 ## Geometry branch
 
@@ -396,8 +652,39 @@ independently of phases 6 and 7.
 
 ## After the first calculation
 
-Use the passing measurement suite as the baseline for later work on
-tensor products, mixed states, dynamics, unbounded observables and Fock
-spaces. Mixed-formalism operations and general proof search remain open.
+Use the [quantum roadmap](quantum/roadmap.md) for the sequence and
+acceptance checks. See the [constructor and identity migration](quantum/state_families.md).
+
+- [x] A1–A2. Separate general kets from declared basis kets and allow
+  [multiple bases](../examples/multiple_bases.ipynb) on the same system.
+- [x] A3. Add general and [spectral families](../examples/eigenfamilies.ipynb) with independent evidence.
+- [x] B1. Supply finite [overlaps and coordinate changes](../examples/basis_change.ipynb).
+- [x] B2–B3. Compute operator matrices on complete finite bases and explicit label selections.
+- [x] C1. Support [ordered algebra](../examples/ordered_algebra.ipynb), scoped substitutions and directed single-step rewrites.
+- [x] C2. Order generators with [exchange corrections and optional derivations](../examples/operator_ordering.ipynb).
+- [x] C3. Add indexed sums and [identity resolutions](../examples/identity_resolution.ipynb).
+- [x] Review the [source organization](source_inventory.md#organization-review) after C3 and identify shared helpers.
+- [x] Separate shared `QExpr{F}` from canonical metadata and verify
+  [loading without canonical mechanics](../test/quantum/expressions/shared.jl).
+- [x] Separate shared `QAlgebra{F}` from canonical rule compilation and
+  [verify a second formalism](../test/quantum/algebras/shared.jl).
+- [x] Group family domains and finite representations. Verify
+  [partial selections](../test/quantum/canonical/basis_change.jl) across all four operations.
+- [x] Separate automatic simplification from explicit transformations. Check
+  that [expansion](../test/quantum/canonical/transformations.jl) and
+  [operator ordering](../test/quantum/canonical/ordering.jl) remain explicit.
+- [x] Separate shared map rendering and canonical notation in the
+  [final stage](source_inventory.md#completed-stages). Verify that
+  [core diagrams](../test/core/maps/shared_display.jl) render without quantum sources.
+- [x] D1. Add [finite traces and density operators](../examples/finite_trace.ipynb).
+- [ ] D1 revision. Add [`@trace` and basis-independent trace and density checks](quantum/traces.md).
+- [ ] D2. Implement [`ptrace` for subsystem reductions](quantum/traces.md#subsystem-reduction).
+- [ ] D3–D4. Add mixed-state statistics, measurements and channels.
+- [ ] E. Derive evolution from Hamiltonians and add perturbative calculations.
+- [ ] F. Build occupation models, particle sectors and Wick expansions.
+- [ ] G. Develop the core constructions alongside their first consumers.
+  The [geometry branch](#geometry-branch) can proceed independently.
+
+Mixed-formalism operations and general proof search remain open.
 
 [Overview](00_overview.md) · [Handoff](HANDOFF.md) · [Consistency review](consistency_review.md)

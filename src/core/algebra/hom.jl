@@ -143,5 +143,5 @@ end
 function space_identity_structures(::typeof(Hom), declarations)
     # The public Hom construction fixes its function and vector structures
     # from the field and endpoints stored as the operands.
-    return declaration_set(declarations[2:end])
+    return declaration_identity(Base.tail(declarations))
 end

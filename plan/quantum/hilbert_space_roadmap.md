@@ -125,11 +125,119 @@ The [qubit notebook](../../examples/qubit_measurement.ipynb) projects
 $\tfrac35 e_1 + \tfrac45 e_2$ onto $e_1$. The retained amplitude is
 $3/5$, so the probability is $9/25$ and the complement is $16/25$.
 
+## Joint quantum measurements
+
+The single-system checks extend to joint `QExpr`s. Use the `Transmon`
+declaration from the [two-transmon example](../../examples/two_transmons.ipynb)
+to calculate a tensor inner product.
+
+~~~julia
+q1, q2 = Transmon(:q1), Transmon(:q2)
+a = q1.charge(0) * q2.charge(0)
+b = q1.charge(1) * q2.charge(1)
+ψ = a + b
+ϕ = a + im * b
+
+simplify(a' * b)                 # 0
+simplify(ψ' * ψ)                 # 2
+simplify(ϕ' * ψ)                 # 1 - im
+simplify(ψ' * q1.N * q2.N * ψ)   # 1
+~~~
+
+For two product kets, the existing simplifier groups the factors by
+system and multiplies the local overlaps. For sums it distributes first.
+Writing $\psi=\sum_i c_i a_i$ and $\phi=\sum_j d_j b_j$ with product
+kets on the same systems gives
+
+$$
+\langle\phi,\psi\rangle =
+\sum_{j,i}\overline{d_j}c_i
+\prod_s \langle b_{j,s},a_{i,s}\rangle.
+$$
+
+Keep every cross term until a local rule or relation evaluates it.
+This covers entangled superpositions without factoring the whole state.
+The [symbolic endpoints](../core/constructions/tensor_products.md#5-symbolic-endpoints)
+identify each system independently of insertion order. An operator can
+act on a subset of the ket's systems. The other systems contribute their
+ordinary overlaps. Preserve factor order within each system.
+
+For a finite sum of concrete basis products, the
+[scalar contraction routine](../../src/quantum/formalisms/canonical/simplification/scalar_contraction.jl)
+groups each term by system, applies the local actions and multiplies
+the resulting overlaps. Each instance of an `@algebra` declaration
+supplies its own basis actions and overlap rules. When the Hilbert
+pairing is unambiguous, the basis family also reuses its ket space
+and map signature. The routine checks the actual labels and can apply
+a matching action directly without building a composite map. It
+reuses local results only within that call.
+Scoped assumptions, unresolved overlaps and unsupported rules go
+through the general simplifier. The [benchmark](../../benchmark/joint_measurement.jl)
+times the four scalar calculations in the Bell state notebook.
+
+### Short wrappers
+
+The wrappers use the same products for one system and several systems.
+The two-argument `expectation` omits evolution.
+
+~~~julia
+squared_norm(ψ)        = simplify(ψ' * ψ)
+expectation(ψ, A)      = simplify(ψ' * A * ψ)
+expectation(ψ, U, A)   = simplify(ψ' * U' * A * U * ψ)
+~~~
+
+These definitions show the arithmetic. Forward supplied relations and
+reuse expression roles and endpoints to check for a ket and a closed
+scalar path. Keep the input scale. Any missing reduction belongs in
+`simplify` so the explicit product and the wrapper always agree.
+
+`measurement(ψ, U, P)` checks normalization, unitarity, orthogonal
+projection and domains through shared property queries. For example,
+independent unitaries compose to a unitary, while their sum requires
+its own proof. Unresolved overlaps stay symbolic. Measurement requires
+evidence for all four checks.
+
+| Result fields | Meaning |
+| --- | --- |
+| `probability`, `complement` | The expectation of `P` after evolution and its complement |
+| `projected`, `complementary_projected` | The two kets before renormalization |
+| `squared_norm`, `complementary_squared_norm` | The two probabilities expressed as projected norms |
+| `expression`, `relations` | The original product and the facts established in this calculation |
+
+Keep `generate_map` available for explicit inspection. Symbolic
+calculations require no joint state map, new tensor operation or
+[Hilbert completion](../core/constructions/tensor_products.md#4-inner-products-and-completion).
+
+### Bell state acceptance example
+
+The [Bell state notebook](../../examples/joint_measurement.ipynb) uses
+two qubits with $Z|0\rangle=|0\rangle$ and $Z|1\rangle=-|1\rangle$.
+Take $\Psi=(|0,0\rangle+|1,1\rangle)/\sqrt{2}$. For exact arithmetic
+the common coefficient `1//2 + (1//2)*im` gives the same state up to
+a global phase. With identity evolution, verify
+
+$$
+\|\Psi\|^2=1,\qquad
+\langle Z_1\rangle=0,\qquad
+\langle Z_1 Z_2\rangle=1.
+$$
+
+Project just the first qubit onto $|0\rangle$. The retained ket is
+$|0,0\rangle/\sqrt{2}$ up to the same phase. Its squared norm and the
+complementary outcome probability are each $1/2$. Repeat after swapping
+the construction order of the two systems. The
+[implementation checklist](../implementation.md#joint-quantum-measurements)
+covers the negative cases and regression tests.
+
 ## Beyond this calculation
+
+The [next milestones](roadmap.md) give the order, finite examples,
+and acceptance tests for these branches. Start with
+[state families and finite representations](state_families.md).
 
 | Goal | Additional machinery |
 | --- | --- |
-| Composite systems and entanglement | Hilbert tensor products, factor maps and permutations |
+| Explicit Hilbert tensor spaces and maps | [Induced pairing, completion and bounded extensions](../core/constructions/tensor_products.md#4-inner-products-and-completion) |
 | Mixed states and subsystems | Positive trace-class operators, trace and partial trace |
 | General measurements | Effects, POVMs and instruments for state updates |
 | Derive evolution from a Hamiltonian | Time-dependent maps, differentiation and propagators |

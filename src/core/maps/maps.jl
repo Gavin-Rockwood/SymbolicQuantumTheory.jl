@@ -65,4 +65,4 @@ identitymap(space::AbstractSpace) =
 
 # Used only for factors other than explicit identities and compositions.
 atomic_map_identity(map::Map) =
-    (map.method, map.arguments, map.space, map.signature, declaration_set(map.properties))
+    (map.method, map.arguments, map.space, map.signature, declaration_identity(map.properties))

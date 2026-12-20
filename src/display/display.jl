@@ -1,0 +1,8 @@
+include("labels.jl")
+include("latex_scalars.jl")
+include("diagrams.jl")
+include("diagram_structure.jl")
+include("diagram_display.jl")
+include("diagram_tikz.jl")
+include("structure_diagrams.jl")
+include("structure_display.jl")

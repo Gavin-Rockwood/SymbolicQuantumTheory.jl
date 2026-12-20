@@ -82,27 +82,42 @@ function substitute(value, from, to, relations::Relations=Relations())
     return rewrite_step(value, from, to, relations, true)
 end
 
-function rewrite_step(value, from, to, relations, transfer)
+function rewrite_at_root(value, from, to, relations, transfer)
     if isequal(value, from) && !isequal(value, to) &&
        accepted_replacement(value, to, relations, transfer)
         return to, transfer ? transfer_facts(value, to, relations) : relations
     end
+    return value, relations
+end
 
+rewrite_child(value, operand) = operand
+
+function rebuild_rewrite(value, operands, scope, transfer)
+    rebuilt = try
+        rebuild_expression(value, operands, scope)
+    catch error
+        error isa Union{ArgumentError,DimensionMismatch,DomainError} || rethrow()
+        return nothing
+    end
+    accepted_replacement(value, rebuilt, scope, transfer) || return nothing
+    return rebuilt, transfer ? transfer_facts(value, rebuilt, scope) : scope
+end
+
+function rewrite_step(value, from, to, relations, transfer)
+    replacement, scope = rewrite_at_root(value, from, to, relations, transfer)
+    replacement === value || return replacement, scope
     arguments = expression_operands(value)
     for (index, operand) in enumerate(arguments)
-        changed, scope = rewrite_step(operand, from, to, relations, transfer)
-        changed === operand && continue
-        operands = Base.setindex(arguments, changed, index)
-        rebuilt = try
-            rebuild_expression(value, operands, scope)
-        catch error
-            error isa Union{ArgumentError,DimensionMismatch,DomainError} || rethrow()
-            continue
-        end
-        accepted_replacement(value, rebuilt, scope, transfer) || continue
-        return rebuilt, transfer ? transfer_facts(value, rebuilt, scope) : scope
+        child = rewrite_child(value, operand)
+        changed, scope = rewrite_step(child, from, to, relations, transfer)
+        changed === child && continue
+        rebuilt = rebuild_rewrite(value, Base.setindex(arguments, changed, index), scope, transfer)
+        rebuilt === nothing || return rebuilt
     end
+    return rewrite_within_operation(value, from, to, relations, transfer)
+end
 
+function rewrite_within_operation(value, from, to, relations, transfer)
     if value isa Map && value.method === (∘) && from isa Map && to isa Map
         return rewrite_composition(value, from, to, relations, transfer)
     end

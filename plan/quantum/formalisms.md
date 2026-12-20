@@ -84,15 +84,56 @@ as composition and recognizes the resulting map as another ket.
 stores its operation in `.method` and its tuple of operands in `.arguments`.
 Atomic and composite expressions within a formalism share the same type.
 An optional `.algebra` binding selects the local rules for `simplify(expr)`.
-Products, sums and adjoints carry this binding forward. Combining two
-conflicting bindings raises an error. The binding does not participate
-in mathematical equality or hashing.
+Products, sums and adjoints carry each participating system's binding
+forward. Two conflicting bindings for the same system raise an error.
+The bindings do not participate in mathematical equality or hashing.
 
 Under the common abstract type `QuantumFormalism`, the
 `CanonicalQuantumMechanics` branch includes kets, bras, and operators.
 The `LagrangianQFT` branch can define its own objects and rules. Multiple
 dispatch on `F` lets each branch interpret, simplify, and transform expressions
 using the mathematics developed above.
+
+### Formalism boundary
+
+**Design decision for the reorganization.** Keep `core/` independently
+loadable. The shared quantum layer depends on core. Each formalism under
+`quantum/formalisms/` extends the shared interface and can use core
+directly. A formalism must be removable without editing the shared layer
+or any other formalism. See the [layout review](../source_inventory.md#organization-review).
+
+The [shared constructor](../../src/quantum/expressions/qexpr.jl)
+keeps the single type parameter in `QExpr{F}`. It stores the operation,
+operands, algebra context and private `_metadata`. At construction it calls
+`expression_metadata(F, method, arguments)`. The default method returns
+`nothing`. Only the formalism interprets the result. Rebuilding an
+expression from changed operands recomputes it.
+
+The [canonical implementation](../../src/quantum/formalisms/canonical/expressions.jl)
+caches a tuple of participating systems. The scalar overlap `ψ' * ψ` has no open
+endpoints but still involves the systems of `ψ`. A cached tuple of
+systems and a description of the open endpoints serve different purposes.
+Constructing the expression must stay cheap and avoid generating a map.
+
+The shared layer dispatches equality and hashing through the same
+comparison key, `quantum_argument_identity(expr)`. By default it preserves operand
+order. Canonical mechanics can group independent factors while keeping
+the order on each system. Neither local rule bindings nor derived
+metadata contribute independently to equality or hashing.
+
+The [canonical entry point](../../src/quantum/formalisms/canonical/canonical.jl)
+supplies `QExpr(value)`. The [isolation tests](../../test/quantum/expressions/shared.jl)
+load core, the interface and shared expressions without canonical mechanics.
+Two test formalisms construct, flatten, compare, hash and print expressions
+without Hilbert spaces or system labels.
+
+[Shared display](../../src/display/display.jl) loads after core and before
+the quantum interface. It renders scalar labels, map signatures, paths and
+structure graphs [without a quantum formalism](../../test/core/maps/shared_display.jl).
+The [canonical adapters](../../src/quantum/formalisms/canonical/display/diagram_adapters.jl)
+use the map space to recognize ket and bra roles, including the space of
+a map evaluated at a point. A constructed point can dispatch on its
+constructor. Each formalism can supply its own notation through these methods.
 
 ### Associative quantum expressions
 
@@ -181,6 +222,32 @@ $v=\psi(1)$ the resulting bra acts by $\psi^\dagger(x)=\langle v,x\rangle$.
 An operator adjoint retains the full operator role only when its domain
 is the whole Hilbert space and the endpoints agree.
 
+### Independent systems
+
+For a canonical expression `e`, `domain(e)` and `codomain(e)` describe
+the systems at its open ends. A ket takes no system input. An operator
+has the same systems at both ends. A scalar has neither inputs nor outputs.
+A system whose own space is $\mathbb C$ still counts as a system.
+
+For two realizations of the [charge algebra](algebras_and_families.md#reusing-the-same-declaration),
+start with the partial product `q1.N * q2.charge(3)`. It requires an
+input on the first system and produces outputs on both. Multiplying on
+the right by `q1.charge(2)` supplies the missing input. The local action
+gives $N_1|2\rangle_1=2|2\rangle_1$, and the second ket passes through
+unchanged. Both parenthesizations yield $2|2\rangle_1|3\rangle_2$.
+
+Within a product, read the factors of each system in their original
+order. Disjoint actions commute. The [endpoint examples](../core/constructions/tensor_products.md#5-symbolic-endpoints)
+cover sums and overlaps as well. Keeping the local maps separate lets
+the wrapper simplify the expression without constructing a joint
+Hilbert space. A many-body algebra can itself describe a single system.
+
+For the joint ket `ψ`, `squared_norm(ψ)` simplifies `ψ' * ψ`. A local
+expectation `expectation(ψ, q1.N)` inserts the operator on the first
+system. The second system contributes its overlap in every term of
+the expanded sum. See [joint measurements](hilbert_space_roadmap.md#joint-quantum-measurements)
+for the checks required to turn an expectation into a probability.
+
 ### Canonical products
 
 For an atomic expression, the map in `.arguments` supplies the role
@@ -202,7 +269,7 @@ its eventual value is a scalar.
 Boundedness of the operator suffices for the bra rule. With continuity
 unresolved, retain the linear functional without assigning the bra role.
 
-For longer compositions, track the tensor unit and the system as
+For longer compositions on one system, track the tensor unit and the system as
 distinct roles along the path, even when both spaces equal $H=\mathbb C$.
 The rightmost factor supplies the input role and the leftmost factor
 supplies the output role. Check every intermediate connection. A path
@@ -265,10 +332,17 @@ map keeps its distinguished function space. Julia functions such as
 coefficient in a canonical product uses the formalism of the expression
 it scales. Rules for mixing different formalisms remain open.
 
-Use `interpret_map` to inspect a chain before evaluating an overlap.
+Use `generate_map` to turn a canonical expression into a core `Map`.
 For a path from the tensor unit to itself, `interpret` evaluates the
 whole map at $1$. For a path from the system to itself, `interpret`
 returns the operator. These two cases remain distinct for $H=\mathbb C$.
+
+For [independent systems](../core/constructions/tensor_products.md#7-generating-one-map)
+the exposed endpoints determine which spaces enter the domain and
+codomain. For example, `generate_map(q1.N * q2.charge(3))` takes a vector
+on the first system and returns a vector on both systems. Generating
+the map leaves each local operator symbolic. Use `simplify` on the
+quantum expression or pass local rules when evaluating the core operator.
 
 The [quantum products notebook](../../examples/canonical_roles.ipynb)
 compares both groupings of $\psi\phi^\dagger\chi$ and checks the roles

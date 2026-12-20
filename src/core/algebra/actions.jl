@@ -30,7 +30,7 @@ function parametric_replacement(value, rule, space, relations, validate)
     else
         is_algebra_application(value) || return nothing
     end
-    pair = instantiate_rule(rule, value)
+    pair = instantiate_rule(rule, value, relations)
     pair === nothing && return nothing
     replacement = last(pair)
     isequal(value, replacement) && return nothing

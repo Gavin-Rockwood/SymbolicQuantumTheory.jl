@@ -199,6 +199,9 @@ function evaluation_reduction(::typeof(∘), map, argument, relations)
     specialized === nothing || return specialized
     ordered = composition_factors(map)
     isempty(ordered) && return nothing
+    if any(Base.inferencebarrier(has_tensor_unit_action), ordered)
+        return foldr((factor, value) -> evaluate(factor, value, relations), ordered; init=argument)
+    end
     last(ordered).method === riesz && return adjoint_expansion_reduction(ordered, argument, relations)
     if length(ordered) > 1 && is_scalar_field(codomain(map)) &&
        hom_data(first(ordered).space) !== nothing
@@ -238,15 +241,27 @@ function arithmetic_space(left::Map, right::Map)
 end
 
 Base.:+(left::Point, right::Point) = addition(arithmetic_space(left, right))(left, right)
+function Base.:+(left::Point, right::Number)
+    is_scalar_field(left.space) || throw(DimensionMismatch("a number can only be added to a scalar point"))
+    return addition(left.space)(left, right)
+end
+Base.:+(left::Number, right::Point) = right + left
 Base.:+(left::Map, right::Map) = addition(arithmetic_space(left, right))(left, right)
 Base.:-(value::Point) = additive_inverse(value.space)(value)
 Base.:-(value::Map) = additive_inverse(arithmetic_space(value, value))(value)
 Base.:-(left::Point, right::Point) = left + (-right)
+Base.:-(left::Point, right::Number) = left + (-right)
+Base.:-(left::Number, right::Point) = left + (-right)
 Base.:-(left::Map, right::Map) = left + (-right)
 
 function Base.:*(coefficient::ScalarValue, value::VectorValue)
     space = value isa Map ? arithmetic_space(value, value) : value.space
     return scalar_multiplication(space)(coefficient, value)
+end
+
+function Base.:*(left::Point, right::Number)
+    is_scalar_field(left.space) || throw(DimensionMismatch("the point must be a scalar"))
+    return scalar_multiplication(left.space)(right, left)
 end
 
 function Base.:*(left::Map, right::Map)

@@ -34,7 +34,7 @@ using Symbolics: @variables
     @test length(spin.products) == 2
     @test length(spin.actions) == 10
     @test length(spin.commutators) == 1
-    @test satisfies(interpret_map(Jz), SelfAdjoint())
+    @test satisfies(generate_map(Jz), SelfAdjoint())
     @test simplify(J₊ * J₋, spin) == ℏ^2 * up * up'
     @test simplify(J₊ * J₋ * up, spin) == ℏ^2 * up
     @test simplify(J₊ * (J₋ * up), spin) == ℏ^2 * up
@@ -50,16 +50,16 @@ using Symbolics: @variables
     @test quantum_role(killed) === :ket
     @test ket_vector(killed) == zero(H)
 
-    @test interpret(J₊ * J₋ * up, spin) == interpret_map(ℏ^2 * up)
-    @test simplify(interpret_map(J₊ * J₋), spin.core) == interpret_map(ℏ^2 * up * up')
-    @test simplify(interpret_map(J₊ * down), spin.core) == interpret_map(ℏ * up)
-    @test evaluate(interpret_map(J₊), ket_vector(down), spin.core) == ket_vector(ℏ * up)
+    @test interpret(J₊ * J₋ * up, spin) == generate_map(ℏ^2 * up)
+    @test simplify(generate_map(J₊ * J₋), spin.core) == generate_map(ℏ^2 * up * up')
+    @test simplify(generate_map(J₊ * down), spin.core) == generate_map(ℏ * up)
+    @test evaluate(generate_map(J₊), ket_vector(down), spin.core) == ket_vector(ℏ * up)
 
     alternate = QAlgebra(; actions=(J₊ * down => 3 * up,))
     @test simplify(J₊ * down, alternate) == 3 * up
     @test simplify(J₊ * down, spin) == ℏ * up
     @test simplify(J₊ * down, QAlgebra()) == J₊ * down
-    @test !hasprop(interpret_map(J₊), Idempotent())
+    @test !hasprop(generate_map(J₊), Idempotent())
 end
 
 @testset "Quantum rules preserve roles and local premises" begin
@@ -77,7 +77,7 @@ end
     @test_throws DimensionMismatch QAlgebra(; products=(up * up => A,))
 
     lhs = A * up
-    premise = Assumption(interpret_map(A), Property(:enabled))
+    premise = Assumption(generate_map(A), Property(:enabled))
     rule = RewriteRule(lhs, down; premises=(premise,))
     conditional = QAlgebra(; actions=(rule,))
     @test simplify(lhs, conditional) == lhs
@@ -112,6 +112,47 @@ end
     @test evaluate(M, x, core_only) == y
 end
 
+@testset "Prepared fixed rules preserve scopes and replacement guarantees" begin
+    H = HilbertSpace(:prepared_rules; dimension=2)
+    A, B, C, D = map(name -> operator(name, H), (:A, :B, :C, :D))
+    ψ = ket(:ψ, H)
+    lhs = A * B
+    premise = Assumption(generate_map(A), Property(:enabled))
+    rules = (RewriteRule(lhs, C; premises=(premise,)), lhs => D)
+    algebra = QAlgebra(H; products=rules)
+    scope = extend(Relations(), premise)
+    @test algebra.products === rules
+    @test simplify(lhs * ψ, algebra) == D * ψ
+    @test simplify(lhs * ψ, algebra, scope) == C * ψ
+    @test simplify(lhs * ψ, algebra) == D * ψ
+    @test simplify(generate_map(lhs), algebra.core, scope) == generate_map(C)
+
+    map_lhs = generate_map(lhs)
+    protected = extend(Relations(), Assumption(map_lhs, Injective()))
+    @test simplify(lhs, algebra, protected) == lhs
+    # Mathematically equal compositions can carry different guarantees.
+    constructed = QExpr(map_lhs)
+    decorated = QExpr(Map(map_lhs.method, map_lhs.arguments, map_lhs.space,
+                          map_lhs.signature, (map_lhs.properties..., Injective())))
+    direct = QAlgebra(H; products=(constructed => D,))
+    @test isequal(constructed, decorated)
+    @test simplify(constructed, direct) == D
+    @test satisfies(generate_map(simplify(decorated, direct)), Injective())
+
+    gain = 2
+    @algebra Fixed H begin
+        @operator X Y
+        @products begin
+            X * X => gain * Y
+        end
+    end
+    overridden = Fixed(; gain=3)
+    @test simplify(Fixed.X * Fixed.X) == 2 * Fixed.Y
+    @test simplify(overridden.X * overridden.X) == 3 * overridden.Y
+    @test simplify(Fixed.X * Fixed.X) == 2 * Fixed.Y
+    @test_throws ArgumentError Fixed.X * overridden.X
+end
+
 @testset "Real symbolic coefficients remain in spin rules" begin
     H = HilbertSpace(:symbolic_spin; dimension=2)
     up, down = ket(:↑, H), ket(:↓, H)
@@ -133,7 +174,7 @@ end
     @test simplify(Jz * up, symbolic_spin) == (ℏ / 2) * up
     @test simplify(J₊ * J₊' * up, symbolic_spin) == ℏ^2 * up
     @test isequal(simplify(up' * J₊ * down, symbolic_spin), ℏ)
-    @test evaluate(interpret_map(J₊), ket_vector(down), symbolic_spin.core) == ket_vector(ℏ * up)
+    @test evaluate(generate_map(J₊), ket_vector(down), symbolic_spin.core) == ket_vector(ℏ * up)
 end
 
 @testset "Scoped basis actions on a finite shift" begin
@@ -146,10 +187,12 @@ end
             @eigen Count => gain * n
         end
     end
+    (; Shift, Count, state) = shift_algebra
     gain = 3
     start, middle, endpoint = state(0), state(1), state(2)
-    @test start == ket((0,), H)
-    @test hash(start) == hash(ket((0,), H))
+    @test start != ket((0,), H)
+    @test start == ket((0,), shift_algebra; basis=:state)
+    @test hash(start) == hash(ket((0,), shift_algebra; basis=:state))
     first_step = simplify(Shift * start)
     @test first_step == 2 * middle
     @test simplify(Shift * first_step) == 4 * endpoint
@@ -163,15 +206,24 @@ end
 
     unrelated = ket(:outside_basis, H)
     wrong_arity = ket((0, 1), H)
+    out_of_range = ket((3,), H)
+    primitive = generate_map(start)
+    decorated = QExpr(Map(identity, primitive.arguments, primitive.space, primitive.signature,
+                          (primitive.properties..., Normalized())))
+    alternate_signature = QExpr(Map(identity, primitive.arguments, primitive.space,
+                                    Signature((ComplexField(),)), primitive.properties))
     @test simplify(Shift * unrelated) == Shift * unrelated
     @test simplify(Shift * wrong_arity) == Shift * wrong_arity
+    @test simplify(Shift * out_of_range) == Shift * out_of_range
+    @test simplify(Shift * decorated) == Shift * decorated
+    @test simplify(Shift * alternate_signature) == Shift * alternate_signature
     @variables x y
     unknown_overlap = state(x)' * state(y)
     @test simplify(unknown_overlap) == unknown_overlap
 
     vector = ket_vector(start)
-    @test evaluate(interpret_map(Shift), vector, shift_algebra.core) == ket_vector(2 * middle)
-    @test simplify(interpret_map(Shift * start), shift_algebra.core) == interpret_map(2 * middle)
+    @test evaluate(generate_map(Shift), vector, shift_algebra.core) == ket_vector(2 * middle)
+    @test simplify(generate_map(Shift * start), shift_algebra.core) == generate_map(2 * middle)
     @test evaluate(inner_product(H), (vector, ket_vector(middle)), shift_algebra.core) == 0
 
     @algebra another H begin
@@ -180,6 +232,6 @@ end
             @eigen Other => n
         end
     end
-    @test_throws ArgumentError Shift * other(0)
+    @test_throws ArgumentError Shift * another.other(0)
     @test_throws ArgumentError simplify(Shift * start, another)
 end

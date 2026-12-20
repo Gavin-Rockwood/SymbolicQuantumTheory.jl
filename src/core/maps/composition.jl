@@ -84,9 +84,9 @@ function Base.show(io::IO, map::Map)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", map::Map)
-    show(io, map)
+    diagram_plain(io, map)
     print(io, " : ")
-    show(io, domain(map))
+    diagram_plain(io, domain(map))
     print(io, " → ")
-    show(io, codomain(map))
+    diagram_plain(io, codomain(map))
 end
