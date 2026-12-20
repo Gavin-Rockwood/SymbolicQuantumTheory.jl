@@ -1,0 +1,430 @@
+# Quantum algebras and families of states
+
+## Quantum rules on a fixed system
+
+The same `@algebra` macro accepts [core map rules](../core/algebra/map_algebras.md)
+and [quantum expressions](formalisms.md) in separate blocks. Quantum
+rules produce a `QAlgebra{F}`, with the same formalism parameter as
+`QExpr{F}`. The wrapper keeps the quantum expressions for simplification
+and exposes the interpreted `Algebra` through `.core`.
+
+Take spin $1/2$ in units with $\hbar=1$. Declare the actions at the
+two endpoints explicitly. The [spin notebook](../../examples/spin_half.ipynb)
+shows the calculation.
+
+```julia
+using SymbolicQuantumTheory
+
+H = HilbertSpace(:spin; dimension=2)
+J₊ = operator(:J₊, H)
+J₋ = J₊'
+up = ket(:↑, H; properties=(Normalized(),))
+down = ket(:↓, H; properties=(Normalized(),))
+
+@algebra spin begin
+    @products begin
+        J₊ * J₋ => up * up'
+        J₋ * J₊ => down * down'
+    end
+    @actions begin
+        J₊ * down => up
+        J₊ * up => 0
+        J₋ * up => down
+        J₋ * down => 0
+    end
+end
+
+@assert simplify(J₊ * J₋ * up, spin) == up
+@assert evaluate(interpret_map(J₊), ket_vector(down), spin.core) == ket_vector(up)
+```
+
+The two levels of a ket action are related by evaluation at one.
+
+$$
+\begin{CD}
+\mathbb C @>{|\downarrow\rangle}>> H\\
+@V{\mathrm{id}}VV @VV{J_+}V\\
+\mathbb C @>>{|\uparrow\rangle}> H
+\end{CD}
+\qquad J_+(|\downarrow\rangle(1))=|\uparrow\rangle(1).
+$$
+
+The upper boundary $J_+|\uparrow\rangle=0$ has a ket as its result.
+An overlap $\langle\uparrow|\downarrow\rangle=0$ has a scalar as its
+result. An outer product $|\uparrow\rangle\langle\uparrow|$ is an
+operator. The role of the entire path determines which interpretation
+is legal, including on a one-dimensional system.
+
+Use `@commutators` to declare a rule such as `[Jz, J₊] => ℏ * J₊`.
+The left side denotes `commutator(Jz, J₊)`, the ordered difference
+`Jz * J₊ - J₊ * Jz`. The simplifier checks declared commutators
+before their constituent products. In a chain ending in a ket, it
+tries the rightmost action first. A lowered ket action defines both
+the vector rule at $1$ and the corresponding rule between linear
+maps from $\mathbb C$. A single rule for one ket does not determine
+an operator on the entire Hilbert space.
+
+Use `QAlgebra(H; actions=(J₊ * down => up,))` for the constructor form
+restricted to one system. Explicit `RewriteRule` premises apply to both
+levels. These declarations are assumptions. The constructors check
+roles and spaces and leave consistency between independent assumptions
+to the user.
+
+## Indexed families
+
+The [angular momentum declaration](#angular-momentum-with-dependent-labels)
+uses `@operator` and `@basis` to bind generators and a family of kets.
+The charge example below sketches further extensions for restricted
+domains, adjoints, and incomplete families.
+
+### Charge translations
+
+In the [V1 transmon example](../../V1/examples/transmon_families.jl),
+the user declares three generators, an adjoint pair, invertibility,
+two products, two commutators and both directions of a shift.
+Try writing only the information needed to calculate a matrix element.
+
+```julia
+@algebra Charge begin
+    @operator N domain=span(charge)
+    @unitary S
+    @derived jump = (S + S') / 2
+
+    @eigenfamily charge(n ∈ ℤ) begin
+        orthonormal = true
+        @eigen N => n
+        @action S => charge(n + 1)
+    end
+end
+
+q = Charge(H)
+(; N, S, jump, charge) = q
+
+simplify(N * charge(2))                   # 2|2⟩
+simplify(S' * charge(2))                  # |1⟩
+simplify(charge(3)' * jump * charge(2))   # 1//2
+simplify(commutator(N, S) * charge(2))    # |3⟩
+```
+
+Here $H$ is a compatible complex Hilbert space. The proposed
+`span(charge)` denotes the subspace of finite linear combinations of
+charge vectors. See [the domain of the charge operator](#the-domain-of-the-charge-operator).
+The line `@unitary S` explicitly assumes unitarity. Binding the declaration
+to $H$ introduces local assumptions about this realization. Reject a
+known finite dimension for this infinite orthonormal family. A user can
+also bind two realizations on one space with distinct explicit names.
+
+The third calculation is a useful first notebook. Display the expression
+as $\langle 3|J|2\rangle$ with $J=(S+S^\dagger)/2$. Show the optional
+steps $J|2\rangle=(|3\rangle+|1\rangle)/2$ and
+$(\langle3|3\rangle+\langle3|1\rangle)/2=1/2$. The original expression
+keeps its three factors until the user requests a transformation.
+
+## Three ways to introduce spectral information
+
+| Situation | Proposed declaration | Content |
+| --- | --- | --- |
+| One known state | `ket(:ψ, H; eigenvalues=(A => λ,))` | $A\lvert\psi\rangle=\lambda\lvert\psi\rangle$ |
+| An indexed spectrum | `energy = EigenFamily(A; labels=ℕ₀, eigenvalue=E)` | $A\lvert n\rangle=E(n)\lvert n\rangle$ |
+| Joint eigenstates and transitions | Standalone or nested `@eigenfamily` | Multiple spectral equations and actions on the same labels |
+
+An eigenstate must be nonzero. Normalization is an extra property.
+An eigenfamily can be defined for a composite operator such as a
+Hamiltonian. Declaring its eigenvalues supplies a hypothesis about
+the spectrum. It does not compute the spectrum. A family can also
+carry a degeneracy label, as in $|E,r\rangle$. Distinct labels alone
+give no orthogonality. A family of common eigenvectors gives no general
+commutation theorem outside their span.
+
+Keep the callable family and the independent constructors from
+[V1's tests](../../V1/test/families/declarations.jl). In the
+[V1 macro](../../V1/src/states/eigenfamily_macro.jl), the syntax of the
+right side determined whether a line was a spectral equation or an
+action. Explicit `@eigen` and `@action` remove that guess and the need to
+repeat the input ket. The macro and the ordinary Julia constructors
+should produce the same inspectable declarations.
+
+## Map interpretation
+
+The label space $L$ indexes a family $k$. The family need not be
+linear in its labels. Each resulting ket is linear in its scalar input.
+
+$$
+L \xrightarrow{k} \mathrm{Kets}(H)
+\xrightarrow{\mathrm{ev}_1} H,
+\qquad n\mapsto k(n)\mapsto k(n)(1).
+$$
+
+Use a core map into `Kets(H)`. The atom for `charge(2)` wraps the
+evaluated map, with `.arguments = (k, 2)` on that map. A named label
+space can have concrete membership tests and symbolic membership
+requirements. Several labels use a product space with any joint
+restrictions. For $|j,m\rangle$, for instance, require $|m|\le j$ and
+$j-m\in\mathbb Z$ in addition to the allowed values of $j$.
+
+### The domain of the charge operator
+
+Write $v_n=k(n)(1)=|n\rangle$. The **span** is the smallest vector
+subspace containing every $v_n$. It consists of all finite sums
+
+$$
+D=\operatorname{span}\{v_n:n\in\mathbb Z\}
+ =\left\{\sum_{n\in F} c_n v_n:
+ F\subset\mathbb Z\text{ finite},\ c_n\in\mathbb C\right\}.
+$$
+
+For instance, $2v_0-i v_3$ belongs to $D$, and $N(2v_0-i v_3)=-3i v_3$.
+Each vector can use a different finite set of labels. There is no fixed
+cutoff. The span contains zero and vectors of arbitrary norm.
+
+For a complete orthonormal charge basis, the following inclusions
+explain why it helps to work on $D$ during algebraic calculations.
+
+$$
+D \ \subsetneq\ \mathcal D(N_{\rm max})\ \subsetneq\
+\overline D=H,\qquad
+\mathcal D(N_{\rm max})=
+\left\{\sum_n c_n v_n\in H:\sum_n n^2|c_n|^2<\infty\right\}.
+$$
+
+The **closed span** $\overline D$ includes all norm limits of vectors
+in $D$. On positive labels, coefficients $1/n^2$ give an infinite
+superposition in $\mathcal D(N_{\rm max})$ outside $D$. Coefficients
+$1/n$ give a vector in $H$ whose formal image under $N$ has a constant
+tail and infinite squared norm. The self-adjoint diagonal charge operator
+uses the maximal domain. Its restriction to $D$ suffices for the example.
+
+### What the action determines
+
+The declared actions give $Nv_n=nv_n$
+and $Sv_n=v_{n+1}$. The shift square commutes by declaration.
+
+$$
+\begin{CD}
+\mathbb Z @>{n\mapsto n+1}>> \mathbb Z\\
+@V{v}VV @VV{v}V\\
+H @>>{S}> H
+\end{CD}
+\qquad S\circ v=v\circ(\cdot+1).
+$$
+
+| Fact | Justification and extent |
+| --- | --- |
+| $S^\dagger S=SS^\dagger=I_H$ | The declaration makes $S$ unitary on $H$. |
+| $S^\dagger v_n=v_{n-1}$ | Apply $S^\dagger$ to $Sv_{n-1}=v_n$. Every integer has a predecessor. |
+| $[N,S]v_n=v_{n+1}$ | The two paths give $(n+1)v_{n+1}$ and $nv_{n+1}$. |
+| $[N,S]\vert_D=S\vert_D$ | Both maps preserve $D$ and agree on its spanning family. Extending a pointwise calculation requires the general label law and linearity. |
+| $\langle m\vert n\rangle=\delta_{mn}$ | Orthonormality was declared. Keep the delta symbolic while label equality is unresolved. |
+
+For a general span, the core needs a subspace and inclusion before it
+can form restricted operators. Use `dense_domain` only with evidence
+of density. This is a dependency of the charge example.
+
+### When can the wrapper derive unitarity?
+
+Separate the construction of a shift from an action declared for an
+existing operator. Given an orthonormal family indexed by $\mathbb Z$,
+define $S_0$ on $D$ by linearity. A bijection of labels preserves the
+norm and has an inverse on $D$.
+
+$$
+S_0\sum_{n\in F}c_n v_n=\sum_{n\in F}c_n v_{n+1},\qquad
+\left\|S_0\sum_{n\in F}c_n v_n\right\|^2=\sum_{n\in F}|c_n|^2.
+$$
+
+Both $S_0$ and its inverse extend continuously to $\overline D$,
+so this construction gives a unitary on $\overline D$. A complete
+family makes that space $H$. If $S$ already exists on $H$, boundedness
+and agreement on a dense $D$ identify it with this extension. The core
+allows an everywhere-defined linear map without boundedness evidence.
+Keep that distinction when applying the rule.
+
+Even an incomplete family can determine a matrix element. With $S$
+bounded and $Sv_n=v_{n+1}$, the adjoint law gives
+
+$$
+\langle m|S^\dagger|n\rangle
+=\overline{\langle n|S|m\rangle}=\delta_{n,m+1}.
+$$
+
+Thus $\langle3|(S+S^\dagger)/2|2\rangle=1/2$. To see why the full
+ket $S^\dagger v_2$ can still be unknown, add one orthogonal unit vector
+$w$ to the charge space and set $Sw=v_2$. The same forward actions now
+give $S^\dagger v_2=v_1+w$. A simplifier can evaluate the matrix
+element even when the standalone adjoint action must remain symbolic.
+
+### Finite charge cutoffs
+
+The [V1 transmon notebook](../../V1/examples/transmon_from_scratch.ipynb)
+drops hops that leave the interval $[-M,M]$. Let $H_M$ be the retained
+space and $P_M$ its orthogonal projection. The compressed shift
+$T=P_M S|_{H_M}$ kills $v_M$, while its adjoint kills $v_{-M}$. Hence
+
+$$
+T^\dagger T=I_{H_M}-|M\rangle\langle M|,\qquad
+TT^\dagger=I_{H_M}-|-M\rangle\langle-M|.
+$$
+
+Test the two paths on $v_M$. Applying $S$ and then $S^\dagger$ before
+projecting returns $v_M$. Projecting after each factor returns zero.
+Keep compression of a whole expression distinct from multiplying the
+compressed generators. An exact [matrix representation](../../V1/src/representations/finite/matrix_representation.jl)
+must preserve the defining products. The cutoff above fails that test.
+Wrapping the top label to the bottom instead preserves unitarity but
+changes $[N,T]=T$ at the top label.
+
+## Angular momentum with dependent labels
+
+The [working notebook](../../examples/angular_momentum.ipynb) defines
+a single family `jm(j, m)` in one space shared by every allowed $j$.
+The ladder formulas apply on the finite linear span of the labeled
+states. No cutoff on $j$ is needed. This declaration generalizes the
+[V1 angular momentum family](../../V1/src/families/angular_momentum/states.jl).
+
+```julia
+using SymbolicQuantumTheory
+using Symbolics: @variables
+@variables j m ℏ
+
+@algebra AngularMomentum begin
+    @operator J² Jz J₊ J₋
+
+    @commutators begin
+        [Jz, J₊] => ℏ * J₊
+        [Jz, J₋] => -ℏ * J₋
+        [J₊, J₋] => 2ℏ * Jz
+    end
+
+    @basis jm(j ∈ HalfIntegers(0), m ∈ -j:1:j) begin
+        @eigen J² => ℏ^2 * j * (j + 1)
+        @eigen Jz => ℏ * m
+        @action J₊ => ℏ * sqrt((j-m)*(j+m+1)) * jm(j, m+1)
+        @action J₋ => ℏ * sqrt((j+m)*(j-m+1)) * jm(j, m-1)
+    end
+end
+
+simplify(J₊ * jm(j, m))
+simplify(J₊ * jm(1, 1))
+simplify(Jz * jm(3//2, 1//2))
+```
+
+The declaration binds the operators and family to the local algebra.
+Each declaration currently accepts one `@basis` family. An `@eigen`
+rule specifies a scalar multiplying the input state. An `@action`
+rule specifies the whole result, including any change of labels.
+The labels come from the input ket each time a rule matches. The same
+action is available on the underlying vector through `AngularMomentum.core`.
+The calculation uses formal linear maps. The Hilbert-space domains
+of the unbounded operators and their adjoints require separate data.
+
+Here `HalfIntegers(0)` includes $0,1/2,1,3/2,\ldots$. The second
+label ranges over $M_j=\{-j,-j+1,\ldots,j\}$. Bind labels from left
+to right so the domain of $m$ can use $j$. The family has one input
+space, the dependent sum of the $M_j$.
+
+$$
+L=\coprod_{j\in\frac12\mathbb N_0}M_j
+\xrightarrow{\mathrm{jm}}\mathrm{Kets}(H)
+\xrightarrow{\mathrm{ev}_1}H,
+\qquad (j,m)\mapsto\mathrm{jm}(j,m)\mapsto|j,m\rangle.
+$$
+
+`@basis` declares an orthonormal family whose closed span is the
+selected space. The proposed `@eigenfamily` would allow unknown completeness.
+This example includes one copy of each allowed spin. Additional copies
+require a multiplicity label.
+
+### Several values of $j$ in one calculation
+
+Use a single family and a single raising operator. For instance,
+
+$$
+J_+|3/2,-1/2\rangle=2\hbar|3/2,1/2\rangle,
+\qquad J_+|1,1\rangle=0.
+$$
+
+Each value of $j$ contributes $2j+1$ orthogonal states. This counts
+the states at that value of $j$, while the whole family has infinitely
+many states. The orbital family restricts $j$ to nonnegative integers.
+
+### Checking the action
+
+Evaluate the weight before constructing the shifted ket. At $m=j$
+the raising action returns the zero ket. At $m=-j$ the lowering action
+does the same. For unresolved labels the displayed formula uses the
+convention that a term with zero weight vanishes. Evaluate the action
+at the chosen labels to specialize it to a boundary. The family rejects
+provably invalid inputs such as `jm(1, 1//2)` and `jm(j, j+1)`.
+
+For the commutator check, compute the two products from the ladder
+actions alone. At $j=1,m=1$ the two paths give
+
+$$
+|1,1\rangle \xrightarrow{J_-} \sqrt{2}\hbar|1,0\rangle
+\xrightarrow{J_+} 2\hbar^2|1,1\rangle,
+\qquad
+|1,1\rangle \xrightarrow{J_+} 0 \xrightarrow{J_-} 0.
+$$
+
+Their difference agrees with $2\hbar J_z|1,1\rangle$. A general
+check must cover the interior and both endpoints, including $j=0$.
+Also verify $J^2=J_z^2+(J_+J_-+J_-J_+)/2$ from the action. Report
+unresolved conditions separately from contradictions. With unbounded
+spin these calculations hold on the common finite span. The abstract
+adjoint declarations specify the algebra's involution. Hilbert-space
+adjoint identities additionally require compatible operator domains.
+
+## What belongs in a declaration
+
+Use the same composition and point rules as in the core. For example,
+an eigenvalue law on a state becomes a rule for evaluating the specified
+operator on that vector. A commutator can supply a rule between sums of
+parallel maps when the maps have the required linear structure. The
+[algebra presentation sketch](../core/algebra/presentations.md)
+explores a separate abstract presentation when several representations
+need to share the same linear relations.
+
+1. **Algebra.** Name generators and derived expressions. Permit direct
+   product, commutator and anticommutator equations independently of
+   any state family. For example, an abstract Pauli algebra can declare
+   $XY=iZ$ without choosing a basis. In an operator equation, the
+   scalar $1$ denotes the appropriate identity map.
+2. **Realization.** Bind generators to a space, selected pairing and
+   domains. An optional nested family is a convenient way to package
+   a realization. Allow other families to be added independently.
+   Bind names before resolving references such as `span(charge)`.
+   Use immutable declarations and scoped references so the family
+   and its operators can refer to each other without cyclic objects.
+3. **Evidence.** Keep the declaration that supplied each law. Instantiate
+   a label law at matched labels and check roles, fields, endpoints
+   and domain requirements before admitting a core equation. Compatible
+   endpoints alone cannot distinguish a ket and a bra on $H=\mathbb C$.
+   Keep extra assumptions local to the calculation. A named algebra
+   should require no global table of rules.
+4. **Transformations.** Keep `QExpr{F}` flat and ordered. Match contiguous
+   factors, including a composite eigenoperator immediately to the left
+   of a ket. Apply enabled actions from the right. Use explicit
+   `expand` for distribution and an explicit ordering for reordering
+   products. An equation alone gives no preferred rewrite direction.
+   Check the complete path before and after a rewrite. A derivation
+   should expose the used assumptions and core equations on request.
+
+## Suggested implementation sequence
+
+- **Finite first.** Use two labeled orthonormal kets, $Z|s\rangle=s|s\rangle$
+  and $X|s\rangle=|-s\rangle$ for $s\in\{-1,1\}$. Test matrix elements,
+  Dirac display, conjugation of bra coefficients, and a second family
+  with degenerate eigenvalues and unknown overlaps.
+- **Reusable algebras.** Add the constructor and macro paths, direct
+  operator equations, derived operators and scoped simplification.
+  Check two independent bindings and a composite eigenoperator.
+- **Dependent labels.** Use [angular momentum](#angular-momentum-with-dependent-labels)
+  to exercise several values of $j$, joint eigenvalues, ladder boundaries and
+  independent checks of declared commutators.
+- **Integer labels and domains.** Reproduce the charge calculation above.
+  Contrast it with the [oscillator](../../V1/examples/custom_algebras.ipynb),
+  where $a|0\rangle=0$ must be selected before constructing $|-1\rangle$.
+  Keep an unknown boundary case guarded. A unilateral shift on nonnegative
+  labels need not be unitary.
+
+[Back to quantum expressions](formalisms.md)

@@ -1,37 +1,61 @@
-# Example notebooks
+# Notebook examples
 
-Each notebook runs independently in an IJulia kernel. Start it in the repository
-root or the examples directory and run its cells in order. The first code cell
-activates the project. Saved results use the same aligned LaTeX display format
-across the notebooks.
+Select an IJulia kernel compatible with the repository manifest, such as
+Julia 1.13.2, and run the cells in order. The first cell activates the
+project from either the repository root or this directory. If dependencies
+are missing, run
+`julia --project=. -e 'using Pkg; Pkg.instantiate()'` from the repository root.
 
-Start with the notebook's learning goal and prerequisites, then read the
-short explanation above each calculation. The main cells show the inputs
-and resulting expressions. Optional verification cells provide independent
-checks, and the closing exercise suggests one change to make and predict.
+If IJulia is installed and Julia 1.13 has no registered kernel, run this
+command with Julia 1.13.
 
-| Notebook | What it works through |
-| --- | --- |
-| [Algebra and states](algebra_and_states.ipynb) | Pauli products, ordered expansion, oscillator bases and state families, overlaps and partial traces |
-| [Typed maps and geometry](typed_maps_and_geometry.ipynb) | Typed composition, relations, all nine Pauli products in matrices, weighted sections and operator realizations |
-| [Composites and Fock statistics](composites_and_fock.ipynb) | Occurrences, direct sums, duality, finite Fock spaces, parity and formal field accumulations |
-| [Theory extensions](theory_extensions.ipynb) | Algebraic states, lattice and field declarations, transport, locality, affine pullback and semilinear modules |
-| [Custom algebras](custom_algebras.ipynb) | Declare oscillator, Pauli, and single-mode fermion relations and check them with matrices |
-| [A transmon from scratch](transmon_from_scratch.ipynb) | Standalone charge algebra, directed translations, symbolic Hamiltonian action, and charge-basis diagonalization |
-| [Hydrogen and orbital eigenstates](hydrogen_coordinates.ipynb) | Cartesian–spherical transport, orbital quantization, custom joint eigenstates, and separated radial action |
-| [Series and calculus](series_and_calculus.ipynb) | Ordered power series, typed differentiation and a prescribed similarity transform checked against direct matrix exponentials |
-| [Static Schrieffer–Wolff](schrieffer_wolff.ipynb) | Spin and dispersive spin–oscillator examples, typed block models and transformed observables |
-| [Nonlinear and multimode oscillators](occupation_and_multimode.ipynb) | Occupation shifts, Kerr and exchange corrections, and tests for occupation-dependent resonances |
-| [Driven and resonant models](driven_and_resonant.ipynb) | Time-dependent frame connection, harmonic drives, partial elimination and a three-mode tunable coupler |
-| [QuantumDevices effective models](quantumdevices_effective_models.ipynb) | Charge-basis transmon–resonator sideband and tunable-coupler models, with matrix benchmarks and validity diagnostics |
-| [Yan et al. tunable-coupler walkthrough](yan_tunable_coupler_derivation.ipynb) | A short example of substitutions, ladder expansions, and the effective exchange |
+```sh
+julia -e 'using IJulia; IJulia.installkernel("Julia", "--project=@."; specname="julia-1.13")'
+```
 
-The [semantics guide](../docs/src/semantics.md) describes the assumptions of
-individual operations. The [coordinate transformation guide](../docs/src/coordinate_transformations.md)
-and [Schrieffer–Wolff guide](../docs/src/schrieffer_wolff.md) document the two
-main transformation workflows.
+## Phase 1
 
-For the backend compatibility audit, see the [migration record](../docs/development/migration_progress.md)
-and [release notes](../docs/development/pre_1_0_release_notes.md).
-The [future roadmap](../docs/development/future_roadmap.md) tracks geometry and
-analysis beyond the contracts demonstrated here.
+- [Spaces and properties](spaces_and_properties.ipynb) compares named spaces and looks up parameterized declarations.
+- [Structure selection](structure_selection.ipynb) combines independent structures, queries a parent kind, and selects a metric explicitly.
+
+## Phase 2
+
+- [Points and evaluation](points_and_evaluation.ipynb) evaluates a map at a point and evaluates a map returned by another map.
+- [Map composition and signatures](map_composition_and_signatures.ipynb) compares composition groupings, checks injectivity, and declares a slot signature.
+
+## Phase 3
+
+- [Local equations and substitution](local_relations.ipynb) uses a left-inverse equation and carries injectivity through a substitution.
+- [Guarded operations](guarded_operations.ipynb) checks pending membership in map evaluation and the nonzero condition for scalar cancellation.
+- [SymbolicUtils rules on typed maps](symbolic_rules.ipynb) checks an idempotence premise and distinguishes same-name symbols during matching.
+
+## Phase 4
+
+- [Cartesian products and projections](cartesian_products.ipynb) groups inputs to a map, selects blocks, and applies a product of maps.
+- [Compatible pairs and pullbacks](pullbacks.ipynb) compares concrete compatibility checks and resolves a symbolic compatibility equation.
+
+## Phase 5
+
+- [Vector spaces and field-aware linearity](vector_spaces.ipynb) constructs operation maps and checks which scalars pass through a real-linear map.
+- [Linear map spaces and coefficients](linear_map_spaces.ipynb) evaluates a family of operators and collects coefficients of ordered map products.
+
+## Phase 6
+
+- [Inner products and completeness](inner_products.ipynb) checks scalar rules and completeness in a selected metric.
+- [Bounded maps and adjoints](bounded_maps_and_adjoints.ipynb) checks a composite bound and compares an adjoint with its Riesz expansion.
+- [Operator identities and local facts](operator_identities.ipynb) compares two-sided and one-sided cancellation and carries operator properties through local substitution.
+- [Restricted adjoint domains](restricted_adjoints.ipynb) keeps unresolved membership visible and checks it with a local assumption.
+
+## Phase 7
+
+The first measurement in a fresh Julia kernel may take a few minutes to compile.
+
+- [Kets, bras, and quantum products](canonical_roles.ipynb) follows a flat product through its roles and compares overlaps with outer products.
+- [Symbolic measurement probabilities](symbolic_measurements.ipynb) follows a five-map measurement path and checks its relation to the projected norm.
+- [A concrete qubit measurement](qubit_measurement.ipynb) uses exact rational amplitudes and checks the difference between a projection and half the identity.
+
+## Algebra actions
+
+- [Local rules for products and actions](algebra_actions.ipynb) checks a bundle section law and compares two raising maps on their own state spaces.
+- [Spin-½ operator algebra](spin_half.ipynb) declares raising and lowering actions, a commutator, and a matrix element with quantum notation.
+- [Angular momentum with structured kets](angular_momentum.ipynb) declares one indexed basis with `@algebra` and checks symbolic ladder actions, both endpoints, and an exact spin-3/2 transition.

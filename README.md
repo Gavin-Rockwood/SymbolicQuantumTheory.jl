@@ -1,5 +1,40 @@
 # SymbolicQuantumTheory.jl
 
+## Rebuild status
+
+The rebuild supports symbolic spaces, structure selection, and property
+declarations, along with points, map evaluation, argument signatures, and
+composition. Local relations support directed rewrites and equality
+substitution. Domain checks retain pending requirements for map evaluation
+and guarded scalar division. SymbolicUtils rules can match and rewrite
+typed expressions. Cartesian products provide ordered factors and
+projections, and pullbacks express compatibility between maps with a
+common target. Vector spaces and linear map spaces support field-aware
+linearity, pointwise operations, and coefficient collection. Inner products,
+Hilbert space checks, bounded maps, and symbolic adjoints support guarded
+operator identities. The canonical quantum layer tracks kets, bras, and
+operators and derives projection measurement probabilities. Scoped
+algebra rules describe how maps compose and act on points. The same
+`@algebra` syntax accepts quantum products, actions, and commutators.
+Try the [Julia notebooks](examples/README.md) or see the
+[implementation plan](plan/implementation.md).
+
+```julia
+using SymbolicQuantumTheory
+
+X = Space(:X)
+dimension = Property(:dimension, 2)
+plane = Space(:X; properties=(dimension,))
+
+@assert X == Space(:X)
+@assert plane != X
+@assert hasprop(plane, dimension)
+```
+
+## Legacy V1 examples
+
+The examples below describe the API in [V1](V1/).
+
 A Julia prototype for symbolic quantum algebra with validated input/output spaces,
 explicit binary multiplication groups, Symbolics scalar coefficients, and native
 SymbolicUtils rewrite rules.
