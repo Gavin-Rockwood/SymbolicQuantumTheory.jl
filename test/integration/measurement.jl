@@ -12,7 +12,12 @@ using Symbolics: @variables
     @test result.expression.arguments == expected
     @test (adjoint(ψ) * adjoint(U)) * (P * (U * ψ)) == result.expression
     @test quantum_role(result.expression) === :scalar
+    @test :map in propertynames(result)
+    @test keys(result) == propertynames(result)
+    @test result[:probability] == result.probability
+    @test occursin("probability", repr(MIME"text/plain"(), result))
     @test domain(result.map) == codomain(result.map) == C
+    @test NamedTuple(result).map === result.map
     steps = reverse(map(generate_map, expected))
     @test map(domain, steps) == (C, H, H, H, H)
     @test map(codomain, steps) == (H, H, H, H, C)

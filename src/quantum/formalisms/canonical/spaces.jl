@@ -52,6 +52,10 @@ end
 """The distinguished space of kets in a complex Hilbert space."""
 function Kets(space::AbstractSpace; pairing=nothing, relations=Relations())
     data = canonical_pairing(space, pairing, relations)
+    return canonical_ket_space(space, data)
+end
+
+function canonical_ket_space(space, data)
     base = BoundedHom(ComplexField(), ComplexField(), space; target_pairing=data)
     return Space(base, KetRole(space, data))
 end
@@ -59,12 +63,20 @@ end
 """The distinguished space of continuous bras in a complex Hilbert space."""
 function Bras(space::AbstractSpace; pairing=nothing, relations=Relations())
     data = canonical_pairing(space, pairing, relations)
+    return canonical_bra_space(space, data)
+end
+
+function canonical_bra_space(space, data)
     return Space(continuous_dual(space, data), BraRole(space, data))
 end
 
 """The distinguished space of everywhere-defined complex-linear operators."""
 function Operators(space::AbstractSpace; pairing=nothing, relations=Relations())
     data = canonical_pairing(space, pairing, relations)
+    return canonical_operator_space(space, data)
+end
+
+function canonical_operator_space(space, data)
     return Space(End(ComplexField(), space), OperatorRole(space, data))
 end
 
@@ -104,7 +116,7 @@ function additional_map_property(space::Space{KetRole}, map, property, relations
     if isequal(property, Nonzero())
         if map.method === identity && length(map.arguments) == 1
             label = only(map.arguments)
-            label isa BasisKetLabel && label.reference.kind === :basis && return true
+            label isa BasisKetLabel && canonical_basis_label_certified(label) && return true
         end
         return satisfies(map, Normalized(), relations)
     end
@@ -136,7 +148,8 @@ end
 
 function ket(name::Symbol, space::AbstractSpace; properties=(), pairing=nothing, basis=nothing)
     require_basis_instance(basis)
-    return QExpr(Map(name, Kets(space; pairing); properties))
+    states = Kets(space; pairing)
+    return QExpr(CanonicalAtom(identity, (name,), states, default_signature(states), properties))
 end
 
 """Declare a ket with an ordered tuple of symbolic or numeric indices."""
@@ -144,14 +157,18 @@ function ket(label::Tuple, space::AbstractSpace; properties=(), pairing=nothing,
     require_basis_instance(basis)
     check_ket_indices(label)
     states = Kets(space; pairing)
-    return QExpr(Map(identity, (label,), states, default_signature(states), properties))
+    return QExpr(CanonicalAtom(identity, (label,), states, default_signature(states), properties))
 end
 
-bra(name::Symbol, space::AbstractSpace; properties=(), pairing=nothing) =
-    QExpr(Map(name, Bras(space; pairing); properties))
+function bra(name::Symbol, space::AbstractSpace; properties=(), pairing=nothing)
+    states = Bras(space; pairing)
+    return QExpr(CanonicalAtom(identity, (name,), states, default_signature(states), properties))
+end
 
-operator(name::Symbol, space::AbstractSpace; properties=(), pairing=nothing) =
-    QExpr(Map(name, Operators(space; pairing); properties))
+function operator(name::Symbol, space::AbstractSpace; properties=(), pairing=nothing)
+    operators = Operators(space; pairing)
+    return QExpr(CanonicalAtom(identity, (name,), operators, default_signature(operators), properties))
+end
 
 function operator(map::Map; pairing=nothing, relations=Relations())
     role = canonical_role(map.space)
@@ -199,10 +216,10 @@ function basis_pairing_value(left::Point, right::Point, space, pairing)
     b, j, q = right.arguments
     isequal(a, space) && isequal(b, space) && isequal(p, pairing) && isequal(q, pairing) ||
         return nothing
-    return basis_labels_overlap((i,), (j,))
+    return delta(i, j)
 end
 
-function ket_from_vector(vector, space, pairing, properties)
+function ket_vector_atom(vector, space, pairing, properties)
     result_space = Kets(space; pairing)
     belongs(vector, space) || throw(ArgumentError("ket vector must belong to its Hilbert space"))
     data = canonical_role(result_space)
@@ -217,26 +234,30 @@ function ket_from_vector(vector, space, pairing, properties)
         elseif is_additive_zero(vector)
             0
         else
-            Base.inferencebarrier(evaluate)(inner_product(space, data.pairing), (vector, vector))
+            native_pairing(vector, vector, space, data.pairing, Relations())
         end
         if norm_square isa Number && is_concrete_scalar(norm_square) && !isone(norm_square)
             throw(ArgumentError("the supplied vector has a known norm different from one"))
         end
     end
-    return Map(ket_from_vector, (vector,), result_space, default_signature(result_space), declarations)
+    return CanonicalAtom(ket_from_vector, (vector,), result_space,
+                         default_signature(result_space), declarations)
 end
+
+ket_from_vector(vector, space, pairing, properties) =
+    realize_atom(ket_vector_atom(vector, space, pairing, properties))
 
 """Construct the ket sending a scalar to that scalar times the supplied vector."""
 function ket(vector::Point, space::AbstractSpace=vector.space; pairing=nothing, properties=(), basis=nothing)
     require_basis_instance(basis)
-    return QExpr(ket_from_vector(vector, space, pairing, properties))
+    return QExpr(ket_vector_atom(vector, space, pairing, properties))
 end
 
 function ket(vector::Number, space::AbstractSpace=ComplexField(); pairing=nothing, properties=(), basis=nothing)
     require_basis_instance(basis)
     unit = is_concrete_scalar(vector) && isone(abs(vector))
     declarations = unit ? (properties..., Normalized()) : properties
-    return QExpr(ket_from_vector(vector, space, pairing, declarations))
+    return QExpr(ket_vector_atom(vector, space, pairing, declarations))
 end
 
 function evaluation_reduction(::typeof(ket_from_vector), map, scalar, relations)

@@ -32,6 +32,16 @@ include(joinpath(source_root, "display", "display.jl"))
     chart = repr(MIME"text/vnd.mermaid"(), view)
     @test chart == mermaid(view)
     @test occursin("flowchart", chart) && occursin("input_space", chart)
+
+    F = RealField()
+    V, W = VectorSpace(:trace_left, F), VectorSpace(:trace_right, F)
+    trace_map = indexed_tensor(:left => Map(:A, End(V)), :right => Map(:B, End(W)))
+    latex = repr(MIME"text/latex"(), tr(trace_map))
+    @test occursin(r"^\$\$[^$]+\$\$$", latex)
+    @test occursin(raw"\operatorname{tr}\left(", latex)
+    reduced_latex = repr(MIME"text/latex"(), ptrace(trace_map, :right))
+    @test occursin(r"^\$\$[^$]+\$\$$", reduced_latex)
+    @test occursin(raw"\operatorname{Tr}_{\mathrm{right}}\left(", reduced_latex)
 end
 
 end

@@ -372,7 +372,7 @@ end
     @test occursin("N[joint_q1]", plain) && occursin("M[joint_q2]", plain)
     @test occursin("id(ℋ[joint_q1])", plain) && occursin("id(ℋ[joint_q2])", plain)
     @test !occursin("InnerProductStructure", plain) && !occursin("=>", plain)
-    @test occursin(raw"{\mathrm{N}}_{\mathrm{joint\_q1}}", latex)
+    @test occursin(raw"{\hat{\mathrm{N}}}_{\mathrm{joint\_q1}}", latex)
     @test occursin(raw"\mathrm{id}_{\mathcal{H}_{\mathrm{joint\_q2}}}", latex)
     @test !occursin(raw"\mathrm{joint\_q2}}}}_{", latex)
 

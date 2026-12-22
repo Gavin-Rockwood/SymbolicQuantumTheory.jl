@@ -1,3 +1,5 @@
+include("scalar_factors.jl")
 include("dirac.jl")
 include("diagram_adapters.jl")
 include("sums.jl")
+include("algebras.jl")

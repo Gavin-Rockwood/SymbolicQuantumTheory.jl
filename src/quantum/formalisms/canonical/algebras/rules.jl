@@ -5,7 +5,11 @@ struct PreparedQuantumRule
     premises::Tuple{Vararg{Assumption}}
     width::Int
     unscoped::Union{Nothing,Bool}
+    formal::Bool
 end
+
+PreparedQuantumRule(lhs, rhs, original_rhs, premises, width, unscoped) =
+    PreparedQuantumRule(lhs, rhs, original_rhs, premises, width, unscoped, false)
 
 struct PreparedQuantumRules
     products::Tuple
@@ -20,21 +24,30 @@ function formal_adjoint(expr::CanonicalExpr, algebra::QAlgebra{CanonicalQuantumM
     return counterpart === nothing ? nothing : bind_algebra(counterpart, algebra)
 end
 
-declared_formal_adjoint(expr::CanonicalExpr, algebra::CanonicalAlgebra) =
-    declared_formal_adjoint(expr, algebra.adjoints)
+formal_adjoint(expr::CanonicalExpr, ::Nothing) = declared_family_selfadjoint(expr)
 
-function declared_formal_adjoint(expr::CanonicalExpr, entries::Tuple)
-    for (left, right) in entries
+declared_formal_adjoint(expr::CanonicalExpr, algebra::CanonicalAlgebra) =
+    declared_formal_adjoint(expr, algebra.adjoints, algebra)
+
+function declared_formal_adjoint(expr::CanonicalExpr, entries::Tuple, scope=expr.algebra)
+    for entry in entries
+        if entry isa ParametricQuantumAdjoint
+            bindings = bind_operator_pattern((;), entry.pattern, expr, scope)
+            bindings === nothing && continue
+            return parameterized_rule_rhs(expr, entry.build(bindings), Relations())
+        end
+        left, right = entry
         isequal(expr, left) && return right
         isequal(expr, right) && return left
     end
-    return nothing
+    return declared_family_selfadjoint(expr)
 end
 
 function checked_formal_adjoints(entries, space)
     pairs = Dict{CanonicalExpr,CanonicalExpr}()
     declarations = quantum_entries(entries)
     for entry in declarations
+        entry isa ParametricQuantumAdjoint && continue
         entry isa Pair && first(entry) isa CanonicalExpr && last(entry) isa CanonicalExpr ||
             throw(ArgumentError("formal adjoints require pairs of canonical operators"))
         left, right = entry
@@ -75,7 +88,7 @@ function checked_commutator(entry)
     return entry
 end
 
-function check_commutator(lhs, relations)
+function commutator_rule_operands(lhs)
     lhs.method === (+) && length(lhs.arguments) == 2 ||
         throw(ArgumentError("a commutator rule must start with A*B - B*A"))
     forward, negative = lhs.arguments
@@ -85,16 +98,56 @@ function check_commutator(lhs, relations)
     reverse_product = only(negative.arguments)
     reverse_product.method === (*) && isequal(reverse_product.arguments, reverse(forward.arguments)) ||
         throw(ArgumentError("a commutator rule must start with A*B - B*A"))
-    all(term -> quantum_role(term, relations) === :operator, forward.arguments) ||
+    return forward.arguments
+end
+
+function check_commutator(lhs, relations)
+    all(term -> quantum_role(term, relations) === :operator, commutator_rule_operands(lhs)) ||
         throw(DimensionMismatch("a commutator requires operator operands"))
     return nothing
+end
+
+function prepare_formal_commutator(lhs, rhs, premises, space, relations)
+    left, right = commutator_rule_operands(lhs)
+    all(term -> single_system_operator_endpoints(term) &&
+                (declared_formal_expansion_word(term, nothing, relations; allow_scalar_guards=true) ||
+                 symbolic_adjoint_word(term)), (left, right)) &&
+        same_joint_endpoints(left, right) ||
+        throw(DimensionMismatch("a formal commutator requires full-domain operators on the same system"))
+    boundary = only(quantum_endpoint_data(left).inputs)
+    coefficient = rhs isa CanonicalExpr && rhs.method === identity ? only(rhs.arguments) : rhs
+    result = if coefficient isa ScalarValue
+        belongs(coefficient, ComplexField(), relations) ||
+            throw(ArgumentError("a commutator coefficient must be a complex scalar"))
+        if is_additive_zero(coefficient)
+            operator_function_zero((boundary,), nothing)
+        else
+            identity = ordered_identity(boundary, relations)
+            is_scalar_unit(coefficient) ? identity : coefficient * identity
+        end
+    else
+        rhs
+    end
+    structural_rhs = coefficient isa ScalarValue ||
+        declared_formal_expansion_word(rhs, nothing, relations; allow_scalar_guards=true) ||
+        (symbolic_adjoint_word(rhs) && any(term -> same_quantum_rule_form(rhs, term), (left, right)))
+    structural_rhs && same_joint_endpoints(lhs, result) ||
+        throw(DimensionMismatch("a formal commutator right side must preserve operator endpoints"))
+    declaration_set(formal_operator_conditions(lhs, relations)) ==
+        declaration_set(formal_operator_conditions(result, relations)) ||
+        throw(ArgumentError("a formal commutator must preserve pending domain conditions"))
+    if space !== nothing
+        check_quantum_system(lhs, space)
+        check_quantum_system(result, space)
+    end
+    return PreparedQuantumRule(lhs, result, rhs, premises, length(lhs.arguments), nothing, true), nothing
 end
 
 function check_quantum_system(expr::CanonicalExpr, space::AbstractSpace)
     if expr.method === identity
         value = only(expr.arguments)
-        value isa Map || return nothing
-        role = canonical_role(value.space)
+        value isa CanonicalLeaf || return nothing
+        role = canonical_role(value)
         if role isa Union{KetRole,BraRole,OperatorRole,RestrictedOperatorRole}
             isequal(role.system, space) ||
                 throw(DimensionMismatch("the rule uses a different system from its quantum algebra"))
@@ -108,7 +161,28 @@ function check_quantum_system(expr::CanonicalExpr, space::AbstractSpace)
 end
 
 function typed_quantum_rhs(lhs::CanonicalExpr, rhs, relations::Relations=Relations())
-    return first(typed_quantum_rule_values(interpret_canonical(lhs, relations), rhs, relations))
+    replacement = as_quantum_expression(rhs)
+    if scalar_weight_syntax(replacement) && any(is_exposed_path, local_quantum_paths(lhs))
+        scalar = quantum_scalar_value(replacement, relations)
+        if is_additive_zero(scalar)
+            return selected_zero(lhs)
+        end
+        quantum_role(lhs, relations) === :operator ||
+            throw(ArgumentError("a nonscalar rule requires a matching quantum value or zero"))
+        identity = quantum_identity_on(lhs, relations)
+        return is_scalar_unit(scalar) ? identity : replacement * identity
+    end
+    same_joint_endpoints(lhs, replacement) ||
+        throw(DimensionMismatch("a quantum rule must preserve its source and target roles"))
+    return replacement
+end
+
+function checked_involution_square(operator, results...)
+    square = operator * operator
+    identity = generate_map(typed_quantum_rhs(square, 1))
+    all(result -> isequal(generate_map(typed_quantum_rhs(square, result)), identity), results) ||
+        throw(ArgumentError("the square of a self-adjoint unitary must be the identity"))
+    return square => 1
 end
 
 function typed_quantum_rule_values(left::CanonicalValue, rhs, relations)
@@ -116,12 +190,12 @@ function typed_quantum_rule_values(left::CanonicalValue, rhs, relations)
     if right.source === nothing && left.source !== nothing && !(left.source.unit && left.target.unit)
         scalar = right.value
         if is_additive_zero(scalar)
-            return QExpr(zero(left.value.space)), nothing
+            return QExpr(canonical_zero(left.value.space)), nothing
         end
         role = canonical_role(left.value.space)
         role isa OperatorRole ||
             throw(ArgumentError("a nonscalar rule requires a matching quantum value or zero"))
-        return scalar * operator(identitymap(role.system); pairing=role.pairing, relations), nothing
+        return scalar * CanonicalExpr(canonical_identity(role.system; pairing=role.pairing, relations)), nothing
     end
     is_scalar = left.source === nothing || (left.source.unit && left.target.unit)
     if is_scalar
@@ -144,7 +218,7 @@ function lower_quantum_action(lhs, relations)
     operation = length(remaining) == 1 ? only(remaining) : CanonicalExpr(*, remaining)
     map = generate_map(operation, relations)
     input = ket_vector(ket, relations)
-    role = canonical_role(map.space)
+    role = canonical_role(map)
     if role isa BraRole && map.method === adjoint
         vector = evaluate(first(map.arguments), 1, relations)
         map = inner_product(role.system, role.pairing)
@@ -161,6 +235,11 @@ function prepare_fixed_quantum_rule(entry, kind, space; retain=true)
     lhs isa CanonicalExpr && rhs isa Union{CanonicalExpr,ScalarValue} ||
         throw(ArgumentError("quantum rules need canonical expressions or scalar right sides"))
     relations = Relations(; assumptions=premises)
+    if kind === :commutator && contains_symbolic_operator_adjoint(lhs) &&
+       !total_quantum_path_syntax(lhs, relations)
+        prepared, core = prepare_formal_commutator(lhs, rhs, premises, space, relations)
+        return retain ? prepared : nothing, core
+    end
     original = interpret_canonical(lhs, relations)
     result, replacement = typed_quantum_rule_values(original, rhs, relations)
     replacement === nothing && (replacement = interpret_canonical(result, relations))
@@ -263,7 +342,7 @@ function prepare_quantum_traces(entries, space, adjoints, core)
         operand = isempty(adjoints) ? lhs : trace_rule_operand(lhs, adjoints)
         interpretation = interpret_canonical(operand, relations)
         map = interpretation.value
-        role = map isa Map ? canonical_role(map.space) : nothing
+        role = map isa Map ? canonical_role(map) : nothing
         role isa OperatorRole ||
             throw(DimensionMismatch("a trace declaration requires an operator on its full Hilbert space"))
         !has_restricted_domain(map) && isempty(domain_conditions(map, relations)) ||
@@ -303,8 +382,11 @@ function compile_quantum_algebra(::Type{CanonicalQuantumMechanics}, space, rules
     action_rules = quantum_entries(actions)
     commutator_rules = map(checked_commutator, quantum_entries(commutators))
     adjoint_rules = checked_formal_adjoints(adjoints, space)
+    identities = checked_quantum_identities(get(rules, :identities, ()), space)
+    order = checked_quantum_order(get(rules, :order, ()), space)
     trace_rules = quantum_entries(get(rules, :traces, ()))
-    compiled_products = map(entry -> prepare_fixed_quantum_rule(entry, :product, space), product_rules)
+    compiled_products = map(entry -> entry isa ParametricQuantumProduct ? (entry, nothing) :
+                    prepare_fixed_quantum_rule(entry, :product, space), product_rules)
     compiled_actions = map(entry -> prepare_quantum_action_rule(entry, space), action_rules)
     spectral = spectral_overlap_rule(action_rules, space)
     if spectral !== nothing
@@ -314,15 +396,17 @@ function compile_quantum_algebra(::Type{CanonicalQuantumMechanics}, space, rules
                                commutator_rules)
     lower_actions = map(last, compiled_actions)
     lifted_actions = filter(!isnothing, map(last, lower_actions))
-    core = Algebra(; products=(map(last, compiled_products)..., map(last, compiled_commutators)...,
+    core = Algebra(; products=(filter(!isnothing, map(last, compiled_products))...,
+                               filter(!isnothing, map(last, compiled_commutators))...,
                                lifted_actions...),
-                   actions=map(first, lower_actions))
-    contraction = contraction_rules_only(product_rules, action_rules, commutator_rules, adjoint_rules)
+                   actions=filter(!isnothing, map(first, lower_actions)))
+    contraction = isempty(identities) &&
+                  contraction_rules_only(product_rules, action_rules, commutator_rules, adjoint_rules)
     prepared = PreparedQuantumRules(map(first, compiled_products), map(first, compiled_actions),
                                     map(first, compiled_commutators),
                                     prepare_quantum_traces(trace_rules, space, adjoint_rules, core), contraction)
     return (; rules=(products=product_rules, actions=action_rules,
-                    commutators=commutator_rules, adjoints=adjoint_rules, traces=trace_rules),
+                    commutators=commutator_rules, adjoints=adjoint_rules, traces=trace_rules, identities, order),
             properties=(; core), prepared)
 end
 

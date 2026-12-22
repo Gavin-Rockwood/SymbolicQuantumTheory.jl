@@ -34,7 +34,7 @@ function density_conditions(A::CanonicalExpr; relations::Relations=Relations(), 
     pending = quantum_positivity_conditions(A, relations)
     pending === nothing && (pending = (condition,))
 
-    value = checked_evaluate_quantum_trace(A, relations, max_terms; enumerate=true)
+    value = unwrap_trace_scalar(checked_evaluate_quantum_trace(A, relations, max_terms; enumerate=true))
     quantum_dyad_state(A, relations) === nothing &&
         check_density_diagonals(A, boundaries, relations, max_terms)
     requirements = domain_conditions(value, relations)

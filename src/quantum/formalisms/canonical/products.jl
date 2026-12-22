@@ -166,7 +166,8 @@ end
 
 function interpret_canonical_operation(expr::CanonicalExpr, relations)
     if expr.method === identity
-        return canonical_value(only(expr.arguments))
+        value = only(expr.arguments)
+        return canonical_value(value isa CanonicalAtom ? realize_atom(value, relations) : value)
     elseif expr.method === (*)
         return interpret_product(expr, relations)
     elseif expr.method === (+)
@@ -184,6 +185,8 @@ function interpret_canonical_operation(expr::CanonicalExpr, relations)
         end
         return canonical_value(canonical_adjoint(operand.value, relations))
     end
+    is_operator_function(expr.method) &&
+        throw(ArgumentError("cannot interpret an unresolved canonical operator function"))
     throw(ArgumentError("unsupported canonical operation"))
 end
 
@@ -208,25 +211,21 @@ map on scalars. Use `interpret` to evaluate that map at one. Joint paths use
 keyed tensor maps over their physical systems.
 """
 function generate_map(expr::CanonicalExpr, relations::Relations=Relations())
+    contains_operator_function(expr) &&
+        throw(ArgumentError("cannot generate a map for an unresolved canonical operator function"))
     requires_joint_path(expr) && return generate_joint_map(expr, relations)
     result = interpret_canonical(expr, relations).value
     return result isa Map ? result : scalar_unit_map(result, relations)
 end
 
 function quantum_role(expr::CanonicalExpr, relations::Relations=Relations())
-    requires_joint_path(expr) && return joint_quantum_role(expr, relations)
-    value = interpret_canonical(expr, relations)
-    value.source === nothing && return :scalar
-    value.source.unit && value.target.unit && return :scalar
-    role = canonical_role(value.value.space)
-    role isa KetRole && return :ket
-    role isa BraRole && return :bra
-    role isa Union{OperatorRole,RestrictedOperatorRole} && return :operator
-    if value.target.unit && isbounded(value.value, relations; source_pairing=value.source.pairing,
-                                      target_pairing=value.target.pairing)
-        return :bra
+    endpoints = quantum_endpoint_data(expr)
+    isempty(endpoints.inputs) && return isempty(endpoints.outputs) ? :scalar : :ket
+    if isempty(endpoints.outputs)
+        requires_joint_path(expr) && return joint_quantum_role(expr, relations)
+        return quantum_bounded_path(expr, relations) ? :bra : :functional
     end
-    return :functional
+    return same_joint_boundaries(endpoints.inputs, endpoints.outputs) ? :operator : :map
 end
 
 function evaluate(expr::CanonicalExpr, argument, relations::Relations=Relations())
@@ -252,8 +251,11 @@ end
 satisfies(expr::CanonicalExpr, property::Property, relations::Relations=Relations()) =
     quantum_property(expr, property, relations)
 
-hasprop(expr::CanonicalExpr, property::Property) =
-    !requires_joint_path(expr) && hasprop(generate_map(expr), property)
+function hasprop(expr::CanonicalExpr, property::Property)
+    expr.method === identity && only(expr.arguments) isa CanonicalLeaf &&
+        return hasprop(only(expr.arguments), property)
+    return false
+end
 
 domain_conditions(expr::CanonicalExpr, relations::Relations=Relations()) =
     joint_domain_conditions(expr, relations)

@@ -38,26 +38,22 @@
     @test ket_map(1) == ket_vector(ψ) == x
     @test ket_map(2) == 2 * x
 
-    partial = generate_map(q1.S * k2)
-    @test domain(partial) == H1
-    @test codomain(partial) == T
-    @test partial isa Map
-    @test evaluate(partial, x1, local_rules) ==
-          indexed_tensor(H1 => ket_vector(q1.charge(3)), H2 => x2)
+    @test_throws DimensionMismatch q1.S * k2
+    applied = generate_map(q1.S * ψ)
+    @test domain(applied) == C && codomain(applied) == T
+    @test evaluate(applied, 1, local_rules) == indexed_tensor(H1 => ket_vector(q1.charge(3)), H2 => x2)
     @test ket_vector(3 * ψ) == 3 * x
     summed = generate_map((q1.N + q2.N) * ψ)
     @test evaluate(summed, 1, local_rules) == ket_vector(simplify((q1.N + q2.N) * ψ)) == 5 * x
-    partial_sum = generate_map((q1.N + q2.N) * k1)
-    @test domain(partial_sum) == H2
-    @test evaluate(partial_sum, x2, local_rules) == 5 * x
+    @test_throws DimensionMismatch (q1.N + q2.N) * k1
     bra_map = generate_map(ψ')
     @test domain(bra_map) == T
     @test codomain(bra_map) == C
     overlap_map = generate_map(ψ' * ψ)
     @test domain(overlap_map) == codomain(overlap_map) == C
     @test simplify(ψ' * ψ) == 1
-    @test domain(generate_map((q1.S * k2)')) == T
-    @test codomain(generate_map((q1.S * k2)')) == H1
+    @test domain(generate_map((q1.S * ψ)')) == T
+    @test codomain(generate_map((q1.S * ψ)')) == C
 
     shifted = generate_map(q1.S * q2.S')
     @test shifted == indexed_tensor(H1 => generate_map(q1.S), H2 => generate_map(q2.S'))
@@ -80,7 +76,7 @@
 
     @test_throws DimensionMismatch generate_map(k1 * q1.charge(3))
     @test_throws DimensionMismatch generate_map(k1 + k2)
-    @test_throws DimensionMismatch generate_map(q1.S * k2 + ψ)
+    @test_throws DimensionMismatch generate_map(q1.S + ψ)
 end
 
 @testset "Joint maps distinguish a physical scalar field from the tensor unit" begin

@@ -1,55 +1,81 @@
 import { defineConfig } from 'vitepress'
+import { nav, sidebar } from './navigation.mts'
+
+const basePath = (process.env.DOCS_BASE_PATH ?? '').replace(/^\/+|\/+$/g, '')
+const base = basePath ? `/${basePath}/` : '/'
+const cleanUrls = process.env.DOCS_BASE_PATH === undefined
+const archive = `${base}history${cleanUrls ? '' : '.html'}`
+const article = (route: string) => cleanUrls ? route : `${route}.html`
 
 export default defineConfig({
-  base: '/',
+  base,
   title: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
   description: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
   outDir: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
-  cleanUrls: true,
-  // Documenter validates notebook files before VitePress copies them as public assets.
-  ignoreDeadLinks: [/^\/reference\/examples\/[^/]+\.ipynb$/],
+  cleanUrls,
+  // Documenter processes Markdown before VitePress receives it.
   transformPageData(page) {
     if (page.relativePath !== 'index.md') return
     page.frontmatter = {
       ...page.frontmatter,
       layout: 'home',
+      sidebar: false,
+      aside: false,
       hero: {
         name: 'SymbolicQuantumTheory.jl',
-        text: 'Symbolic spaces, maps, and quantum states',
-        tagline: 'Declare the mathematics of a quantum system in Julia, then work with its expressions, measurements, and matrices.',
+        text: 'Calculate with quantum states and operators',
+        tagline: 'Declare a quantum system in Julia and use its rules to follow a state, compute an observable, or build a Hamiltonian.',
         actions: [
-          { theme: 'brand', text: 'Read the guide', link: '/guide/core' },
-          { theme: 'alt', text: 'Browse notebooks', link: '/notebooks' },
+          { theme: 'brand', text: 'Run your first calculation', link: '/guide/' },
+          { theme: 'alt', text: 'Browse worked examples', link: '/examples/' },
         ],
       },
       features: [
-        { title: 'Build expressions from spaces and maps', details: 'Compose typed maps and apply local equations and assumptions.' },
-        { title: 'Declare quantum systems', details: 'Describe state families and operator actions and compute projection probabilities.' },
-        { title: 'Work in finite bases', details: 'Convert coordinates, build operator matrices, and select finite projections.' },
+        {
+          title: 'Declare systems',
+          details: 'Attach actions and properties to operators and compute on labeled states.',
+          link: article('/guide/quantum'),
+          linkText: 'Declare a quantum algebra',
+        },
+        {
+          title: 'Change Hamiltonian frames',
+          details: 'Use a generator to transform observables and track the extra term in a moving frame.',
+          link: article('/guide/frames'),
+          linkText: 'Work through a frame change',
+        },
+        {
+          title: 'Model interacting modes',
+          details: 'Follow bosons along a lattice and check the transition amplitudes against a matrix.',
+          link: article('/examples/lattice-hopping'),
+          linkText: 'Calculate hopping amplitudes',
+        },
       ],
     }
   },
   markdown: {
     math: true,
     theme: { light: 'github-light', dark: 'github-dark' },
+    config(md) {
+      const renderLink = md.renderer.rules.link_open!
+      md.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
+        const link = tokens[index]
+        const href = link.attrGet('href')
+        // Documenter validates these files. Keep them as static links.
+        if (href?.startsWith('/reference/') || href?.startsWith('/V1/')) {
+          link.attrSet('href', base + href.slice(1))
+          link.attrSet('target', '_self')
+          return renderer.renderToken(tokens, index, options)
+        }
+        return renderLink(tokens, index, options, env, renderer)
+      }
+    },
   },
   themeConfig: {
     outline: [2, 3],
     search: { provider: 'local', options: { detailedView: true } },
-    nav: [
-      { text: 'Start', link: '/guide/core' },
-      { text: 'Usage Guide', items: [
-        { text: 'Spaces and maps', link: '/guide/core' },
-        { text: 'Expressions and algebras', link: '/guide/quantum' },
-        { text: 'Measurements', link: '/guide/measurements' },
-        { text: 'Finite representations', link: '/guide/representations' },
-        { text: 'Diagrams', link: '/guide/diagrams' },
-      ] },
-      { text: 'Notebooks', link: '/notebooks' },
-      { text: 'V1 Archive', link: '/history' },
-    ],
-    sidebar: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
+    nav,
+    sidebar,
     socialLinks: [{ icon: 'github', link: 'REPLACE_ME_DOCUMENTER_VITEPRESS' }],
-    footer: { message: 'Built with Julia, Documenter, and VitePress.' },
+    footer: { message: `<a href="${archive}">V1 archive</a>` },
   },
 })

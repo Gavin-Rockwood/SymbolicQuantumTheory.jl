@@ -51,7 +51,8 @@
     @test expectation(2 * ψ, coupled) == simplify((2 * ψ)' * coupled * (2 * ψ)) == 4
     @test_throws DimensionMismatch expectation(ψ, q3.Z)
     @test_throws DimensionMismatch expectation(ψ, q3.X, P)
-    @test_throws ArgumentError expectation(X₁ * right₀, P)
+    @test_throws DimensionMismatch expectation(X₁ * right₀, P)
+    @test_throws ArgumentError expectation(X₁, P)
     @test_throws ArgumentError measurement(a + b, U, P)
     @test_throws ArgumentError measurement(ψ, operator(:unknown, q1.space), P)
     @test_throws ArgumentError measurement(ψ, U, I₁ / 2)

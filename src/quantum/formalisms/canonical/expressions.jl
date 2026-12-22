@@ -3,9 +3,9 @@
 function expression_metadata(::Type{CanonicalQuantumMechanics}, method, arguments)
     if method === identity
         value = only(arguments)
-        value isa Map || return ()
+        value isa CanonicalLeaf || return ()
         value.method === ptrace && return map(boundary -> boundary.space, value.arguments[3])
-        role = canonical_role(value.space)
+        role = canonical_role(value)
         role isa Union{KetRole,BraRole,OperatorRole,RestrictedOperatorRole} || return ()
         return (role.system,)
     end
@@ -44,13 +44,34 @@ end
 as_quantum_expression(expr::CanonicalExpr) = expr
 as_quantum_expression(value) = CanonicalExpr(value)
 
+# Internal product rebuilds may represent fragments of a larger product.
+# Callers that change roles or supports validate the completed expression.
 function quantum_rebuild(method, arguments)
-    method in ((+), (*)) && return foldl(method, arguments)
+    method === (*) && return unchecked_quantum_product(map(as_quantum_expression, arguments)...)
+    method === (+) && return foldl(+, arguments)
+    method === (^) && return rebuild_canonical_power(arguments...)
+    is_taylor_operator_function(method) && return operator_function_node(method, only(arguments))
     return CanonicalExpr(method, Tuple(arguments))
 end
 
+# Recognize a written zero without simplifying or deciding its domain.
+function quantum_zero_syntax(expr::CanonicalExpr)
+    method = expr.method
+    method === identity && return is_additive_zero(only(expr.arguments))
+    method === (*) && return any(quantum_zero_syntax, expr.arguments)
+    method in ((-), adjoint) && return quantum_zero_syntax(only(expr.arguments))
+    return false
+end
+
+function contains_operator_function(expr::CanonicalExpr)
+    method = expr.method
+    method === identity && return false
+    is_operator_function(method) && return true
+    return any(arg -> arg isa CanonicalExpr && contains_operator_function(arg), expr.arguments)
+end
+
 ordered_identity(boundary, relations) =
-    operator(identitymap(boundary.space); pairing=boundary.pairing, relations)
+    CanonicalExpr(canonical_identity(boundary.space; pairing=boundary.pairing, relations))
 
 function ordered_sum(terms, algebra)
     length(terms) == 1 && return only(terms)

@@ -4,11 +4,11 @@ function joint_word_groups(arguments)
     words = Vector{Int}[]
     scalars = Int[]
     for (index, term) in pairs(arguments)
-        space = quantum_systems(term)
-        if isempty(space)
+        support = canonical_expression_systems(term)
+        if isempty(support)
             push!(scalars, index)
-        elseif length(space) == 1
-            key = only(space)
+        elseif length(support) == 1
+            key = only(support)
             slot = findfirst(item -> isequal(item, key), systems)
             if slot === nothing
                 push!(systems, key)
@@ -55,7 +55,7 @@ function joint_reduction_hash(expr::CanonicalExpr, seed)
     return state
 end
 
-function joint_reduction_hash(map::Map, seed)
+function joint_reduction_hash(map::CanonicalLeaf, seed)
     state = hash(map.method, seed)
     return map.method === identity ? foldr(joint_reduction_hash, map.arguments; init=state) : state
 end
@@ -76,21 +76,13 @@ end
 joint_domain_conditions(expr, relations, ::Nothing) = resolve_joint_domain_conditions(expr, relations, nothing)
 
 function resolve_joint_domain_conditions(expr, relations, cache)
-    if !requires_joint_path(expr)
-        value = interpret_canonical(expr, relations)
-        return domain_conditions(value.value, relations)
-    elseif expr.method === identity
+    if expr.method === identity
         return domain_conditions(only(expr.arguments), relations)
     end
-    if expr.method === (*)
-        groups = joint_word_groups(expr.arguments)
-        if groups !== nothing
-            parts = (map(index -> expr.arguments[index], groups.scalars)...,
-                     map(positions -> joint_word(expr.arguments, positions), groups.words)...)
-            return Tuple(Iterators.flatten(joint_domain_conditions(part, relations, cache) for part in parts))
-        end
-    end
-    return Tuple(Iterators.flatten(joint_domain_conditions(term, relations, cache) for term in expr.arguments))
+    child_conditions = Tuple(Iterators.flatten(
+        term isa CanonicalExpr ? joint_domain_conditions(term, relations, cache) :
+        domain_conditions(term, relations) for term in expr.arguments))
+    return unique_declarations((child_conditions..., restricted_product_conditions(expr, relations)...))
 end
 
 function checked_joint_replacement(before, after, relations, cache)
@@ -111,7 +103,52 @@ function spend_joint_step!(remaining)
     return nothing
 end
 
-function simplify_joint_word(word, scope, relations, remaining, cache)
+function resolved_joint_basis_word(word, algebra, relations, remaining)
+    algebra !== nothing && direct_atomic_ket_scope(algebra, relations) || return nothing
+    ket_shape = word.method === identity ||
+                (word.method === (*) && length(word.arguments) == 2 &&
+                 quantum_literal_scalar(first(word.arguments)))
+    ket_weight = ket_shape ? direct_atomic_ket_weight(word, relations) : nothing
+    if ket_weight !== nothing && !iszero(first(ket_weight))
+        # The early pass has already established the basis action. A plain
+        # weighted ket needs no interpretation of the former operator word.
+        weight, ket = ket_weight
+        normalized = weighted_basis_ket((coefficient=weight, state=ket), relations)
+        isequal(word, normalized) && return word
+    end
+    word.method === (*) && length(word.arguments) in (2, 3) || return nothing
+    bra, ket = first(word.arguments), last(word.arguments)
+    bra.method === adjoint || return nothing
+    left = only(bra.arguments)
+    source = contraction_atom(left, relations)
+    target = contraction_atom(ket, relations)
+    source isa KetRole && target isa KetRole && isequal(source.system, target.system) &&
+        isequal(source.pairing, target.pairing) || return nothing
+    steps = length(word.arguments) - 1
+    remaining[] >= steps || return nothing
+    weight = if steps == 1
+        1
+    else
+        middle = word.arguments[2]
+        middle.method === identity || return nothing
+        value = only(middle.arguments)
+        contraction_number(value) || return nothing
+        value
+    end
+    for rule in prepared_quantum_rules(algebra).actions
+        # Custom basis overlaps may take precedence over orthogonality.
+        rule isa BasisActionRule || return nothing
+        rule.operator === nothing || continue
+        overlap = basis_rule_overlap(rule, left, ket)
+        overlap === nothing && continue
+        contraction_number(overlap) || return nothing
+        remaining[] -= steps
+        return weight * overlap
+    end
+    return nothing
+end
+
+function simplify_joint_word(word, scope, relations, remaining, cache; declared_actions=false)
     word.method === identity && return word
     key = JointReductionKey(word)
     previous = get(cache.words, key, nothing)
@@ -126,17 +163,36 @@ function simplify_joint_word(word, scope, relations, remaining, cache)
     raw = strip_quantum_scope(word)
     scoped = algebra === nothing ? raw : bind_algebra(raw, algebra)
     budget = remaining[]
-    result = simplify_local_quantum(scoped, algebra, relations, remaining, cache.basis_values)
+    dual = false
+    if declared_actions && contains_symbolic_operator_adjoint(scoped)
+        endpoints = quantum_endpoint_data(scoped)
+        dual = isempty(endpoints.outputs) && !isempty(endpoints.inputs) && structural_adjoint_path(scoped)
+        dual && (scoped = structural_adjoint(scoped))
+        scoped = simplify_symbolic_basis_actions(scoped, algebra, relations, remaining, cache.basis_values)
+        # Let the strict path diagnose a formal word with no matching action.
+        contains_symbolic_operator_adjoint(scoped) && return nothing
+    end
+    result = declared_actions ? resolved_joint_basis_word(scoped, algebra, relations, remaining) : nothing
+    if result === nothing
+        result = simplify_local_quantum(scoped, algebra, relations, remaining, cache.basis_values)
+    end
+    if dual
+        result isa CanonicalExpr || return nothing
+        result = adjoint(result)
+        same_joint_endpoints(word, result) || return nothing
+    end
     cache.words[key] = (result, budget - remaining[])
     return result
 end
 
-function replace_joint_words(expr, groups, scope, relations, remaining, cache)
+function replace_joint_words(expr, groups, scope, relations, remaining, cache; declared_actions=false)
     replacements = Dict{Int,CanonicalExpr}()
     skipped = Set{Int}()
     for indices in groups.words
         word = joint_word(expr.arguments, indices)
-        reduced = as_quantum_expression(simplify_joint_word(word, scope, relations, remaining, cache))
+        result = simplify_joint_word(word, scope, relations, remaining, cache; declared_actions)
+        result === nothing && return nothing
+        reduced = as_quantum_expression(result)
         isequal(word, reduced) && continue
         replacements[first(indices)] = reduced
         union!(skipped, Iterators.drop(indices, 1))
@@ -144,7 +200,7 @@ function replace_joint_words(expr, groups, scope, relations, remaining, cache)
     isempty(replacements) && return expr
     terms = Tuple(get(replacements, index, expr.arguments[index])
                   for index in eachindex(expr.arguments) if !(index in skipped))
-    return foldl(*, terms)
+    return quantum_rebuild(*, terms)
 end
 
 function joint_zero_product(expr, relations, cache)
@@ -153,7 +209,7 @@ function joint_zero_product(expr, relations, cache)
         coefficient === nothing || return iszero(coefficient)
         term.method === identity || return false
         value = only(term.arguments)
-        return value isa Map && value.method === zero
+        return value isa CanonicalLeaf && value.method === zero
     end || return nothing
     if isempty(domain(expr)) && isempty(codomain(expr))
         candidate = CanonicalExpr(0)
@@ -194,15 +250,136 @@ function distribute_joint_product(expr, relations, cache)
         term.method in ((+), (-)) || continue
         joint_product_needs_distribution(expr, index) || continue
         candidate = if term.method === (-)
-            foldl(*, Base.setindex(expr.arguments, -1 * only(term.arguments), index))
+            quantum_product_branch(expr, index, -1 * only(term.arguments))
         else
             foldl(+, map(term.arguments) do summand
-                foldl(*, Base.setindex(expr.arguments, summand, index))
+                quantum_product_branch(expr, index, summand)
             end)
         end
         checked_joint_replacement(expr, candidate, relations, cache) && return candidate
     end
     return nothing
+end
+
+# The early pass can distribute only full, linear paths. Scalar weights
+# retain their guards, and formal adjoints still need a matching local action:
+# validating the rewritten branch below must never interpret them first.
+function early_joint_action_syntax(expr, relations)
+    if expr.method === identity
+        value = only(expr.arguments)
+        if value isa CanonicalLeaf
+            role = canonical_role(value.space)
+            role isa Union{OperatorRole,KetRole,BraRole} && !has_restricted_domain(value) &&
+                islinear(value, ComplexField(), relations) || return false
+            return isempty(domain_conditions(value, relations))
+        end
+        return value isa ScalarValue && belongs(value, ComplexField(), relations)
+    end
+    expr.method in ((+), (*), (-), adjoint) || return false
+    return all(term -> early_joint_action_syntax(term, relations), expr.arguments)
+end
+
+function early_joint_action_branch(expr, scope, relations, remaining, cache)
+    if expr.method === (+)
+        branches = CanonicalExpr[]
+        for term in expr.arguments
+            reduced = early_joint_action_branch(term, scope, relations, remaining, cache)
+            reduced === nothing && return nothing
+            push!(branches, reduced)
+        end
+        return ordered_sum(branches, scope)
+    elseif expr.method === (-)
+        operand = only(expr.arguments)
+        reduced = early_joint_action_branch(operand, scope, relations, remaining, cache)
+        reduced === nothing && return nothing
+        reduced === operand && return expr
+        spend_joint_step!(remaining)
+        return -reduced
+    end
+    expr.method === (*) || return expr
+    paths = quantum_endpoint_data(expr)
+    isempty(paths.inputs) || isempty(paths.outputs) || return expr
+
+    for (index, term) in pairs(expr.arguments)
+        term.method === adjoint && requires_joint_path(term) || continue
+        argument = only(term.arguments)
+        structural_adjoint_path(argument) || continue
+        lowered = structural_adjoint(only(term.arguments))
+        candidate = quantum_product_branch(expr, index, lowered)
+        same_joint_endpoints(expr, candidate) || continue
+        spend_joint_step!(remaining)
+        return early_joint_action_branch(candidate, scope, relations, remaining, cache)
+    end
+
+    groups = joint_word_groups(expr.arguments)
+    if groups !== nothing
+        return replace_joint_words(expr, groups, scope, relations, remaining, cache; declared_actions=true)
+    end
+    for (index, term) in pairs(expr.arguments)
+        term.method in ((+), (-)) && joint_product_needs_distribution(expr, index) || continue
+        summands = term.method === (+) ? term.arguments : (-1 * only(term.arguments),)
+        length(summands) <= remaining[] ||
+            throw(ArgumentError("the quantum algebra rewrite step limit was exceeded"))
+        spend_joint_step!(remaining)
+        branches = CanonicalExpr[]
+        for summand in summands
+            branch = quantum_product_branch(expr, index, summand)
+            same_joint_endpoints(expr, branch) || return nothing
+            reduced = early_joint_action_branch(branch, scope, relations, remaining, cache)
+            reduced === nothing && return nothing
+            push!(branches, reduced)
+        end
+        return ordered_sum(branches, scope)
+    end
+    return expr
+end
+
+function early_zero_joint_ket(expr, result)
+    expr.method === (*) || return result
+    terms = result.method === (+) ? result.arguments : (result,)
+    all(quantum_zero_syntax, terms) || return result
+    paths = quantum_endpoint_data(expr)
+    isempty(paths.inputs) && !isempty(paths.outputs) || return result
+    kets = CanonicalExpr[]
+    for term in Iterators.reverse(expr.arguments)
+        endpoints = quantum_endpoint_data(term)
+        isempty(endpoints.inputs) || break
+        isempty(endpoints.outputs) || push!(kets, term)
+    end
+    isempty(kets) && return result
+    ket = quantum_rebuild(*, reverse!(kets))
+    return same_joint_endpoints(expr, ket) ? 0 * ket : result
+end
+
+function early_joint_declared_actions(expr, scope, relations, remaining, cache)
+    expr.method in ((+), (*), (-)) && any(has_symbolic_basis_actions, quantum_bindings(scope)) &&
+        contains_symbolic_operator_adjoint(expr) || return expr
+    endpoints = quantum_endpoint_data(expr)
+    isempty(endpoints.inputs) || isempty(endpoints.outputs) || return expr
+    early_joint_action_syntax(expr, relations) || return expr
+    budget = remaining[]
+    conditions = declaration_set(formal_operator_conditions(expr, relations))
+    reduced = if isempty(endpoints.outputs) && !isempty(endpoints.inputs) && structural_adjoint_path(expr)
+        # Use the already-checked ket action for a complete bra word. Doing
+        # this once keeps zero branches and local signs on the correct side.
+        spend_joint_step!(remaining)
+        dual = structural_adjoint(expr)
+        ket = early_joint_declared_actions(dual, scope, relations, remaining, cache)
+        if contains_symbolic_operator_adjoint(ket)
+            nothing
+        else
+            adjoint(simplify_joint_quantum(ket, scope, relations, remaining; unwrap_scalar=false, cache))
+        end
+    else
+        early_joint_action_branch(expr, scope, relations, remaining, cache)
+    end
+    if reduced !== nothing && !isequal(expr, reduced) && same_joint_endpoints(expr, reduced) &&
+       !contains_symbolic_operator_adjoint(reduced) &&
+       declaration_set(joint_domain_conditions(reduced, relations, cache.domains)) == conditions
+        return isempty(conditions) ? early_zero_joint_ket(expr, reduced) : reduced
+    end
+    remaining[] = budget
+    return expr
 end
 
 function joint_collect_sum(expr, relations, cache)
@@ -217,7 +394,7 @@ function joint_collect_sum(expr, relations, cache)
         a, left = terms[i]
         b, right = terms[j]
         isequal(left, right) || continue
-        coefficient = a + b
+        coefficient = reduce_exact_scalar(a + b, relations)
         combined = isone(coefficient) ? left : coefficient * left
         arguments = Base.setindex(expr.arguments, combined, i)
         candidate = foldl(+, (arguments[1:j-1]..., arguments[j+1:end]...))
@@ -236,13 +413,13 @@ end
 function adjoint_joint_candidate(expr)
     argument = only(expr.arguments)
     if argument.method === (*)
-        return foldl(*, map(adjoint, reverse(argument.arguments)))
+        return quantum_rebuild(*, map(lazy_quantum_adjoint, reverse(argument.arguments)))
     elseif argument.method === (+)
-        return foldl(+, map(adjoint, argument.arguments))
+        return foldl(+, map(lazy_quantum_adjoint, argument.arguments))
     elseif argument.method === adjoint
         return only(argument.arguments)
     elseif argument.method === (-)
-        return -adjoint(only(argument.arguments))
+        return -lazy_quantum_adjoint(only(argument.arguments))
     end
     return nothing
 end
@@ -273,7 +450,7 @@ function joint_algebra_step(expr, scope, relations, remaining, cache)
             terms = expr.arguments
             gram = quantum_gram_factor(terms[index], terms[index+1], relations)
             gram === nothing && continue
-            candidate = foldl(*, (terms[1:index-1]..., gram, terms[index+2:end]...))
+            candidate = quantum_rebuild(*, (terms[1:index-1]..., gram, terms[index+2:end]...))
             checked_joint_replacement(expr, candidate, relations, cache) && return candidate
         end
         for (index, term) in pairs(expr.arguments)
@@ -281,7 +458,7 @@ function joint_algebra_step(expr, scope, relations, remaining, cache)
             full_quantum_operator_domain(term) || continue
             lowered = adjoint_joint_candidate(term)
             lowered === nothing && continue
-            candidate = foldl(*, Base.setindex(expr.arguments, lowered, index))
+            candidate = quantum_rebuild(*, Base.setindex(expr.arguments, lowered, index))
             checked_joint_replacement(expr, candidate, relations, cache) && return candidate
         end
         groups = joint_word_groups(expr.arguments)
@@ -317,7 +494,7 @@ function direct_joint_basis_ket(expr, scope, relations, remaining, values)
         ket = expr.arguments[last(word)]
         ket.method === identity || return nothing
         map = only(ket.arguments)
-        map isa Map && canonical_role(map.space) isa KetRole || return nothing
+        map isa CanonicalLeaf && canonical_role(map.space) isa KetRole || return nothing
         if length(word) == 1
             contraction_atom(ket, relations) isa KetRole || return nothing
             push!(terms, ket)
@@ -331,7 +508,7 @@ function direct_joint_basis_ket(expr, scope, relations, remaining, values)
             scaled = true
         end
         steps += action.steps
-        push!(terms, weighted_basis_ket(action))
+        push!(terms, weighted_basis_ket(action, relations))
     end
     1 < steps <= remaining[] || return nothing
     candidate = foldl(*, terms)
@@ -340,13 +517,64 @@ function direct_joint_basis_ket(expr, scope, relations, remaining, values)
     return retain_joint_scope(candidate, scope)
 end
 
+function contract_declared_joint_scalar(expr, scope, relations, remaining, values=new_basis_cache())
+    expr.method in ((+), (-), (*)) && isempty(relations.equations) && isempty(relations.rules) ||
+        return nothing
+    any(has_symbolic_basis_actions, quantum_bindings(scope)) &&
+        contains_operator_adjoint_syntax(expr) || return nothing
+    endpoints = quantum_endpoint_data(expr)
+    isempty(endpoints.inputs) && isempty(endpoints.outputs) || return nothing
+
+    work = (; contraction_cache(remaining[], values)...,
+             coefficients=Dict{JointReductionKey,Union{Nothing,Number}}())
+    terms = contraction_terms(expr, false, false, work, relations; declared_basis=true)
+    terms === nothing && return nothing
+    systems = canonical_expression_systems(expr)
+    words = [CanonicalExpr[] for _ in systems]
+    algebras = map(system -> quantum_algebra_for(scope, system), systems)
+    local_steps = Ref(work.work[])
+    reduced_words = Dict{Tuple,Tuple{Number,Int}}()
+    result = 0
+    for (weight, factors) in terms
+        contraction_words!(words, factors, systems)
+        for (word, algebra) in zip(words, algebras)
+            isempty(word) && continue
+            contraction_bra(first(word), work, relations) &&
+                contraction_atom(last(word), work, relations) isa KetRole || return nothing
+            path = Tuple(JointReductionKey(factor) for factor in word)
+            entry = get(reduced_words, path, nothing)
+            if entry === nothing
+                budget = local_steps[]
+                value = contract_declared_basis_word(word, algebra, relations, local_steps, work)
+                value === nothing && return nothing
+                reduced_words[path] = (value, budget - local_steps[])
+            else
+                value, spent = entry
+                spent <= local_steps[] || return nothing
+                local_steps[] -= spent
+            end
+            weight *= value
+        end
+        result += weight
+    end
+    declared_contraction_number(result, relations) || return nothing
+    remaining[] = local_steps[]
+    return result
+end
+
 function simplify_joint_quantum(expr, scope, relations, remaining; unwrap_scalar=true,
                                 values=new_basis_cache(),
                                 cache=(domains=Dict{JointReductionKey,Tuple}(),
                                        words=Dict{JointReductionKey,Tuple{Any,Int}}(), basis_values=values))
+    if unwrap_scalar
+        contracted = contract_declared_joint_scalar(expr, scope, relations, remaining, cache.basis_values)
+        contracted === nothing || return contracted
+    end
     direct = direct_joint_basis_ket(expr, scope, relations, remaining, cache.basis_values)
     direct === nothing || return direct
-    joint_domain_conditions(expr, relations, cache.domains)
+    original = expr
+    expr = early_joint_declared_actions(expr, scope, relations, remaining, cache)
+    conditions = joint_domain_conditions(expr, relations, cache.domains)
     result = expr
     seen = Set{CanonicalExpr}((expr,))
     while requires_joint_path(result)
@@ -362,10 +590,12 @@ function simplify_joint_quantum(expr, scope, relations, remaining; unwrap_scalar
     end
     if unwrap_scalar && isempty(domain(result)) && isempty(codomain(result)) &&
        isempty(joint_domain_conditions(result, relations, cache.domains))
-        if requires_joint_path(result)
-            return evaluate_joint_scalar_expression(result, relations)
-        end
-        return quantum_scalar_value(result, relations)
+        value = requires_joint_path(result) ? evaluate_joint_scalar_expression(result, relations) :
+                                             quantum_scalar_value(result, relations)
+        return value isa ScalarQuotient ? resolve_scalar(value, relations) : value
+    end
+    if isempty(conditions)
+        result = early_zero_joint_ket(original, result)
     end
     return retain_joint_scope(result, scope)
 end
@@ -384,10 +614,10 @@ function evaluate_joint_scalar_expression(expr, relations)
     elseif expr.method === (+)
         values = map(term -> evaluate_joint_scalar_expression(term, relations), expr.arguments)
         any(value -> value isa CanonicalExpr, values) && return expr
-        return foldl((a, b) -> evaluate(addition(ComplexField()), (a, b), relations), values)
+        return foldl((a, b) -> add_quantum_scalars(a, b, relations), values)
     elseif expr.method === (-)
         value = evaluate_joint_scalar_expression(only(expr.arguments), relations)
-        return value isa CanonicalExpr ? expr : evaluate(additive_inverse(ComplexField()), value, relations)
+        return value isa CanonicalExpr ? expr : negate_quantum_scalar(value, relations)
     elseif expr.method === adjoint
         value = evaluate_joint_scalar_expression(only(expr.arguments), relations)
         return value isa CanonicalExpr ? expr : conjugated_scalar(value, relations)

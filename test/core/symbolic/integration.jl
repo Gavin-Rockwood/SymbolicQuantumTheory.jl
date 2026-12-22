@@ -119,3 +119,73 @@ end
     introduce_condition = SymbolicUtils.@rule guarded_divide(~den, ~den) => pending_b
     @test symbolic_rewrite_once(quotient, introduce_condition, known_a) === quotient
 end
+
+module SymbolicsThenSQT
+using Symbolics
+using SymbolicQuantumTheory
+
+shared_simplify() = simplify
+shared_expand() = expand
+shared_factors() = factors
+
+function simplify_scalar_and_operator()
+    @variables x
+    @algebra SimplifyQubit begin
+        @unitary @hermitian X
+    end
+    scalar = simplify((x + 1)^2 - x^2 - 1; expand=true)
+    composed = simplify(SimplifyQubit.X * SimplifyQubit.X)
+    expected = SymbolicQuantumTheory.operator(identitymap(SimplifyQubit.space))
+    return isequal(scalar, 2x), composed == expected
+end
+end
+
+module SQTThenSymbolics
+using SymbolicQuantumTheory
+using Symbolics
+
+shared_simplify() = simplify
+shared_expand() = expand
+shared_factors() = factors
+end
+
+@testset "Symbolics and SQT share the simplify binding" begin
+    @test SymbolicsThenSQT.shared_simplify() === Symbolics.simplify === SymbolicUtils.simplify
+    @test SQTThenSymbolics.shared_simplify() === Symbolics.simplify
+    scalar, operator = SymbolicsThenSQT.simplify_scalar_and_operator()
+    @test scalar
+    @test operator
+end
+
+@testset "Symbolics and SQT share expand and factors" begin
+    Symbolics.@variables x y
+    H = HilbertSpace(:H)
+    A = SymbolicQuantumTheory.operator(:A, H)
+    B = SymbolicQuantumTheory.operator(:B, H)
+    X, Y = Space.((:X, :Y))
+    f, g = Map(:f, X, X), Map(:g, X, X)
+
+    for import_order in (SymbolicsThenSQT, SQTThenSymbolics)
+        expand = import_order.shared_expand()
+        factors = import_order.shared_factors()
+        @test expand === Symbolics.expand
+        @test factors === Symbolics.factors
+        @test isequal(expand((x + 1)^2), x^2 + 2x + 1)
+        @test expand(A * (A + B)) == A * A + A * B
+        @test isequal(prod(factors(2x * y)), 2x * y)
+        @test isequal(only(factors(x + y)), x + y)
+        @test factors(X × Y) == (X, Y)
+        @test_throws ArgumentError factors(X)
+        @test factors(f) == (f,)
+        @test factors(g ∘ f) == (g, f)
+        @test isempty(factors(identitymap(X)))
+    end
+end
+
+@testset "Public Symbolics bindings" begin
+    for name in intersect(names(Symbolics), names(SymbolicQuantumTheory))
+        name === :Equation && continue
+        @test getproperty(Symbolics, name) === getproperty(SymbolicQuantumTheory, name)
+    end
+    @test Symbolics.Equation !== SymbolicQuantumTheory.Equation
+end

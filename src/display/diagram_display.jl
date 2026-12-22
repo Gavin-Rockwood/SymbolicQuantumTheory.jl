@@ -132,6 +132,8 @@ function diagram_tex(io::IO, point::Point)
         diagram_tex(io, only(point.arguments))
     elseif point.method === evaluate
         diagram_evaluation(io, point)
+    elseif point.method === tr
+        show_latex_atom(io, point)
     elseif point.method === indexed_tensor
         diagram_join(io, tensor_factors(point), raw"\otimes ", diagram_tensor_factor)
     elseif point.method === tensor
@@ -147,6 +149,12 @@ function diagram_tex(io::IO, point::Point)
     else
         print(io, raw"\text{", latex_text(point), '}')
     end
+end
+
+function show_latex_point(io, ::typeof(tr), point)
+    print(io, raw"\operatorname{tr}\left(")
+    diagram_tex(io, first(point.arguments))
+    print(io, raw"\right)")
 end
 
 function diagram_arithmetic(io, value)
@@ -201,6 +209,13 @@ function diagram_tex(io::IO, map::Map)
         print(io, '{')
         diagram_tex(io, first(map.arguments))
         print(io, raw"}^{\dagger}")
+    elseif method === core_partial_trace
+        operand, selection, _ = map.arguments
+        print(io, raw"\operatorname{Tr}_{")
+        diagram_join(io, selection.keys, ",")
+        print(io, raw"}\left(")
+        diagram_tex(io, operand)
+        print(io, raw"\right)")
     elseif method === concrete_map
         name = nameof(only(map.arguments))
         startswith(string(name), "#") ? print(io, raw"\varphi") : diagram_tex(io, name)

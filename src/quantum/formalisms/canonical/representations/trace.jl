@@ -5,19 +5,12 @@ function validate_quantum_trace(A, relations)
     endpoints = quantum_endpoint_data(A)
     !isempty(endpoints.inputs) && same_joint_boundaries(endpoints.inputs, endpoints.outputs) ||
         throw(DimensionMismatch("trace requires an endomorphism"))
-    if requires_joint_path(A)
-        full_quantum_operator_domain(A) ||
-            throw(ArgumentError("trace requires an operator defined on its whole support"))
-        all(pending_trace_existence, joint_domain_conditions(A, relations)) ||
-            throw(ArgumentError("trace requires established domain conditions"))
-    else
-        boundary = only(endpoints.inputs)
-        value = interpret_canonical(A, relations).value
-        isequal(domain(value), boundary.space) ||
-            throw(ArgumentError("trace requires an operator defined on its whole support"))
-        validate_trace_map(value, boundary.space, boundary.pairing.field, relations;
-                           allow_pending=pending_trace_existence)
-    end
+    empty_quantum_relations(relations) && total_quantum_path_syntax(A, relations) &&
+        return endpoints.inputs
+    full_quantum_operator_domain(A) ||
+        throw(ArgumentError("trace requires an operator defined on its whole support"))
+    all(pending_trace_existence, joint_domain_conditions(A, relations)) ||
+        throw(ArgumentError("trace requires established domain conditions"))
     return endpoints.inputs
 end
 
@@ -59,6 +52,7 @@ function trace_dimension(boundary, scope, relations, max_terms)
         sizes === nothing && continue
         any(size -> size !== nothing && iszero(size), sizes) && return 0
         all(!isnothing, sizes) && return prod(big, sizes)
+        max_terms == 0 && continue
         labels = trace_complete_labels(basis, relations, max_terms)
         labels === nothing || return length(labels)
     end
@@ -115,6 +109,11 @@ function Base.show(io::IO, spectrum::Spec)
     print(io, ')')
 end
 
+function map_sum_scalars(f, spectrum::Spec, scope)
+    A = map_sum_scalars(f, spectrum.operator, scope)
+    return A === spectrum.operator ? spectrum : Spec(A)
+end
+
 function trace_existence_status(A, relations)
     condition = trace_existence(A)
     status = condition_status(condition, relations)
@@ -123,26 +122,11 @@ function trace_existence_status(A, relations)
 end
 
 function symbolic_trace(A, established, relations)
-    return Point(tr, (A, trace_sum(A; relations), established), ComplexField(), ())
-end
-
-# Scope is part of a trace's identity because local rules can change the value.
-# The existence flag records evidence and does not change the traced operand.
-point_identity_arguments(::typeof(tr), arguments) = trace_operand_identity(first(arguments))
-operation_requirements(::typeof(tr), arguments::Tuple) =
-    last(arguments) ? () : (trace_existence(first(arguments)),)
-
-rebuild_constructed(::typeof(tr), value::Point, arguments, relations) =
-    tr(first(arguments); relations)
-construct_core_term(::typeof(tr), arguments::Tuple{CanonicalExpr,BoundQuantumSum,Bool}) =
-    tr(first(arguments))
-
-function show_constructed(io::IO, ::typeof(tr), value::Point)
-    return show_bound_sum_plain(io, value.arguments[2])
+    return trace_scalar(held_trace(A, quantum_endpoint_data(A).inputs, established, relations))
 end
 
 function trace_identity(boundary, scope, relations, max_terms)
-    A = retain_joint_scope(operator(identitymap(boundary.space); pairing=boundary.pairing, relations),
+    A = retain_joint_scope(ordered_identity(boundary, relations),
                            quantum_algebra_for(scope, boundary.space))
     dimension = trace_dimension(boundary, scope, relations, max_terms)
     dimension === nothing || return dimension
@@ -154,7 +138,7 @@ function checked_trace_scalar(expr, relations)
     all(pending_trace_existence, joint_domain_conditions(expr, relations)) ||
         throw(ArgumentError("trace requires established domain conditions"))
     result = simplify(expr, relations)
-    value = result isa CanonicalExpr ? interpret(result, relations) : result
+    value = result isa CanonicalExpr ? quantum_scalar_value(result, relations) : result
     value isa ScalarValue && belongs(value, ComplexField(), relations) ||
         throw(ArgumentError("trace requires a scalar result"))
     all(pending_trace_existence, domain_conditions(value, relations)) ||
@@ -167,9 +151,20 @@ quantum_diagonal_entry(A, state, relations) = checked_trace_scalar(trace_summand
 function trace_rank_one_parts(A, relations)
     A.method === (*) && length(A.arguments) >= 2 || return nothing
     bra = retain_joint_scope(last(A.arguments), A.algebra)
+    adjoint_ket = bra.method === adjoint && trace_ket_endpoints(only(bra.arguments)) &&
+                  total_quantum_path_syntax(bra, relations)
+    if adjoint_ket
+        ket = retain_joint_scope(quantum_rebuild(*, A.arguments[1:end-1]), A.algebra)
+        trace_ket_endpoints(ket) && return ket, bra
+    end
+    state = propagated_dyad_operand(A)
+    if state !== nothing && trace_ket_endpoints(state)
+        return state, lazy_quantum_adjoint(state)
+    end
+    adjoint_ket && return nothing
     quantum_role(bra, relations) === :bra || return nothing
-    ket = retain_joint_scope(foldl(*, A.arguments[1:end-1]), A.algebra)
-    quantum_role(ket, relations) === :ket || return nothing
+    ket = retain_joint_scope(quantum_rebuild(*, A.arguments[1:end-1]), A.algebra)
+    trace_ket_endpoints(ket) || return nothing
     return ket, bra
 end
 
@@ -187,10 +182,23 @@ end
 function trace_zero_operand(A, relations)
     if A.method === identity
         value = only(A.arguments)
-        return value isa Map && value.method === zero
+        return value isa CanonicalLeaf && value.method === zero
     end
-    requires_joint_path(A) && return false
-    return is_additive_zero(interpret_canonical(A, relations).value)
+    if A.method === (*)
+        return any(factor -> quantum_literal_scalar(factor) && is_additive_zero(only(factor.arguments)),
+                   A.arguments)
+    elseif A.method in ((-), adjoint)
+        return trace_zero_operand(only(A.arguments), relations)
+    elseif A.method === (+)
+        terms = A.arguments
+        all(term -> trace_zero_operand(term, relations), terms) && return true
+        if length(terms) == 2
+            left, right = terms
+            return (left.method === (-) && isequal(only(left.arguments), right)) ||
+                   (right.method === (-) && isequal(only(right.arguments), left))
+        end
+    end
+    return false
 end
 
 function trace_matching_scalar(f, relations)
@@ -211,9 +219,9 @@ trace_scoped_scalar(subject, relations) = trace_matching_scalar(from -> isequal(
 
 function trace_operand_equation(A, relations)
     return trace_matching_scalar(relations) do from
-        from isa Point && from.method === tr &&
-            isequal(A, first(from.arguments)) &&
-            isequal(trace_operand_identity(A), trace_operand_identity(first(from.arguments)))
+        held = unwrap_trace_scalar(from)
+        held isa HeldTrace &&
+            isequal(trace_operand_identity(A), trace_operand_identity(trace_operator(held)))
     end
 end
 
@@ -305,7 +313,7 @@ function trace_scalar_value(A, relations)
 end
 
 unchanged_formal_trace(value, A) =
-    value isa Point && value.method === tr && isequal(first(value.arguments), A)
+    is_trace_scalar(value) && isequal(trace_operator(only(value.arguments)), A)
 
 function trace_linear(A, boundaries, relations, max_terms, finite, active, remaining)
     if A.method === (+)
@@ -325,20 +333,20 @@ function trace_linear(A, boundaries, relations, max_terms, finite, active, remai
             push!(values, value)
         end
         progress || return nothing
-        return foldl((a, b) -> evaluate(addition(ComplexField()), (a, b), relations), values)
+        return foldl((a, b) -> add_quantum_scalars(a, b, relations), values)
     elseif A.method in ((-), adjoint)
         term = retain_joint_scope(only(A.arguments), A.algebra)
         value = trace_local(term, boundaries, relations, max_terms, finite, active, remaining)
         value === nothing && return nothing
         isempty(domain_conditions(value, relations)) || return nothing
         return A.method === adjoint ? conjugated_scalar(value, relations) :
-               evaluate(additive_inverse(ComplexField()), value, relations)
+               negate_quantum_scalar(value, relations)
     elseif A.method === (*)
         scalar, maps = partition_trace_factors(A.arguments)
         isempty(scalar) && return nothing
         coefficient = trace_scalar_value(retain_joint_scope(foldl(*, scalar), A.algebra), relations)
         coefficient isa ScalarValue || return nothing
-        word = retain_joint_scope(foldl(*, maps), A.algebra)
+        word = retain_joint_scope(quantum_rebuild(*, maps), A.algebra)
         value = trace_local(word, boundaries, relations, max_terms, finite, active, remaining)
         value === nothing && return nothing
         isempty(domain_conditions(value, relations)) || return nothing
@@ -461,7 +469,7 @@ end
 
 function known_trace_diagonal(A, bases, labels, relations)
     result = finite_diagonal_sum(Iterators.product(labels...), ComplexField(), relations) do indices
-        state = foldl(*, map((basis, label) -> basis(label...), bases, indices))
+        state = foldl(*, map(matrix_basis_state, bases, indices))
         value = quantum_diagonal_entry(A, state, relations)
         return value isa Number ? value : nothing
     end
@@ -486,6 +494,9 @@ function evaluate_quantum_trace(A, relations, max_terms; enumerate=false)
     source === nothing || return evaluate_quantum_trace(source, relations, max_terms; enumerate)
     relations = quantum_rewrite_relations(A, relations)
     boundaries = validate_quantum_trace(A, relations)
+    direct = contract_quantum_trace(A, boundaries, (), relations, max_terms;
+                                    distribute=enumerate || trace_dyad_syntax(A))
+    direct === nothing || return trace_checked_result(A, direct, relations)
     finite = trace_finite(boundaries, relations)
     remaining = Ref(enumerate ? big(max_terms) : big(0))
     if length(boundaries) == 1
@@ -502,6 +513,19 @@ function evaluate_quantum_trace(A, relations, max_terms; enumerate=false)
     result === nothing || return trace_checked_result(A, result, relations)
     finite = finite || trace_finite(boundaries, A.algebra, relations)
     return trace_diagonal_or_symbolic(A, boundaries, relations, finite, remaining)
+end
+
+function trace_dyad_syntax(A)
+    A.method === (*) || return false
+    bra = last(A.arguments)
+    bra.method === adjoint && trace_ket_endpoints(only(bra.arguments)) && return true
+    state = propagated_dyad_operand(A)
+    return state !== nothing && trace_ket_endpoints(state)
+end
+
+function trace_ket_endpoints(A)
+    endpoints = quantum_endpoint_data(A)
+    return isempty(endpoints.inputs) && !isempty(endpoints.outputs)
 end
 
 function checked_evaluate_quantum_trace(A, relations, max_terms; enumerate=false)
@@ -524,32 +548,73 @@ function tr(A::CanonicalExpr; relations::Relations=Relations(), max_terms::Integ
     max_terms >= 0 || throw(ArgumentError("max_terms must be nonnegative"))
     relations = quantum_rewrite_relations(A, relations)
     boundaries = validate_quantum_trace(A, relations)
-    declared_trace_value(A) === nothing ||
-        return checked_evaluate_quantum_trace(A, relations, 0)
+    declared = declared_trace_value(A)
+    declared === nothing || return trace_checked_result(A, declared, relations)
     established = trace_finite(boundaries, A.algebra, relations) ||
                   trace_rank_one_parts(A, relations) !== nothing ||
                   assumes(relations, A, trace_existence(A).property)
-    return symbolic_trace(A, established, relations)
+    return held_trace(A, boundaries, established, relations)
 end
 
 """
-    simplify(value::Point; relations=Relations(), max_terms=4096)
-    simplify(value::Point, relations; max_terms=4096)
+    simplify(held; relations=Relations(), max_terms=4096)
 
 Evaluate a held trace using local rules and scoped relations. Use `expand`
 to enumerate a finite basis.
 """
+function simplify(held::HeldTrace, relations::Relations; max_terms::Integer=4096)
+    result = unwrap_trace_scalar(checked_evaluate_quantum_trace(trace_operator(held), relations, max_terms))
+    result isa HeldTrace && isequal(result, held) || return result
+
+    reduced = simplify_bound_sum(held, relations)
+    established = result.summand.established
+    if reduced isa BoundQuantumSum
+        reduced === held && held.summand.established == established && return held
+        body = reduced === held ? held.summand.body : reduced.summand
+        return rebuild_trace_sum(held, established, body)
+    end
+    established && isempty(domain_conditions(held, relations)) && return reduced
+    return rebuild_trace_sum(held, established, (indices...) -> reduced)
+end
+
+simplify(held::HeldTrace; relations::Relations=Relations(), max_terms::Integer=4096) =
+    simplify(held, relations; max_terms)
+
 function simplify(value::Point; relations::Relations=Relations(), max_terms::Integer=4096)
-    value.method === tr || return value
-    return checked_evaluate_quantum_trace(first(value.arguments), relations, max_terms)
+    max_terms >= 0 || throw(ArgumentError("max_terms must be nonnegative"))
+    return simplify_scalar_point(value.method, value, relations, max_terms)
 end
 
 simplify(value::Point, relations::Relations; max_terms::Integer=4096) =
     simplify(value; relations, max_terms)
 
-function expand(value::Point, relations::Relations=Relations(); max_terms::Integer=4096)
-    value.method === tr || return value
-    sum = value.arguments[2]
-    result = expand(sum, relations; max_terms)
-    return result === sum ? value : result
+simplify_scalar_point(method, value, relations, max_terms) = value
+
+function simplify_scalar_point(::typeof(sum), value, relations, max_terms)
+    is_trace_scalar(value) || return value
+    return trace_scalar(simplify(only(value.arguments), relations; max_terms))
+end
+
+simplify_scalar_operand(value, relations, max_terms) = value
+simplify_scalar_operand(value::Point, relations, max_terms) = simplify(value, relations; max_terms)
+simplify_scalar_operand(values::Tuple, relations, max_terms) =
+    map(value -> simplify_scalar_operand(value, relations, max_terms), values)
+
+function simplify_scalar_point(::typeof(evaluate), value, relations, max_terms)
+    operation, argument = value.arguments
+    operation.method in (addition, additive_inverse, multiplication, scalar_multiplication) ||
+        return value
+    reduced = simplify_scalar_operand(argument, relations, max_terms)
+    operation.method === addition && return add_quantum_scalars(reduced..., relations)
+    operation.method === additive_inverse && return negate_quantum_scalar(reduced, relations)
+    return multiply_quantum_scalars(reduced..., relations)
+end
+
+function simplify_scalar_point(method::Union{typeof(+),typeof(-),typeof(*)}, value, relations, max_terms)
+    arguments = simplify_scalar_operand(value.arguments, relations, max_terms)
+    return rebuild_expression(value, arguments, relations)
+end
+
+function simplify_scalar_point(::typeof(conj), value, relations, max_terms)
+    return conjugated_scalar(simplify_scalar_operand(only(value.arguments), relations, max_terms), relations)
 end

@@ -1,5 +1,3 @@
-function ptrace end
-
 function trace_words(term, scope, relations)
     coefficient, factors = ordered_weight_and_word(term, relations)
     groups = joint_word_groups(factors)
@@ -17,7 +15,7 @@ function trace_words(term, scope, relations)
             words[space] = word
         else
             value = simplify(word, relations)
-            value isa CanonicalExpr && (value = interpret(value, relations))
+            value isa CanonicalExpr && (value = quantum_scalar_value(value, relations))
             value isa ScalarValue || return nothing
             coefficient = multiply_quantum_scalars(coefficient, value, relations)
         end
@@ -40,16 +38,16 @@ function lower_trace_adjoints(expr)
     return result
 end
 
-function trace_factor_terms(A, relations, max_terms)
+function trace_factor_terms(A, relations, max_terms; distribute=true)
     collected = collect_coefficients(A, relations)
     lowered = lower_trace_adjoints(collected)
     if lowered !== collected && !checked_expansion(collected, lowered, relations)
         lowered = collected
     end
-    if lowered.method !== (+)
-        direct = trace_words(lowered, A.algebra, relations)
-        direct === nothing || return [direct]
-    end
+    direct = lowered.method === (+) ? lowered.arguments : (lowered,)
+    words = map(term -> trace_words(term, A.algebra, relations), direct)
+    all(!isnothing, words) && return words
+    distribute || return nothing
     try
         expansion_term_count(lowered, max_terms)
     catch error
@@ -85,7 +83,8 @@ function zero_trace_word(word, relations)
     return trace_zero_operand(reduced, relations) && isempty(joint_domain_conditions(reduced, relations))
 end
 
-function contract_trace_terms(terms, traced, scope, relations, max_terms; require_existence)
+function contract_trace_terms(terms, traced, scope, relations, max_terms; require_existence,
+                              enumerate=false)
     coefficients = ScalarValue[]
     for term in terms
         zero_coefficient = is_additive_zero(term.coefficient)
@@ -96,9 +95,9 @@ function contract_trace_terms(terms, traced, scope, relations, max_terms; requir
                 word = get(term.words, boundary.space, nothing)
                 value = try
                     if word === nothing
-                        trace_identity(boundary, scope, relations, max_terms)
+                        trace_identity(boundary, scope, relations, enumerate ? max_terms : 0)
                     else
-                        evaluate_quantum_trace(word, relations, max_terms)
+                        evaluate_quantum_trace(word, relations, max_terms; enumerate)
                     end
                 catch error
                     error isa InfiniteIdentityTrace || rethrow()
@@ -130,15 +129,15 @@ function contract_trace_terms(terms, traced, scope, relations, max_terms; requir
     return coefficients
 end
 
-function joint_trace(A, relations, max_terms)
-    terms = trace_factor_terms(A, relations, max_terms)
+function joint_trace(A, relations, max_terms; enumerate=false)
+    terms = trace_factor_terms(A, relations, max_terms; distribute=enumerate)
     terms === nothing && return nothing
     boundaries = quantum_endpoint_data(A).inputs
     coefficients = contract_trace_terms(terms, boundaries, A.algebra, relations, max_terms;
-                                        require_existence=true)
+                                        require_existence=true, enumerate)
     coefficients === nothing && return nothing
     return foldl(coefficients) do left, right
-        evaluate(addition(ComplexField()), (left, right), relations)
+        add_quantum_scalars(left, right, relations)
     end
 end
 
@@ -159,7 +158,8 @@ function retained_trace_operator(terms, coefficients, retained, scope, relations
         push!(reduced, weighted_quantum_word(coefficient, words))
     end
     result = isempty(reduced) ? typed_ordered_zero(identities, relations) : ordered_sum(reduced, scope)
-    reduced = simplify(retain_joint_scope(result, scope), relations)
+    scoped = retain_joint_scope(result, scope)
+    reduced = simplify_quantum(scoped, scoped.algebra, relations, algebra_step_budget(1000))
     return collect_coefficients(reduced, relations)
 end
 
@@ -173,11 +173,12 @@ function unresolved_partial_trace(A, traced, retained, scope, relations)
         End(ComplexField(), joint)
     end
     systems = map(boundary -> boundary.space, traced)
-    operation = Map(ptrace, (A, systems, retained), space, default_signature(space), ())
+    operation = CanonicalAtom(ptrace, (A, systems, retained), space, default_signature(space))
     return retain_joint_scope(CanonicalExpr(operation), scope)
 end
 
-function realize_partial_trace(operation, spectators)
+function realize_partial_trace(atom, spectators)
+    operation = realize_atom(atom)
     isempty(spectators) && return operation
     factors = (map(first, tensor_factors(domain(operation)))..., spectators...)
     joint = indexed_tensor(map(space -> space => space, factors)...; field=ComplexField())
@@ -188,7 +189,7 @@ end
 function partial_trace_atom(A)
     A.method === identity || return nothing
     atom = only(A.arguments)
-    return atom isa Map && atom.method === ptrace ? atom : nothing
+    return atom isa CanonicalLeaf && atom.method === ptrace ? atom : nothing
 end
 
 function partial_trace_source(A)
@@ -196,7 +197,7 @@ function partial_trace_source(A)
     return atom === nothing ? nothing : first(atom.arguments)
 end
 
-function show_constructed(io::IO, ::typeof(ptrace), value::Map)
+function show_constructed(io::IO, ::typeof(ptrace), value::CanonicalLeaf)
     A, systems, _ = value.arguments
     print(io, "ptrace(")
     show(io, A)
@@ -255,6 +256,8 @@ function ptrace(A::CanonicalExpr, selectors::Tuple;
     relations = scoped_relations
     traced = filter(boundary -> boundary.space in systems, boundaries)
     retained = filter(boundary -> !(boundary.space in systems), boundaries)
+    direct = contract_quantum_trace(A, boundaries, retained, relations, max_terms; distribute=true)
+    direct === nothing || return direct
     scope = trace_retained_scope(A.algebra, retained)
     operand = trace_scoped_operand(A, relations)
     terms = trace_factor_terms(operand, relations, max_terms)

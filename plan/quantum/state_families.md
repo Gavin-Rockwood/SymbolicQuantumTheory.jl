@@ -112,7 +112,7 @@ Different energies imply orthogonality when the difference is known
 to be nonzero. Degenerate energies leave the overlap open. So do
 symbolic labels whose eigenvalues could agree. An ordinary `@operator`
 alone supplies no self-adjointness evidence. The [worked example](../../README.md#state-families-and-degeneracy)
-uses `@observable`.
+uses `@hermitian`.
 
 An admissible label can depend on earlier labels. In `jm(j,m)` both
 labels can stay free. The constructor checks concrete inputs and
@@ -195,8 +195,11 @@ The algebra instance holds the constructors. The matcher checks both
 the family and the operator before applying an action, and only applies
 orthonormality within one family. Each basis describes the same system.
 For example `q1.x(0)` and `q1.z(0)` both have output space `q1.space`.
-In notebook output the subscript on $|0\rangle_{z,\mathrm{q1}}$ identifies
-the basis and the system.
+In notebook output the subscript on $|0\rangle_{\mathrm{q1}}^{(\mathrm{z})}$
+identifies the named system. The parenthesized superscript identifies
+the basis. Omit it when the basis is unambiguous. Keep the system
+label even when a [partial trace](../../examples/bell_reduction.ipynb)
+leaves only one system.
 
 **Migration.** Existing calls to `charge(0)` and `jm(j,m)` keep their
 meaning. Replace any bare tuple intended as a basis member with the
@@ -255,7 +258,7 @@ one direction. The reverse follows by conjugation.
 using SymbolicQuantumTheory
 
 @algebra Q begin
-    @observable Z
+    @hermitian Z
     @basis z(n ∈ 0:1) begin
         @eigen Z => 1 - 2n
     end

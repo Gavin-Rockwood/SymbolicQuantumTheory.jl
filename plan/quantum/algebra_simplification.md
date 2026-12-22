@@ -1,5 +1,9 @@
 # Algebra-driven simplification
 
+**Joint actions.** The [joint action review](joint_action_simplification.md)
+describes how complete products are reduced before composite domain
+checks when a formal adjoint has a declared basis action.
+
 Each `QAlgebra` instance prepares local rules for `simplify`. The
 [short notebook](../../examples/algebra_simplification.ipynb) applies one
 declaration with two different coefficients and checks the result using
@@ -36,7 +40,39 @@ last leaves the second system alone. None needs a composite core map.
 | `generate_map` and `interpret` | Construct the formal map on request or evaluate a complete scalar path. Preserve the existing API and the independently usable `.core` algebra. |
 
 [Compilation](../../src/quantum/formalisms/canonical/algebras/rules.jl) checks the system,
-lowers rules to `Algebra` and validates formal adjoint pairs.
+lowers rules with a formal map representation to `Algebra` and validates
+formal adjoint pairs. A declared action such as `a' * fock(n)` can be
+known on the Fock basis while the full-space adjoint lacks boundedness
+evidence. In that case the action stays in the quantum algebra. The
+same applies to `@eigen N => n` when `N = a' * a`.
+
+For example, take `DerivedBoson` from the [oscillator notebook](../../examples/harmonic_oscillator.ipynb)
+with an explicit raising action for `a'`. A polynomial made from sums
+and products of these operators can be simplified before choosing any
+state or cutoff.
+
+~~~julia
+b1, b2 = DerivedBoson(:b1), DerivedBoson(:b2)
+x1 = b1.a' - b1.a
+x2 = b2.a' - b2.a
+H = power_series(cos(x1); order=2) + 2 * x1 * (3 * x2)
+simplify(H)           # combine the two coupling coefficients
+simplify(expand(H))   # distribute first, then simplify each ordered term
+~~~
+
+For a nonnegative integer exponent, [operator powers](../../src/quantum/formalisms/canonical/operator_functions/power.jl)
+use the same ordered factors as repeated multiplication. For example,
+`(b1.a' * b1.a)^2` preserves the middle `b1.a * b1.a'` pair so the
+commutator can contribute during normal ordering. The zeroth power is
+the identity on all the operator's systems. If `n` is a Symbolics variable,
+`b1.a^n` holds both the base and the exponent. Substituting `n => 2`
+then gives the same product as `b1.a * b1.a`.
+
+The binding for each system determines which adjoints it supports.
+A declaration for the product `a' * a` alone cannot justify using
+`a'` separately. Replacements must preserve endpoints and pending
+domain conditions. Explicit map generation still checks boundedness.
+
 Both hand-built and macro-generated algebras go through this pass.
 Rebuilding with a new space or coefficient override prepares a fresh
 instance. A declaration without a fixed space keeps any checks that need

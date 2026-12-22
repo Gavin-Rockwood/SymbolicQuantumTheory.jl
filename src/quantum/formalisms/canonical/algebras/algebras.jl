@@ -1,5 +1,8 @@
 include("bindings.jl")
+include("operator_families.jl")
 include("declarations.jl")
+include("parameterized_rules.jl")
 include("rules.jl")
 include("actions.jl")
+include("operator_family_parser.jl")
 include("parser.jl")

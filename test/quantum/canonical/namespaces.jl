@@ -51,11 +51,9 @@ end
     @test simplify(reverse_model.S * reverse_model.charge(2)) == reverse_model.charge(1)
     @test simplify(reverse_model.N * reverse_model.charge(2)) == -2 * reverse_model.charge(2)
     @test simplify(charge_model.N * charge_model.charge(2)) == 2 * charge_model.charge(2)
-    partial = charge_model.S * reverse_model.charge(0)
-    @test domain(partial) == Set((charge_model.space,))
-    @test codomain(partial) == Set((charge_model.space, reverse_model.space))
-    @test simplify(partial * charge_model.charge(0)) ==
-          charge_model.charge(1) * reverse_model.charge(0)
+    @test_throws DimensionMismatch charge_model.S * reverse_model.charge(0)
+    joint = charge_model.charge(0) * reverse_model.charge(0)
+    @test simplify(charge_model.S * joint) == charge_model.charge(1) * reverse_model.charge(0)
     conflicting = reverse_model(charge_model.space)
     @test_throws ArgumentError charge_model.S * conflicting.charge(0)
 
@@ -76,8 +74,8 @@ end
     @test all(name -> hasproperty(charge_model, name),
               (:N, :S, :charge, :jump, :operators, :families, :derived, :space, :core))
     @test Set(propertynames(charge_model)) ==
-          Set((:space, :products, :actions, :commutators, :adjoints, :traces, :core,
-               :operators, :families, :derived, :N, :S, :charge, :jump))
+          Set((:space, :products, :actions, :commutators, :adjoints, :traces, :identities, :order, :core,
+               :operators, :operator_families, :families, :derived, :N, :S, :charge, :jump))
     @test !hasproperty(charge_model, :missing_member)
 end
 

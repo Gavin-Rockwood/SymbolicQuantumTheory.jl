@@ -1,33 +1,63 @@
 # Measurements
 
-[Documentation home](../README.md)
+How often will a measurement of a qubit return label zero? Start with a normalized state and an operator that projects onto the outcome. The probability is the squared norm of the projected state.
 
-Use `squared_norm(ψ)` for the overlap of a ket with itself and `expectation(ψ, A)` for the scalar product `ψ' * A * ψ`. With unitary evolution `U`, `expectation(ψ, U, A)` inserts `U` before the operator and `U'` after it.
+## Compute an expectation
 
-For a normalized ket, a unitary `U`, and an orthogonal projection `P`, `measurement(ψ, U, P)` returns the probability of the projected outcome, its complement, and the projected ket. The returned ket retains the projected amplitude. Its squared norm equals the probability of that outcome.
+`squared_norm(ψ)` calculates $\langle\psi|\psi\rangle$. `expectation(ψ, A)` calculates $\langle\psi|\hat A|\psi\rangle$. For the state with amplitudes $3/5$ and $4/5$, the norm is one since $(3/5)^2+(4/5)^2=1$.
 
-```julia
+```@example guide-measurements
 using SymbolicQuantumTheory
 
-C = ComplexField()
-H = InnerProductSpace(VectorSpace(:Qubit, C), :standard;
-                      properties=(FiniteDimensional(C, 2),))
-e₁, e₂ = basis_vector(H, 1), basis_vector(H, 2)
-ψ = ket((3 // 5) * e₁ + (4 // 5) * e₂; properties=(Normalized(),))
-first_basis_ket = ket(e₁)
-P = first_basis_ket * adjoint(first_basis_ket)
-I_H = operator(identitymap(H))
+@algebra Qubit HilbertSpace(:qubit; dimension=2) begin
+    @operator X :unitary :hermitian
+    @operator Z :hermitian
+    @basis z(n ∈ 0:1) begin
+        @action X => z(1 - n)
+        @eigen Z => 1 - 2n
+    end
+end
 
-result = measurement(ψ, I_H, P)
-@assert evaluate(P, e₂) == zero(H)
-@assert result.probability == 9 // 25
-@assert result.complement == 16 // 25
-@assert ket_vector(result.projected) == (3 // 5) * e₁
-@assert squared_norm(result.projected) == result.probability
+ψ = (3 // 5) * Qubit.z(0) + (4 // 5) * Qubit.z(1)
+mean_z = expectation(ψ, Qubit.Z)
+@assert squared_norm(ψ) == 1 # hide
+@assert mean_z == -7 // 25 # hide
+mean_z
 ```
 
-Here the identity map plays the role of `U`. The outer product of the first basis ket with its bra projects onto that direction.
+The mean is negative because label one has the greater weight and has eigenvalue $-1$. For an unnormalized state, `expectation` returns the same quadratic expression and does not divide by the norm. With a unitary `U`, the three-argument form `expectation(ψ, U, A)` evaluates the expectation after evolving the state by `U`.
 
-On a joint ket, a projection on one system acts on its factor. The [Bell state notebook](../../examples/joint_measurement.ipynb) checks that projecting one qubit selects a correlated pair of basis states. The [symbolic measurement notebook](../../examples/symbolic_measurements.ipynb) follows the corresponding chain of maps.
+## Project onto an outcome
 
-Next, compute [finite representations](representations.md).
+The probability calculation needs a normalized state, a unitary evolution and an orthogonal projector. Here the amplitudes establish normalization, and the identity is unitary. For a purely symbolic input, declare the corresponding properties `Normalized()`, `Unitary()` and `OrthogonalProjection()` when the problem supplies those facts.
+
+The outer product $|0\rangle\langle0|$ is the orthogonal projector for outcome zero. Take the identity for the evolution before measurement. `measurement` returns the probability, its complement, and the projected ket with its original amplitude.
+
+```@example guide-measurements
+P = Qubit.z(0) * Qubit.z(0)'
+I_q = operator(identitymap(Qubit.space))
+result = measurement(ψ, I_q, P)
+@assert result.probability == 9 // 25 # hide
+@assert result.complement == 16 // 25 # hide
+@assert simplify(result.projected) == (3 // 5) * Qubit.z(0) # hide
+@assert squared_norm(result.projected) == result.probability # hide
+(result.probability, result.complement)
+```
+
+Predict what happens when the evolution is a flip. It exchanges the two amplitudes, so the probability for outcome zero becomes $16/25$.
+
+```@example guide-measurements
+flipped = measurement(ψ, Qubit.X, P)
+@assert flipped.probability == 16 // 25 # hide
+flipped.probability
+```
+
+## What if only the phase changes?
+
+Multiplying the whole ket by $i$ multiplies its bra by $-i$. The factors cancel in $\langle\psi|\hat P|\psi\rangle$, so the probability stays $9/25$. The same reasoning applies to any global phase. For a symbolic real angle, `unit_phase(θ)` carries the property `UnitModulus()`. A phase applied to just one component can change interference in a different basis.
+
+## Inspect the calculation
+
+For a single system, reading `result.probability` or `result.projected` uses the symbolic expression. To see the formal map for the probability, ask for `result.map`. The first request for a formal field builds and saves the evidence for that result. This includes `result.scalar`, the Gram products, the projection laws and `result.relations`. If the probability is symbolic, the relations record bounds such as `Nonnegative()` and `AtMost(1)`.
+
+Single-system results support named fields. Use `NamedTuple(result)` when you need the complete record, including its formal evidence. For a joint system, see [Bell correlations](../examples/bell.md) for a projector acting on one qubit of a pair and [inner products and projections](../core/adjoints.md) for the meaning of orthogonal projection.

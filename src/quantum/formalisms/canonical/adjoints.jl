@@ -1,5 +1,72 @@
+function adjoint_literal_scalar(expr::CanonicalExpr)
+    if expr.method === adjoint || expr.method === (-)
+        return adjoint_literal_scalar(only(expr.arguments))
+    end
+    expr.method === identity || return false
+    return conjugatable_scalar(only(expr.arguments))
+end
+
+# Reversing a product or removing a double adjoint can change the domain
+# for restricted maps. Only propagate through standard full-space syntax.
+function structural_adjoint_path(expr::CanonicalExpr)
+    method = expr.method
+    if method === identity
+        value = only(expr.arguments)
+        if value isa CanonicalLeaf
+            role = canonical_role(value)
+            return role isa Union{KetRole,BraRole,OperatorRole} &&
+                   value.method in (identity, identitymap, zero) && !has_restricted_domain(value)
+        end
+        return adjoint_literal_scalar(expr)
+    end
+    (method in ((+), (*), (-), adjoint) || is_taylor_operator_function(method)) || return false
+    return all(arg -> arg isa CanonicalExpr && structural_adjoint_path(arg), expr.arguments)
+end
+
+function rebuild_structural_adjoint(method, arguments, scope)
+    if method in ((+), (*)) && any(arg -> arg.method === method, arguments)
+        arguments = Tuple(Iterators.flatten(
+            arg.method === method ? arg.arguments : (arg,) for arg in arguments))
+    end
+    return CanonicalExpr(method, arguments, scope)
+end
+
+function structural_adjoint(expr::CanonicalExpr)
+    declared = formal_adjoint(expr, expr.algebra)
+    declared === nothing || return declared
+    method = expr.method
+    if method === identity
+        value = only(expr.arguments)
+        if conjugatable_scalar(value)
+            return CanonicalExpr(identity, (conjugated_scalar(value),), expr.algebra)
+        end
+        return CanonicalExpr(adjoint, (expr,), expr.algebra)
+    elseif method === adjoint
+        return retain_joint_scope(only(expr.arguments), expr.algebra)
+    elseif method === (*)
+        factors = expr.arguments
+        scalar = map(adjoint_literal_scalar, factors)
+        all(!, scalar) &&
+            return rebuild_structural_adjoint(*, map(structural_adjoint, reverse(factors)), expr.algebra)
+        non_scalars = reverse(filter(!adjoint_literal_scalar, factors))
+        index = 0
+        ordered = map(factors, scalar) do factor, is_scalar
+            is_scalar && return structural_adjoint(factor)
+            index += 1
+            return structural_adjoint(non_scalars[index])
+        end
+        return rebuild_structural_adjoint(*, ordered, expr.algebra)
+    end
+    return rebuild_structural_adjoint(method, map(structural_adjoint, expr.arguments), expr.algebra)
+end
+
+function auto_quantum_adjoint(expr::CanonicalExpr)
+    structural_adjoint_path(expr) && return structural_adjoint(expr)
+    return lazy_quantum_adjoint(expr)
+end
+
 function canonical_adjoint(map::Map, relations)
-    role = canonical_role(map.space)
+    role = canonical_role(map)
     if role isa KetRole
         adj = adjoint(map, pairing_data(ComplexField()), role.pairing; relations)
         return canonical_map(adj, Bras(role.system; pairing=role.pairing, relations))
@@ -17,7 +84,7 @@ function canonical_adjoint(map::Map, relations)
 end
 
 function evaluation_reduction(::typeof(adjoint), map::Map, point, relations)
-    role = canonical_role(map.space)
+    role = canonical_role(map)
     if role isa BraRole
         ket_map = first(map.arguments)
         vector = evaluate(ket_map, 1, relations)

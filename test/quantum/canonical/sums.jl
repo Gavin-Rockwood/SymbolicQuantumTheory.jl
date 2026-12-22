@@ -33,7 +33,121 @@ Base.getindex(::UnreadableSumAxis, ::Int) = error("an empty product must not rea
         i^2
     end
     @test expand(abstract_sum) === abstract_sum
-    @test occursin(raw"\in\,I", repr(MIME"text/latex"(), abstract_sum))
+    @test occursin(raw"\in\,\mathrm{I}", repr(MIME"text/latex"(), abstract_sum))
+end
+
+@testset "Expression-first sums bind the chosen symbolic indices" begin
+    @variables i j k m w
+    @algebra ExpressionSumQubit begin
+        @basis z(n ∈ 0:1) begin end
+        @basis x(n ∈ 0:1) begin end
+    end
+    a, b = ExpressionSumQubit(:sum_a), ExpressionSumQubit(:sum_b)
+    z = a.z
+    labels = 0:1
+
+    held = sum(z(i)' * z(j), i, labels)
+    @test held isa SymbolicQuantumTheory.BoundQuantumSum
+    @test free_indices(held) == Set((j,))
+    @test expand(held) == z(0)' * z(j) + z(1)' * z(j)
+    evidence = extend(Relations(), Assumption(j, IndexMembership(labels)))
+    @test simplify(held, evidence) === 1
+    @test simplify(sum(i * z(i)' * z(1), i, labels)) === 1
+    @test isequal(simplify(sum(i * z(i)' * z(j), i, labels), evidence), j)
+    @test simplify(sum(delta(i, j), i, labels), evidence) === 1
+    @test simplify(expand(sum(i^2, i, 0:3))) == 14
+    @test_throws ArgumentError sum(z(i), (i, i), (labels, labels))
+    @test_throws ArgumentError sum(z(i), i + 1, labels)
+    remaining_delta = substitute(sum(delta(i, j), i, (0,)), Dict(j => k))
+    @test free_indices(remaining_delta) == Set((k,))
+    @test simplify(expand(remaining_delta)) == delta(0, k)
+
+    unknown = sum(i * z(i)' * z(j), i, :I)
+    @test expand(unknown) === unknown
+    @test free_indices(unknown) == Set((j,))
+    @test occursin(raw"\in\,\mathrm{I}", repr(MIME"text/latex"(), unknown))
+
+    separate = sum(a.z(i) * b.x(j), (i, j), (labels, labels))
+    @test isempty(free_indices(separate))
+    @test expand(separate) ==
+          a.z(0) * b.x(0) + a.z(0) * b.x(1) + a.z(1) * b.x(0) + a.z(1) * b.x(1)
+    tied = sum(a.z(i) * b.x(i), i, labels)
+    @test expand(tied) == a.z(0) * b.x(0) + a.z(1) * b.x(1)
+    @test simplify(sum(a.z(i)' * a.x(1), i, labels)) isa SymbolicQuantumTheory.BoundQuantumSum
+
+    @algebra ExpressionSumAngular begin
+        @basis jm(j ∈ 0:1, m ∈ -j:j) begin end
+    end
+    @algebra ExpressionSumLattice begin
+        @basis state(j ∈ ℤ, m ∈ ℤ) begin end
+    end
+    jm, state = ExpressionSumAngular.jm, ExpressionSumLattice.state
+    dependent = sum(jm(j, m), (j, m), (0:1, j -> -j:j))
+    @test expand(dependent) == jm(0, 0) + jm(1, -1) + jm(1, 0) + jm(1, 1)
+    @test_throws ArgumentError expand(dependent; max_terms=3)
+    @test simplify(sum(state(j, m)' * state(k, 2), m, ℤ)) == delta(j, k)
+    @test simplify(sum(state(j, m)' * state(k, j + m), m, ℤ)) isa SymbolicQuantumTheory.BoundQuantumSum
+
+    shifted = sum(w * state(i + j, 0), i, labels)
+    capture_safe = substitute(shifted, Dict(j => i, w => 2))
+    @test free_indices(capture_safe) == Set((i,))
+    @test expand(capture_safe) == 2 * state(i, 0) + 2 * state(i + 1, 0)
+    @test expand(rename_index(shifted, :i => :j)) == expand(shifted)
+    first_slot = substitute(sum(state(i, j), i, labels), Dict(j => i))
+    second_slot = substitute(sum(state(j, i), i, labels), Dict(j => i))
+    @test free_indices(first_slot) == free_indices(second_slot) == Set((i,))
+    @test expand(first_slot) == state(0, i) + state(1, i)
+    @test expand(second_slot) == state(i, 0) + state(i, 1)
+end
+
+@testset "Symbolic sum contraction and free indices" begin
+    @variables j k w
+    @algebra IndexedSumLevels begin
+        @basis level(n ∈ ℤ) begin end
+        @basis other(n ∈ ℤ) begin end
+    end
+    (; level, other) = IndexedSumLevels
+    visited = Ref(0)
+    overlap = sum(:i, ℤ) do i
+        visited[] += 1
+        level(i)' * level(12)
+    end
+    @test visited[] == 0
+    @test simplify(overlap) == 1
+    @test visited[] == 1
+    @test simplify(sum(i -> level(12)' * level(i), :i, ℤ)) == 1
+    @test simplify(sum(i -> i * level(i)' * level(12), :i, ℤ)) == 12
+    @test simplify(sum(i -> level(i)' * level(12), :i, 0:10)) == 0
+    @test simplify(sum(i -> level(i)' * other(12), :i, 0:20)) isa SymbolicQuantumTheory.BoundQuantumSum
+    @test simplify(sum(i -> level(i)' * level(12), :i, (0, 12, 12))) isa SymbolicQuantumTheory.BoundQuantumSum
+
+    axis = 0:20
+    symbolic = sum(i -> level(i)' * level(j), :i, axis)
+    @test free_indices(symbolic) == Set((j,))
+    @test simplify(symbolic) isa SymbolicQuantumTheory.BoundQuantumSum
+    evidence = extend(Relations(), Assumption(j, IndexMembership(axis)))
+    @test simplify(symbolic, evidence) == 1
+    excluded = extend(Relations(), Assumption(j, Not(IndexMembership(axis))))
+    @test simplify(symbolic, excluded) == 0
+    @test free_indices(level(j + k)) == Set((j, k))
+    @test free_indices(tr(level(j) * level(k)')) == Set((j, k))
+    @test free_indices(delta(j, k)) == Set((j, k))
+    @test simplify(sum(i -> delta(i, 17), :i, axis)) == 1
+    @test simplify(sum(i -> delta(i, 21), :i, axis)) == 0
+    @test simplify(sum(i -> delta(i, j), :i, axis), evidence) == 1
+    @test simplify(sum(i -> i * delta(i, 17), :i, axis)) == 17
+    @test simplify(sum(i -> i * QExpr(delta(i, 17)), :i, axis)) == 17
+    joint_delta = sum((:i, :l), (0:3, i -> -i:i)) do i, l
+        delta((i, l), (2, -1))
+    end
+    @test simplify(joint_delta) == 1
+
+    # Symbolic domain endpoints and basis labels are indices, while weights are scalars.
+    domain = SymbolicQuantumTheory.FamilyRange(0, 1, k)
+    weighted = sum(i -> w * level(i + j), :i, domain)
+    @test free_indices(weighted) == Set((j, k))
+    @test free_indices(rename_index(weighted, :i => :j)) == Set((j, k))
+    @test isempty(free_indices(substitute(weighted, Dict(j => 0, k => 2))))
 end
 
 @testset "Bound sums expand finite domains in label order" begin

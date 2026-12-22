@@ -1,3 +1,13 @@
+realize_atom(map::Map, relations::Relations=Relations()) = map
+
+function realize_atom(atom::CanonicalAtom, relations::Relations=Relations())
+    for condition in atom.conditions
+        condition_status(condition, relations) === Established ||
+            throw(ArgumentError("an atomic domain requirement remains unproved"))
+    end
+    return Map(atom.method, atom.arguments, atom.space, canonical_signature(atom), atom.properties)
+end
+
 # A scalar with no physical system acts on the unit field.
 function scalar_unit_map(value, relations)
     field = ComplexField()
@@ -90,7 +100,7 @@ function realize_quantum_product(expr, spectators, relations)
         return something(factorized_joint_adjoint(term), term)
     end
     if lowered !== expr.arguments
-        expr = foldl(*, lowered)
+        expr = quantum_rebuild(*, lowered)
     end
     groups = joint_word_groups(expr.arguments)
     groups === nothing || return realize_independent_words(expr, groups, spectators, relations)
@@ -130,7 +140,7 @@ function factorized_joint_adjoint(expr)
     # differ from a composition of the adjoints of the local factors.
     words = map(positions -> joint_word(operand.arguments, positions), groups.words)
     scalars = map(index -> operand.arguments[index], groups.scalars)
-    return foldl(*, map(adjoint, (words..., scalars...)))
+    return quantum_rebuild(*, map(lazy_quantum_adjoint, (words..., scalars...)))
 end
 
 function realize_quantum_adjoint(expr, spectators, relations)
@@ -174,10 +184,51 @@ function realize_quantum_operation(expr, spectators, relations)
     elseif expr.method === adjoint
         return realize_quantum_adjoint(expr, spectators, relations)
     end
+    is_operator_function(expr.method) &&
+        throw(ArgumentError("cannot generate a map for an unresolved canonical operator function"))
     throw(ArgumentError("unsupported joint canonical operation"))
 end
 
 function generate_joint_map(expr, relations)
     quantum_endpoint_data(expr)
     return realize_joint_quantum(expr, (), relations)
+end
+
+# Scalar evaluation for explicitly realized values used in declaration validation.
+# Move a leading adjoint chain to the first argument of its pairing.
+function quantum_pairing_value(map, relations)
+    factors = composition_factors(map)
+    split = findfirst(factor -> factor.method !== adjoint, factors)
+    split === nothing && return nothing
+    split > 2 || return nothing
+    prefix = view(factors, 1:split-1)
+    all(factor -> !has_restricted_domain(first(factor.arguments)), prefix) || return nothing
+    left = foldl(∘, (first(factor.arguments) for factor in Iterators.reverse(prefix)))
+    right = foldl(∘, view(factors, split:length(factors)))
+    pairing = last(adjoint_pairings(last(prefix)))
+    isequal(domain(left), ComplexField()) && isequal(domain(right), ComplexField()) &&
+        isequal(codomain(left), codomain(right)) || return nothing
+    vectors = (evaluate_canonical_map(left, 1, relations), evaluate_canonical_map(right, 1, relations))
+    return evaluate(inner_product(codomain(left), pairing), vectors, relations)
+end
+
+function quantum_scalar_map_value(map, relations)
+    if map.method === (*)
+        coefficient, operand, _ = scale_components(map)
+        return multiply_quantum_scalars(coefficient, quantum_scalar_map_value(operand, relations), relations)
+    end
+    reduced = simplify_operator(map, relations)
+    if !isequal(reduced, map)
+        return quantum_scalar_map_value(reduced, relations)
+    end
+    if map.method === (∘)
+        paired = quantum_pairing_value(map, relations)
+        paired === nothing || return paired
+    end
+    return evaluate_canonical_map(map, 1, relations)
+end
+
+function quantum_scalar_value(value::CanonicalValue, relations)
+    result = value.source === nothing ? value.value : quantum_scalar_map_value(value.value, relations)
+    return related_quantum_scalar(result, relations)
 end

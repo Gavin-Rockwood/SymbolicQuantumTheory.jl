@@ -34,10 +34,10 @@ end
     @test jm(3 // 2, -1 // 2) != jm(1 // 2, -1 // 2)
     @test codomain(generate_map(jm(3 // 2, -1 // 2))) == H
     @test codomain(generate_map(jm(1 // 2, -1 // 2))) == H
-    @test occursin(raw"\lvert{j,m}\rangle_{\mathrm{jm}}", repr(MIME"text/latex"(), state))
-    @test occursin(raw"\langle{j,m}\rvert_{\mathrm{jm}}", repr(MIME"text/latex"(), state'))
-    @test occursin(raw"\langle{j,m}\mid{j,m}\rangle_{\mathrm{jm}}", repr(MIME"text/latex"(), state' * state))
-    @test occursin(raw"\lvert{\frac{3}{2},-\frac{1}{2}}\rangle_{\mathrm{jm}}",
+    @test occursin(raw"\lvert{j,m}\rangle$$", repr(MIME"text/latex"(), state))
+    @test occursin(raw"\langle{j,m}\rvert$$", repr(MIME"text/latex"(), state'))
+    @test occursin(raw"\langle{j,m}\mid{j,m}\rangle$$", repr(MIME"text/latex"(), state' * state))
+    @test occursin(raw"\lvert{\frac{3}{2},-\frac{1}{2}}\rangle$$",
                    repr(MIME"text/latex"(), jm(3 // 2, -1 // 2)))
     @test_throws ArgumentError ket((), H)
     @test_throws ArgumentError ket(([],), H)
@@ -55,7 +55,9 @@ end
     @test simplify(J₊ * state) == raised
     @test simplify(J₋ * state) == lowered
     @test simplify(Jz * state) == (ℏ * m) * state
-    @test simplify(J² * state) == (ℏ^2 * j * (j + 1)) * state
+    casimir_action = simplify(J² * state)
+    @test casimir_action == (ℏ^2 * (j + j^2)) * state
+    @test simplify(casimir_action) == casimir_action
     @test simplify(state' * state) == 1
     @test simplify(jm(j, m + 1)' * state) == 0
     @test evaluate(generate_map(J₊), ket_vector(state), AngularMomentum.core) == ket_vector(raised)

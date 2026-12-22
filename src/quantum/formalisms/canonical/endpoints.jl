@@ -9,12 +9,12 @@ quantum_systems(expr::CanonicalExpr) = Set{AbstractSpace}(canonical_expression_s
 requires_joint_path(expr::CanonicalExpr) = length(canonical_expression_systems(expr)) > 1
 
 function atomic_quantum_paths(value)
-    if value isa Map
+    if value isa CanonicalLeaf
         if value.method === ptrace
             return map(boundary -> LocalQuantumPath(boundary.space, boundary, boundary),
                        value.arguments[3])
         end
-        role = canonical_role(value.space)
+        role = canonical_role(value)
         role isa ScalarArrowRole && return ()
         role isa Union{KetRole,BraRole,OperatorRole,RestrictedOperatorRole} ||
             throw(ArgumentError("a quantum map atom requires a distinguished canonical role"))
@@ -104,6 +104,8 @@ function local_quantum_paths(expr::CanonicalExpr)
         return sum_quantum_paths(expr.arguments)
     elseif method === (-)
         return local_quantum_paths(only(expr.arguments))
+    elseif is_operator_function(method)
+        return local_quantum_paths(operator_function_operand(expr))
     elseif method === adjoint
         paths = local_quantum_paths(only(expr.arguments))
         any(is_exposed_path, paths) || return ()
@@ -181,3 +183,169 @@ end
 
 same_joint_boundaries(left, right) =
     length(left) == length(right) && all(item -> any(other -> isequal(item, other), right), left)
+
+function named_formal_operator_word(expr)
+    if expr.method === identity
+        value = only(expr.arguments)
+        return value isa Number ||
+               (value isa CanonicalLeaf && value.method === identity &&
+                canonical_role(value) isa OperatorRole && !has_restricted_domain(value))
+    end
+    return expr.method in ((+), (*), (-), adjoint) && all(named_formal_operator_word, expr.arguments)
+end
+
+function bounded_formal_operator_word(expr)
+    expr.method === identity || return all(bounded_formal_operator_word, expr.arguments)
+    value = only(expr.arguments)
+    value isa Number && return true
+    role = canonical_role(value)
+    return isbounded(value; source_pairing=role.pairing, target_pairing=role.pairing)
+end
+
+function formal_word_needs_symbolic_adjoint(expr)
+    expr.method === identity && return false
+    expr.method === adjoint && !bounded_formal_operator_word(only(expr.arguments)) && return true
+    return any(formal_word_needs_symbolic_adjoint, expr.arguments)
+end
+
+symbolic_adjoint_word(expr) = expr.method !== identity && named_formal_operator_word(expr) &&
+                             formal_word_needs_symbolic_adjoint(expr)
+
+function single_system_operator_endpoints(expr)
+    endpoints = quantum_endpoint_data(expr)
+    return length(endpoints.inputs) == length(endpoints.outputs) == 1 &&
+           same_joint_boundaries(endpoints.inputs, endpoints.outputs)
+end
+
+function quantum_coverage_operand(expr::CanonicalExpr)
+    systems = canonical_expression_systems(expr)
+    isempty(systems) && return (:scalar, ())
+    if expr.method === identity
+        value = only(expr.arguments)
+        role = canonical_role(value)
+        role isa KetRole && return (:ket, systems)
+        role isa BraRole && return (:bra, systems)
+        return (:operator, systems)
+    end
+
+    paths = try
+        filter(is_exposed_path, local_quantum_paths(expr))
+    catch error
+        # Existing endpoint validation diagnoses malformed paths on use.
+        error isa Union{DimensionMismatch,ArgumentError} || rethrow()
+        return (:other, ())
+    end
+    isempty(paths) && return (:scalar, ())
+    exposed = map(path -> path.system, paths)
+    all(path -> path.input === nothing, paths) && return (:ket, exposed)
+    all(path -> path.output === nothing, paths) && return (:bra, exposed)
+    all(path -> path.input !== nothing && isequal(path.input, path.output), paths) &&
+        return (:operator, exposed)
+    return (:other, ())
+end
+
+function check_quantum_state_coverage(left, right)
+    operator, state = right[1] === :operator ? (right, left) : (left, right)
+    operator[1] === :operator && state[1] in (:ket, :bra) || return nothing
+    missing = filter(system -> !any(isequal(system), state[2]), operator[2])
+    isempty(missing) && return nothing
+    sites = join(map(display_space_label, missing), ", ")
+    noun = length(missing) == 1 ? "system" : "systems"
+    throw(DimensionMismatch("$(state[1]) is missing operator $noun $sites"))
+end
+
+function validate_quantum_product(left::CanonicalExpr, right::CanonicalExpr)
+    a, b = canonical_expression_systems(left), canonical_expression_systems(right)
+    (isempty(a) || isempty(b) ||
+     length(a) == length(b) == 1 && isequal(only(a), only(b))) && return nothing
+    return check_quantum_state_coverage(quantum_coverage_operand(left), quantum_coverage_operand(right))
+end
+
+function push_quantum_coverage!(blocks, block)
+    role, systems = block
+    role === :scalar && return nothing
+    if isempty(blocks) || last(blocks)[1] !== role
+        push!(blocks, block)
+    else
+        blocks[end] = (role, unique_declarations((last(blocks)[2]..., systems...)))
+    end
+    return nothing
+end
+
+function combine_quantum_states(left, right)
+    left_role, left_systems = left
+    right_role, right_systems = right
+    left_role in (:ket, :bra) && right_role in (:ket, :bra) || return nothing
+    left_role === right_role && return nothing
+    left_only = filter(system -> !any(isequal(system), right_systems), left_systems)
+    right_only = filter(system -> !any(isequal(system), left_systems), right_systems)
+    if left_role === :ket
+        return isempty(left_only) && isempty(right_only) ? (:operator, left_systems) : (:other, ())
+    end
+    isempty(left_only) && isempty(right_only) && return (:scalar, ())
+    isempty(left_only) && return (:ket, right_only)
+    isempty(right_only) && return (:bra, left_only)
+    return (:other, ())
+end
+
+# A local operator between two ket factors (or two bra factors) can
+# act on the joint state without terminating the state at its position.
+function check_quantum_state_regions(blocks)
+    index = 1
+    while index <= length(blocks)
+        role, systems = blocks[index]
+        if role in (:ket, :bra)
+            last_state = index
+            while last_state + 2 <= length(blocks) &&
+                  blocks[last_state + 1][1] === :operator && blocks[last_state + 2][1] === role
+                last_state += 2
+                systems = unique_declarations((systems..., blocks[last_state][2]...))
+            end
+            state = (role, systems)
+            for neighbor in max(1, index - 1):min(length(blocks), last_state + 1)
+                check_quantum_state_coverage(blocks[neighbor], state)
+            end
+            index = last_state
+        end
+        index += 1
+    end
+    return nothing
+end
+
+function quantum_product_single_system(operands)
+    common = nothing
+    for operand in operands
+        systems = canonical_expression_systems(operand)
+        isempty(systems) && continue
+        length(systems) == 1 || return false
+        system = only(systems)
+        common === nothing || isequal(common, system) || return false
+        common = system
+    end
+    return true
+end
+
+function validate_quantum_product(first::CanonicalExpr, second::CanonicalExpr,
+                                  third::CanonicalExpr, rest::CanonicalExpr...)
+    operands = (first, second, third, rest...)
+    quantum_product_single_system(operands) && return nothing
+    blocks = Tuple{Symbol,Tuple}[]
+    for operand in operands
+        push_quantum_coverage!(blocks, quantum_coverage_operand(operand))
+    end
+    exposed = Tuple{Symbol,Tuple}[]
+    index = 1
+    while index <= length(blocks)
+        block = blocks[index]
+        if index < length(blocks)
+            combined = combine_quantum_states(block, blocks[index + 1])
+            if combined !== nothing
+                block = combined
+                index += 1
+            end
+        end
+        push_quantum_coverage!(exposed, block)
+        index += 1
+    end
+    return check_quantum_state_regions(exposed)
+end

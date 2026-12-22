@@ -2,6 +2,30 @@
 
 ## Start here
 
+**Current priority.** [Lattices and many-body systems](quantum/roadmap.md#f-many-body-systems)
+use a single canonical algebra for all modes of an indistinguishable
+species. Particle number belongs to the state. Geometry and even the
+number of sites may be left unspecified. The field theory sketches in
+[phases 4–5](quantum/expression_runtime.md#delivery-order) are deferred.
+
+**Joint actions.** The [QExpr update](quantum/joint_action_simplification.md)
+fixes order-dependent Fock actions on independent systems. See the
+[permutation example](../examples/algebra_simplification.ipynb) and
+[Fock benchmark](../benchmark/joint_fock.jl). The
+[coupler transition](quantum/joint_action_simplification.md#matrix-elements-with-symbolic-coefficients)
+now uses the declared actions directly. The separate path that returns a
+ket still has high allocations.
+
+**Quantum execution.** Apply the [package contract](quantum/formalisms.md#quantum-execution-contract)
+to every new or overloaded method in `quantum/`. Validate rules at
+declaration time. Keep ordinary calculations on expression metadata,
+local algebra rules and scoped facts. Run the
+[runtime benchmark](../benchmark/expression_runtime.jl) with `--require-zero`
+to check symbolic operations against explicit realization controls.
+Check the [joint measurement](../benchmark/joint_measurement.jl) and
+[Bell reduction](../benchmark/bell_reduction.jl) benchmarks after changes
+to shared contractions.
+
 **Basis selection.** See the [quantum roadmap](quantum/roadmap.md)
 and [state families](quantum/state_families.md). Gavin chose
 `ket(:ψ, H)` for a general ket on a Hilbert space. With an algebra
@@ -12,7 +36,7 @@ basis `z`. The [two-basis notebook](../examples/multiple_bases.ipynb)
 also uses `x`. A bare tuple on a space denotes a general indexed ket.
 
 **State families.** The [eigenfamilies notebook](../examples/eigenfamilies.ipynb)
-uses `@observable` and `@eigenfamily` to demonstrate degeneracy.
+uses `@hermitian` and `@eigenfamily` to demonstrate degeneracy.
 `@family` supports labelled states with no implicit norm.
 `@normalized` or `@orthonormal` supplies additional evidence.
 Use `EigenFamily` to declare a spectrum for an existing composite
@@ -36,19 +60,86 @@ checks products and factorizations against exact matrices. Use `expand`,
 operation. Use `substitute` with a scoped equation or `rewrite_once` with
 a directed rule. Keep the returned relations for the next step.
 
-**Ordering.** [Charge shift ordering](../examples/operator_ordering.ipynb)
-uses `order_operators(expr, (S, N); trace=true)` to put the shift first.
+**Operator functions.** The [operator functions notebook](../examples/operator_functions.ipynb)
+uses `cos`, `sin` and `exp` on a canonical operator. Use `simplify` to apply
+one to a declared eigenstate. To approximate a Hamiltonian with one cosine,
+select it with `target = only(find(H, cos(@...)))` and call
+`power_series(H; at=target, order=4)`. This keeps powers factored until
+`expand`. To inspect whole summands with their weights, use
+`terms(H; proportional_to=cos(@...))`. Use `set_zero(H, target)` to remove
+the selected cosine entirely.
+
+**Exact conjugation.** The [commutator closure notebook](../examples/commutator_closure.ipynb)
+uses `commutator_closure(S, A)` to inspect the operator list and the
+matrix for repeated commutation. Column $j$ describes the image of
+operator $j$. Check `status` before using the matrix. The shared
+[exponential solver](../src/quantum/algorithms/exponential_action.jl)
+evaluates terminating commutator chains, rotations and squeezing. The
+[recurrence search](../src/quantum/algorithms/recurrences.jl) can follow
+whole sums when individual products keep growing. The
+[scalar formulas](../src/quantum/algorithms/recurrence_action.jl) handle
+repeated roots and selected coupled systems. A closed matrix
+may still lack a supported solution. In that case `simplify` keeps the
+original product. The [frame guide](../docs/guide/frames.md)
+uses the exponential directly and compares conjugation with moving
+the Hamiltonian into a rotating frame.
+
+**Exact moving frames.** For $U=e^S$, use
+`frame_transform(H; generator=S, time=t)` when $[S,\dot S]=0$.
+The `derivative` keyword on this generator form takes $\dot S$.
+The positional call `frame_transform(H, U'; derivative=dU')`
+takes the derivative of the inverse unitary. Supplying both
+`parameter` and `order` on the generator form selects the series,
+which keeps the nested commutators for noncommuting derivatives.
+
+**Powers.** Write `b1.a^3` for `b1.a * b1.a * b1.a`. Consecutive equal
+operators display as powers. With `@variables n` from Symbolics,
+`b1.a^n` holds the exponent symbolically. Use `substitute(b1.a^n, n => 3)`
+to recover the ordered product.
+
+**Whole terms.** Use `keep_only(H, b1.N, b1.a^2)` to keep the
+weighted number and pair annihilation terms. Use
+`set_zero(H, b1.a', b1.a; exact=true)` to drop the two linear terms
+while preserving products that contain these operators. Both operations
+inspect the top-level summands in written order. Expand first to select
+terms within a factored polynomial.
+
+**Exact coefficients.** Use `simplify` to expand and combine supported
+scalar weights and `numerical` to approximate closed ones. Use `expand`
+explicitly for operator products. With `using Symbolics: Num`,
+`cos(Num(2))` keeps the exact angle. Ordinary Julia `cos(2)` has already
+evaluated to a float before SQT sees it. In a displacement phase, write
+`(1//2) * (...)` to keep exact inputs rational. For a transmon
+transition, use `facts = Relations(positive=(EC1, EJ1))` and pass
+`facts` to `expectation(ψ, H, facts)` or `simplify(gap, facts)`.
+The one-argument method for a bare `Num` belongs to Symbolics. See the
+[scalar design](core/exact_scalars.md) and
+[coherent state example](../examples/coherent_states.ipynb).
+With positive bases, exact fractional powers and real symbolic exponents
+can combine in products and quotients. The [operator functions
+example](../examples/operator_functions.ipynb) shows the same rule
+for `1//4` and `2//3`. Operator powers keep their existing semantics.
+
+**Ordering.** In a canonical `@algebra`, declare `[a, a'] => 1` in
+`@commutators` and add `@order a' a` to put creation operators first
+during `simplify`. Use `simplify(expand(H))` for a factored polynomial.
+The [ordering example](../examples/operator_ordering.ipynb) also uses
+`order_operators(expr, (S, N); trace=true)` for an explicit order.
 
 **Indexed sums.** The [identity resolution example](../examples/identity_resolution.ipynb)
 uses `resolution(z; trace=true)` to inspect the basis and labels.
-`bound_sum` binds one or more indices. `expand` evaluates finite sums.
+`sum(expr, index, domain)` binds a Symbolics variable and holds the sum.
+`expand` materializes finite sums. `free_indices` identifies unbound labels
+and `delta` represents
+the Kronecker delta of two labels.
 Infinite sums stay formal. An explicit finite selection of an orthonormal
 family gives a projector.
 
 **Traces and density operators.** See the [trace notebook](../examples/finite_trace.ipynb)
 and [design notes](quantum/traces.md). Declare a scalar value with `@trace Z = 0`
-inside `@algebra`. Use `tr(A)` for a full trace and `operator_matrix`
-for an explicit cutoff. `density(ψ)` builds the projector of a normalized
+inside `@algebra`. Otherwise `tr(A)` returns a symbolic diagonal sum. `simplify`
+applies algebraic identities and `expand` materializes finite sums.
+Use `operator_matrix` for an explicit cutoff. `density(ψ)` builds the projector of a normalized
 ket. `density(ρ)` checks an operator for positivity and unit trace.
 Inspect `density_conditions(ρ)` before adding justified assumptions and
 equations to the local relations.
@@ -58,10 +149,14 @@ equations to the local relations.
 systems. The exposed endpoints determine the support of each reduction.
 An implicit identity on a traced system contributes its dimension.
 
-**Documentation.** The [package guide](../docs/README.md) covers the
-rebuild through finite coordinates and operator matrices (B). Keep it a
-few features behind implementation. Use the notebooks and this plan for
-newer work until the public API has settled. Keep the V1 material separate.
+**Documentation.** The [package guide](../docs/index.md) includes symbolic
+sums, operator functions, subsystem reductions, [frame changes](../docs/guide/frames.md),
+[RWA](../docs/guide/rotating.md) and [SW](../docs/guide/effective.md).
+The [coupler article](../docs/examples/coupler.md) uses a checked figure
+with [reproduction instructions](../docs/README.md#reproduce-the-coupler-figure).
+The [page inventory](../docs/pages.jl) controls the reading order. Keep
+newer features in notebooks until the public API has settled. Keep the
+V1 material separate.
 From the repository root, `sh docs/preview.sh` builds the guide with
 DocumenterVitepress and serves it on the loopback interface. The build
 uses an isolated [Julia project](../docs/Project.toml) and
@@ -79,7 +174,7 @@ factor comparison and [canonical rules](../src/quantum/formalisms/canonical/alge
 [Finite label selection](../src/quantum/formalisms/canonical/states/finite_labels.jl)
 and [table construction](../src/quantum/formalisms/canonical/representations/tables.jl)
 now serve multiple operations. Each operation decides whether a selection
-must be complete. [Automatic simplification](../src/quantum/formalisms/canonical/simplification/local.jl)
+must be complete. [Automatic simplification](../src/quantum/formalisms/canonical/simplification/entrypoints.jl)
 and [scalar contraction](../src/quantum/formalisms/canonical/simplification/scalar_contraction.jl)
 run independently of explicit expansion, rewriting, ordering and sums.
 [Shared display](../src/display/display.jl) loads with core alone.
@@ -129,8 +224,8 @@ entirely in core. Labelled factors keep their assignments in any insertion
 order. The [quantum version](../examples/two_transmons.ipynb) uses
 `*` for all products, including `q1.charge(2) * q2.charge(3)`. The
 [endpoints](core/constructions/tensor_products.md#5-symbolic-endpoints)
-of a partial product such as `q1.N * q2.charge(3)` describe the
-remaining input and both outputs. This works without lifting maps
+of the ket or bra must cover every system of the operator. Multiplying
+`q1.N * q2.charge(3)` raises `DimensionMismatch`. This check works without lifting maps
 or completing Hilbert spaces. A many-body algebra can remain one system.
 Use [`generate_map`](../examples/generate_map.ipynb) to construct a
 single core map explicitly. Joint spaces use the physical spaces as

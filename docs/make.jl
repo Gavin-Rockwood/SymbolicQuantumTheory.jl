@@ -1,12 +1,88 @@
 import Pkg
-Pkg.instantiate()
-
-using Documenter
-using DocumenterVitepress
 
 const DOCS = @__DIR__
 const REPO = dirname(DOCS)
 const BUILD = joinpath(DOCS, "build")
+
+# Resolve dependencies into the depot without modifying the checked-in
+# project manifest. Examples load the package from this checkout.
+mktempdir() do project
+    for file in ("Project.toml", "Manifest.toml")
+        source = joinpath(REPO, file)
+        isfile(source) && cp(source, joinpath(project, file))
+    end
+    Pkg.activate(project; io=devnull)
+    Pkg.instantiate(; allow_autoprecomp=false)
+end
+Pkg.activate(DOCS; io=devnull)
+Pkg.instantiate()
+pushfirst!(LOAD_PATH, DOCS, REPO)
+
+using Documenter
+using DocumenterVitepress
+
+# Documenter captures LaTeX from examples. The VitePress writer needs a
+# render rule for it alongside its existing Markdown and image renderers.
+DocumenterVitepress.mime_priority(::MIME"text/latex") = 1.5
+function DocumenterVitepress.render_mime(io::IO, ::MIME"text/latex", node, content, page, doc; kwargs...)
+    math = strip(content)
+    for (opening, closing) in ((raw"$$", raw"$$"), (raw"$", raw"$"), (raw"\[", raw"\]"), (raw"\(", raw"\)"))
+        startswith(math, opening) && endswith(math, closing) || continue
+        math = strip(chop(math; head=length(opening), tail=length(closing)))
+        break
+    end
+    println(io, "\n", raw"$$", '\n', math, '\n', raw"$$", '\n')
+end
+
+include("pages.jl")
+
+const PAGES = [
+    (section.title => Any[(section.landing == START_PAGE ? "Start" : section.title) => section.landing,
+                          section.groups...]
+     for section in SECTIONS)...,
+    ARCHIVE_PAGE,
+]
+const ARTICLES = Set([
+    (section.landing for section in SECTIONS)...,
+    (last(item) for section in SECTIONS for group in section.groups for item in last(group))...,
+    last(ARCHIVE_PAGE),
+])
+
+page_route(path) = "/" * replace(path, r"(^|/)index\.md$" => s"\1", r"\.md$" => "")
+function nav_link(title, path; fragment="", active_match=nothing)
+    link = "{ text: $(repr(title)), link: $(repr(page_route(path) * fragment))"
+    active_match === nothing || (link *= ", activeMatch: $(repr(active_match))")
+    return link * " }"
+end
+
+function write_navigation(path)
+    open(path, "w") do io
+        println(io, "export const nav = [")
+        println(io, "  ", nav_link("Start", START_PAGE;
+                                  active_match=raw"(?:^|/)guide(?:/index(?:\.html)?|/)?$"), ",")
+        for section in SECTIONS
+            section.landing == HOME_PAGE && continue
+            link = section.landing == START_PAGE ?
+                   nav_link(section.title, START_PAGE; fragment=GUIDE_DIRECTORY,
+                            active_match=raw"(?:^|/)guide/(?!index(?:\.html)?$).+") :
+                   nav_link(section.title, section.landing)
+            println(io, "  ", link, ",")
+        end
+        println(io, "]\nexport const sidebar = {")
+        for section in SECTIONS
+            section.landing == HOME_PAGE && continue
+            println(io, "  ", repr(page_route(section.landing)), ": [")
+            title = section.landing == START_PAGE ? "Start" : section.title
+            println(io, "    ", nav_link(title, section.landing), ",")
+            for (group, entries) in section.groups
+                links = join((nav_link(title, page) for (title, page) in entries), ", ")
+                println(io, "    { text: ", repr(group), ", items: [", links, "] },")
+            end
+            println(io, "  ],")
+        end
+        println(io, "}")
+    end
+end
 
 function copy_reference(path, output)
     mkpath(dirname(output))
@@ -46,14 +122,18 @@ function index_directory(directory)
     end
 end
 
-function stage_page(source, input, name)
+function stage_reference(source, relative)
+    filename = endswith(relative, ".md") ? relative * ".txt" : relative
+    output = joinpath("reference", filename)
+    copy_reference(joinpath(REPO, relative), joinpath(source, output))
+    return output
+end
+
+function stage_page(source, name)
+    input = joinpath(DOCS, name)
     output = joinpath(source, name)
     mkpath(dirname(output))
     content = read(input, String)
-    if name == "index.md"
-        content = replace(content, r"^# [^\n]+\n\n" => "## Getting started\n\n"; count=1)
-        content = first(split(content, "\n## Maintaining this guide"; limit=2))
-    end
     content = replace(content, r"(?m)^\$\$[ \t]*\n(.*?)\n\$\$[ \t]*$"s => s"```math
 \1
 ```")
@@ -65,19 +145,24 @@ function stage_page(source, input, name)
         destination = normpath(joinpath(dirname(input), target))
         relative = relpath(destination, REPO)
         startswith(relative, "..") && error("Link outside the repository in $input: $target")
-        if relative == "docs/README.md"
-            relative = "index.md"
-        elseif relative == "examples/README.md"
-            relative = "notebooks.md"
-        elseif relative == "docs/history.md" || startswith(relative, "docs/guide/")
-            relative = relpath(destination, DOCS)
-        elseif isdir(destination) && relative in ("V1", "V1/examples", "V1/src")
-            relative = joinpath(relative, "index.html")
-        elseif isfile(destination) && !islink(destination) &&
-               any(prefix -> startswith(relative, prefix), ("examples/", "plan/", "docs/src/", "docs/development/"))
-            endswith(relative, ".md") && (relative *= ".txt")
-            relative = joinpath("reference", relative)
-            copy_reference(destination, joinpath(source, relative))
+        docpage = relpath(destination, DOCS)
+        relative = if docpage in ARTICLES
+            docpage
+        elseif docpage == "guide/core.md"
+            "core/index.md"
+        elseif docpage == "guide/diagrams.md"
+            "core/diagrams.md"
+        elseif docpage == "notebooks.md"
+            "examples/index.md"
+        elseif name == "history.md" && isdir(destination) && relative in ("V1", "V1/examples", "V1/src")
+            joinpath(relative, "index.html")
+        elseif name == "history.md" && isfile(destination) &&
+               any(prefix -> startswith(relative, prefix), ("docs/src/", "docs/development/"))
+            stage_reference(source, relative)
+        elseif !startswith(docpage, "..") && isfile(destination) &&
+               lowercase(splitext(docpage)[2]) in (".svg", ".png", ".jpg", ".jpeg", ".webp")
+            copy_reference(destination, joinpath(source, docpage))
+            docpage
         else
             error("Unsupported local link in $input: $target")
         end
@@ -87,22 +172,57 @@ function stage_page(source, input, name)
     write(output, content)
 end
 
-function build_site(source)
-    cp(joinpath(DOCS, "theme", ".vitepress"), joinpath(source, ".vitepress"))
-    stage_page(source, joinpath(DOCS, "README.md"), "index.md")
-    stage_page(source, joinpath(DOCS, "history.md"), "history.md")
-    notebooks = String[]
-    for name in readdir(joinpath(DOCS, "guide"))
-        endswith(name, ".md") || continue
-        input = joinpath(DOCS, "guide", name)
-        stage_page(source, input, joinpath("guide", name))
-        for link in eachmatch(r"\[([^\]\n]+)\]\(\.\./\.\./examples/([^()]+\.ipynb)\)", read(input, String))
-            title, filename = link.captures
-            push!(notebooks, "- [$title](reference/examples/$filename)")
+function stage_aliases(public_dir)
+    base = "/" * strip(get(ENV, "DOCS_BASE_PATH", ""), '/')
+    endswith(base, '/') || (base *= "/")
+    for (alias, page) in ALIASES
+        suffix = haskey(ENV, "DOCS_BASE_PATH") && !endswith(page, '/') ? ".html" : ""
+        destination = base * page * suffix
+        anchor_routes = if alias == "guide/core"
+            extension = haskey(ENV, "DOCS_BASE_PATH") ? ".html" : ""
+            join((
+                "$(repr(anchor)): $(repr(base * "core/" * section * extension))"
+                for (anchor, section) in (
+                    "#local-relations-and-domain-checks" => "relations",
+                    "#cartesian-products-and-pullbacks" => "products",
+                    "#linear-and-inner-product-spaces" => "linear",
+                )
+            ), ", ")
+        else
+            ""
+        end
+        content = """
+            <!doctype html>
+            <html lang="en">
+            <meta charset="utf-8">
+            <meta name="robots" content="noindex">
+            <link rel="canonical" href="$destination">
+            <title>Page moved</title>
+            <script>
+            const anchors = {$anchor_routes}
+            const target = anchors[location.hash.toLowerCase()]
+            location.replace((target || $(repr(destination))) + location.search + (target ? '' : location.hash))
+            </script>
+            <p>This page moved. <a href="$destination">Open the current page</a>.</p>
+            </html>
+            """
+        for path in (alias * ".html", joinpath(alias, "index.html"))
+            output = joinpath(public_dir, path)
+            mkpath(dirname(output))
+            write(output, content)
         end
     end
-    write(joinpath(source, "notebooks.md"), "# Notebooks referenced by the guide\n\n" *
-          join(unique(notebooks), "\n") * "\n")
+end
+
+function build_site(source)
+    theme = joinpath(source, ".vitepress")
+    cp(joinpath(DOCS, "theme", ".vitepress"), theme)
+    for name in sort!(collect(ARTICLES))
+        stage_page(source, name)
+    end
+    for relative in LEGACY_DOWNLOADS
+        isfile(joinpath(REPO, relative)) && stage_reference(source, relative)
+    end
 
     copy_v1(source)
     for (root, _, _) in walkdir(joinpath(source, "V1"))
@@ -124,26 +244,17 @@ function build_site(source)
             deploy_decision=Documenter.DeployDecision(
                 all_ok=false, repo="github.com/Gavin-Rockwood/SymbolicQuantumTheory", subfolder=""),
         ),
-        pages=[
-            "Home" => "index.md",
-            "Guide" => [
-                "Spaces and maps" => "guide/core.md",
-                "Expressions and algebras" => "guide/quantum.md",
-                "Measurements" => "guide/measurements.md",
-                "Finite representations" => "guide/representations.md",
-                "Diagrams" => "guide/diagrams.md",
-            ],
-            "Notebooks" => "notebooks.md",
-            "V1 archive" => "history.md",
-        ],
+        pages=PAGES,
     )
     vitepress = joinpath(BUILD, ".documenter")
+    write_navigation(joinpath(vitepress, ".vitepress", "navigation.mts"))
     public_dir = joinpath(vitepress, "public")
     mkpath(public_dir)
     for directory in ("reference", "V1")
         mv(joinpath(vitepress, directory), joinpath(public_dir, directory))
     end
-    # The VitePress writer emits bare build-root paths for validated local assets.
+    stage_aliases(public_dir)
+    # The writer emits bare build-root paths for validated archive assets.
     for (root, _, files) in walkdir(vitepress)
         for file in files
             endswith(file, ".md") || continue

@@ -1,10 +1,11 @@
 using LinearAlgebra: tr
 using Symbolics: @variables
+using SymbolicQuantumTheory: BoundQuantumSum
 
 @testset "Local trace declarations" begin
     @variables α
     @algebra TraceSpin HilbertSpace(:trace_spin; dimension=2) begin
-        @observable X Z
+        @hermitian X Z
         @operator A B C
         @adjoints A => B
         @derived difference = X - Z
@@ -27,7 +28,7 @@ using Symbolics: @variables
     @test simplify(tr(a.X * a.X); max_terms=0) == 2
     @test simplify(tr(a.Z * a.X); max_terms=0) == 0
     @test simplify(tr(a.C * a.X * a.Z); max_terms=0) == 1
-    @test simplify(tr(a.C * a.Z * a.X); max_terms=0) isa Point
+    @test simplify(tr(a.C * a.Z * a.X); max_terms=0) isa BoundQuantumSum
     @test tr(a.difference; max_terms=0) == 0
     @test isequal(tr(a.A; max_terms=0), α + im)
     @test isequal(simplify(tr(a.A'); max_terms=0), α - im)
@@ -36,7 +37,7 @@ using Symbolics: @variables
     @test tr(b(α=5).A; max_terms=0) == 5 + im
     @test isequal(simplify(tr(a.A * b.A); max_terms=0), (α + im) * (3 + im))
     @test isequal(simplify(tr(α * b.A); max_terms=0), α * (3 + im))
-    @test simplify(tr(a.X * a.C); max_terms=0) isa Point
+    @test simplify(tr(a.X * a.C); max_terms=0) isa BoundQuantumSum
     @test simplify(a.X * a.Z) == a.X * a.Z
     @test simplify(generate_map(a.X * a.Z), a.core) == generate_map(a.X * a.Z)
     ψ = ket(:trace_rule_ket, a.space)
@@ -89,18 +90,21 @@ using Symbolics: @variables
     @test tr(R; max_terms=0) == 0
     @test tr(R * T; max_terms=0) == 1
     unresolved = tr(T * R; max_terms=0)
-    @test unresolved isa Point
+    @test unresolved isa BoundQuantumSum
     @test Assumption(T * R, Property(:trace_exists)) in domain_conditions(unresolved)
     @test occursin("sum", repr(unresolved))
+    substituted = substitute(tr(α * T * R), Dict(α => 2))
+    @test Assumption(2 * T * R, Property(:trace_exists)) in domain_conditions(substituted)
 
     @algebra TraceWithoutEnumeration H begin
-        @operator M
+        @operator M K
         @trace M = 4
         @basis f(n ∈ 0:1) begin
             @eigen M => error("trace declaration should avoid invoking the basis action")
         end
     end
     @test tr(TraceWithoutEnumeration.M) == 4
+    @test tr(TraceWithoutEnumeration.M * TraceWithoutEnumeration.K) isa BoundQuantumSum
 end
 
 @testset "Basis-independent traces and scoped support" begin
@@ -132,15 +136,16 @@ end
         end
     end
     (; A, z, x) = TraceQubit
-    @test tr(A) isa Point
+    @test tr(A) isa BoundQuantumSum
     @test occursin("sum", repr(tr(A)))
-    @test simplify(tr(A)) == simplify(tr(ReverseTraceQubit.A)) ==
-          simplify(tr(FallbackTraceQubit.A)) == 5
-    @test simplify(expand(tr(A))) == 5
+    @test simplify(tr(A)) isa BoundQuantumSum
+    @test simplify(expand(tr(A))) == simplify(expand(tr(ReverseTraceQubit.A))) ==
+          simplify(expand(tr(FallbackTraceQubit.A))) == 5
     @test tr(operator_matrix(A, x)) == tr(operator_matrix(A, z)) == 5
     @test tr(operator_matrix(A, x; labels=[1])) == 5 // 2
     @test tr(operator_matrix(A, z; labels=[1])) == 3
-    @test simplify(tr(A); max_terms=1) isa Point
+    @test simplify(tr(A); max_terms=1) isa BoundQuantumSum
+    @test_throws ArgumentError expand(tr(A); max_terms=1)
     @test_throws ArgumentError tr(A; max_terms=-1)
     @test !applicable(tr, A, z)
     @test_throws MethodError tr(A; labels=[0])
@@ -159,19 +164,24 @@ end
     @test simplify(tr(operator(identitymap(H))); max_terms=0) == 2
 
     other = TraceQubit(:trace_spectator)
-    @test simplify(tr(A * other.A)) == 25
-    @test simplify(tr(A + other.A)) == 20
-    @test simplify(tr(A * operator(identitymap(other.space)))) == 10
+    @test simplify(expand(tr(A * other.A))) == 25
+    @test simplify(expand(tr(A + other.A))) == 20
+    spectator = SymbolicQuantumTheory.bind_algebra(operator(identitymap(other.space)), other)
+    @test simplify(expand(tr(A * spectator))) == 10
 
     unknown = operator(:trace_unknown, H)
     formal = tr(unknown)
-    @test formal isa Point
+    @test formal isa BoundQuantumSum
     @test isequal(formal, tr(unknown))
     @test hash(formal) == hash(tr(unknown))
     @test occursin("sum", repr(formal))
-    @test first(formal.arguments) === unknown
-    @test formal.arguments[2] isa SymbolicQuantumTheory.BoundQuantumSum
     @test isempty(domain_conditions(formal))
+    @test isempty(free_indices(formal))
+    @test expand(formal) === formal
+    renamed = rename_index(formal, only(formal.names) => :label)
+    @test isempty(free_indices(renamed))
+    @test occursin("label", repr(MIME"text/latex"(), renamed))
+    @test expand(renamed) === renamed
     latex = repr(MIME"text/latex"(), formal)
     @test occursin(raw"\sum", latex)
     @test occursin(raw"\langle", latex) && occursin(raw"\rangle", latex)
@@ -182,11 +192,17 @@ end
     @test domain(formal * A) == domain(A)
     evidence = extend(Relations(), Equation(formal, 7))
     @test simplify(formal; relations=evidence) == 7
+    @test simplify(renamed; relations=evidence) == 7
+    @test simplify(2 * formal; relations=evidence) == 14
     @test isequal(tr(unknown), formal)
     replacement = extend(Relations(), Equation(unknown, A))
     rewritten, _ = substitute(formal, unknown, A, replacement)
     @test rewritten == tr(A)
-    @test simplify(rewritten) == 5
+    @test simplify(expand(rewritten)) == 5
+    @variables scale
+    rescaled = substitute(tr(scale * A), Dict(scale => 2))
+    @test belongs(rescaled, ComplexField())
+    @test simplify(expand(rescaled)) == 10
 
     @algebra InfiniteTrace begin
         @operator N
@@ -201,8 +217,13 @@ end
     @test tr(operator_matrix(S' * S, level; labels=[1, 2])) == 2
     @test tr(operator_matrix(S', level; labels=[1, 2]) * operator_matrix(S, level; labels=[1, 2])) == 1
     P = resolution(level; labels=[1, 2])
-    @test simplify(tr(P * N * P)) == 3
-    @test simplify(tr(P * S' * S * P)) == 2
+    @test simplify(tr(expand(P * N * P))) == 3
+    @test simplify(tr(expand(P * S' * S * P))) == 2
+    finite_rank = 2im * S * level(7) * level(9)' * S
+    @test simplify(tr(finite_rank); max_terms=0) == 2im
+    @test simplify(tr(S * level(7) * level(10)' * S); max_terms=0) == 0
+    unverified = S * level(7) * level(8)' * N
+    @test !isempty(domain_conditions(simplify(tr(unverified); max_terms=0)))
     @test_throws ArgumentError simplify(tr(S' * S))
     @test simplify(tr(S' * S - S' * S)) == 0
 
@@ -212,8 +233,8 @@ end
             @eigen J => j + 2m
         end
     end
-    @test simplify(tr(DependentTrace.J); max_terms=4) == 3
-    @test simplify(tr(DependentTrace.J); max_terms=3) isa Point
+    @test simplify(expand(tr(DependentTrace.J); max_terms=4)) == 3
+    @test_throws ArgumentError expand(tr(DependentTrace.J); max_terms=3)
 end
 
 @testset "Finite spectral trace sums count algebraic multiplicity" begin
@@ -228,7 +249,7 @@ end
     @test simplify(A * known(0)) == 6 * known(0)
     spectrum = Spec(A)
     @test spectrum.operator === A
-    @test tr(A) isa Point
+    @test tr(A) isa BoundQuantumSum
     @test occursin("Spec", repr(spectrum))
     @test occursin("sum", repr(tr(A)))
     identity = operator(identitymap(IncompleteSpectrum.space))
@@ -241,7 +262,7 @@ end
         end
     end
     @test operator_matrix(JordanTrace.J, JordanTrace.z) == [3 1; 0 3]
-    @test simplify(tr(JordanTrace.J)) == 6
+    @test simplify(expand(tr(JordanTrace.J))) == 6
 end
 
 @testset "Density operators need positivity and trace one" begin
@@ -305,6 +326,7 @@ end
         @basis level(n ∈ ℤ) begin end
     end
     infinite_pure = density(InfiniteDensity.level(0))
+    @test isempty(domain_conditions(tr(infinite_pure)))
     @test simplify(tr(infinite_pure); max_terms=0) == 1
     @test density(infinite_pure; max_terms=0) === infinite_pure
 

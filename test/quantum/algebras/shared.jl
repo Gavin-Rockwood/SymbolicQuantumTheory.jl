@@ -44,6 +44,9 @@ end
     end
     gain = 5
     @test Model isa QAlgebra{CountedFormalism}
+    summary = repr(Model)
+    @test occursin("QAlgebra", summary) && occursin("reductions", summary)
+    @test !occursin('\n', summary)
     @test Model.space === X
     @test keys(Model.generators) == (:x, :y)
     @test Model.generators.x == Model.x

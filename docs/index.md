@@ -1,0 +1,1 @@
+You can keep a calculation symbolic until you need a matrix. Follow [basis changes and operator matrices](guide/representations.md) to check an operator in a chosen basis, or explore [Core](core/index.md) for the spaces and maps behind the calculation.

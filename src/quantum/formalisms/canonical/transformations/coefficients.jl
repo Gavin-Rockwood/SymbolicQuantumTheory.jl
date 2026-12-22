@@ -5,11 +5,11 @@ end
 
 function ordered_weight!(word, weight, expr, relations)
     if scalar_weight_syntax(expr)
-        number = interpret_canonical(expr, relations).value
+        number = quantum_scalar_value(expr, relations)
         is_scalar_unit(weight) && return number
-        return evaluate(multiplication(ComplexField()), (weight, number), relations)
+        return multiply_quantum_scalars(weight, number, relations)
     elseif expr.method === (-)
-        negative = evaluate(additive_inverse(ComplexField()), weight, relations)
+        negative = negate_quantum_scalar(weight, relations)
         return ordered_weight!(word, negative, only(expr.arguments), relations)
     elseif expr.method === (*)
         return foldl(expr.arguments; init=weight) do coefficient, factor
@@ -27,14 +27,17 @@ end
 
 function weighted_quantum_word(weight, word)
     isempty(word) && return CanonicalExpr(weight)
-    value = foldl(*, word)
+    value = quantum_rebuild(*, word)
     is_scalar_unit(weight) && return value
     return isequal(weight, -1) ? -value : weight * value
 end
 
 function typed_ordered_zero(word, relations)
     isempty(word) && return CanonicalExpr(0)
-    value = foldl(*, word)
+    value = quantum_rebuild(*, word)
+    if formal_operator_endomorphism(value, value.algebra, relations)
+        return operator_function_zero(quantum_endpoint_data(value).inputs, value.algebra)
+    end
     return requires_joint_path(value) ? 0 * value : typed_quantum_rhs(value, 0, relations)
 end
 
@@ -69,13 +72,14 @@ function collect_coefficients(expr::CanonicalExpr, relations::Relations=Relation
                 push!(words, word)
                 push!(weights, weight)
             else
-                weights[index] = evaluate(addition(ComplexField()), (weights[index], weight), relations)
+                weights[index] = add_quantum_scalars(weights[index], weight, relations)
             end
         end
-        length(words) == length(expr.arguments) && return nothing
+        reduced_weights = map(weight -> reduce_exact_scalar(weight, relations), weights)
+        length(words) == length(expr.arguments) && isequal(weights, reduced_weights) && return nothing
         terms = CanonicalExpr[]
         zeros = CanonicalExpr[]
-        for (weight, word) in zip(weights, words)
+        for (weight, word) in zip(reduced_weights, words)
             if is_additive_zero(weight)
                 push!(zeros, typed_ordered_zero(word, relations))
             else
@@ -119,11 +123,11 @@ function factor_quantum_sum(expr, from_left, relations)
         count = common_ordered_factors(words, from_left)
         count > 0 || return nothing
         reference = first(words)
-        common = foldl(*, from_left ? reference[1:count] : reference[end-count+1:end])
+        common = quantum_rebuild(*, from_left ? reference[1:count] : reference[end-count+1:end])
         remainders = map(word -> from_left ? word[count+1:end] : word[1:end-count], words)
         empty_remainders = map(isempty, remainders)
         if any(empty_remainders) && !all(empty_remainders)
-            others = map(word -> foldl(*, word), filter(!isempty, remainders))
+            others = map(word -> quantum_rebuild(*, word), filter(!isempty, remainders))
             neutral = ordered_remainder_identity(others, relations)
             neutral === nothing && return nothing
             remainders = map(word -> isempty(word) ? [neutral] : word, remainders)

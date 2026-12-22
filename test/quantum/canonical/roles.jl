@@ -48,6 +48,11 @@ end
     @test belongs(generate_map(A * ψ), Kets(H))
     @test quantum_role(b * A) === :functional
     @test !belongs(generate_map(b * A), Bras(H))
+    functional = b * A
+    functional_scope = extend(Relations(), Assumption(generate_map(functional), Bounded()))
+    @test quantum_role(functional, functional_scope) === :bra
+    @test quantum_role(b * operator(:other, H), functional_scope) === :functional
+    @test quantum_role(functional) === :functional
 
     evidenced = operator(Map(:bounded, BoundedHom(H, H)))
     @test !hasprop(generate_map(evidenced), Bounded())

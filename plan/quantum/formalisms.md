@@ -90,9 +90,11 @@ The bindings do not participate in mathematical equality or hashing.
 
 Under the common abstract type `QuantumFormalism`, the
 `CanonicalQuantumMechanics` branch includes kets, bras, and operators.
-The `LagrangianQFT` branch can define its own objects and rules. Multiple
-dispatch on `F` lets each branch interpret, simplify, and transform expressions
-using the mathematics developed above.
+A future Lagrangian formalism could define fields and action functionals.
+The [expression migration plan](expression_runtime.md) separates each
+formalism's operations from the theory, background and representation.
+Its [field theory checks](expression_runtime.md#field-theory-design-checks)
+cover curved spacetimes, gauge theory, TQFT and CFT.
 
 ### Formalism boundary
 
@@ -135,22 +137,95 @@ use the map space to recognize ket and bra roles, including the space of
 a map evaluated at a point. A constructed point can dispatch on its
 constructor. Each formalism can supply its own notation through these methods.
 
+### Quantum execution contract
+
+Every function defined or overloaded under `src/quantum/` must use
+the least information needed to establish its result. This applies to
+construction, arithmetic, simplification, validation, measurement,
+representations and display, including methods extending Julia or core
+functions.
+
+1. Check the consistency of declarations when building an algebra.
+   The formal layer can validate signatures, derive consequences and
+   record the hypotheses under which a rule applies. Store this evidence
+   with the rule. For instance, a declared action of an adjoint on a
+   basis vector gives no guarantee of a bounded full-space adjoint.
+2. Evaluate ordinary `QExpr` operations using the expression, its endpoints,
+   prepared rules and scoped facts. Reuse action and overlap code across
+   operations. Preserve unresolved expressions and conditions when proof
+   is unavailable. Respect declaration precedence and expansion budgets.
+   Never assume an infinite sum converges or enumerate a basis just to
+   obtain a scalar.
+3. Keep explicit realization available through `generate_map`, `interpret`
+   and requests for the formal structure of a map. An ordinary rewrite
+   must not silently realize the expression to decide whether it applies.
+4. Dispatch on the argument type. Core owns operations on `Map` and
+   loads independently. The shared quantum layer owns the `QExpr{F}`
+   interface. A formalism supplies specialized methods for its own `F`.
+   An unsupported formalism must never silently acquire canonical
+   mechanics or trigger `generate_map`.
+
+For example, `tr(M)` and `ptrace(M, keys)` on a core map are formal
+operations. Canonical `tr(A)` checks the declaration for the exact
+operand and otherwise returns a symbolic sum. Its simplification and
+`ptrace(A, systems)` share the contractions used by `expectation`.
+See the [trace design](traces.md) for the rank-one identity and the
+conditions for its use.
+
+**[Migration status and sequence](expression_runtime.md#delivery-order).**
+Canonical states and operators now carry immutable
+[atoms](../../src/quantum/formalisms/canonical/atoms.jl).
+Explicitly imported maps retain their formal data.
+The [canonical runtime](../../src/quantum/formalisms/canonical/runtime.jl)
+supplies scalar arithmetic, pairings, domain conditions and property
+checks for ordinary expressions. A restricted action retains its input
+membership condition, including when a scalar multiplier is zero.
+Single-system measurements defer their map and proof equations until
+inspection. See the [measurement guide](../../docs/guide/measurements.md).
+
+The [coupler calculation](joint_action_simplification.md#matrix-elements-with-symbolic-coefficients)
+illustrates the distinction. Once the ladder actions have been declared,
+the transition needs their coefficients, updated labels and overlaps.
+The [instrumented calculation](../../benchmark/expression_runtime.jl)
+now counts zero map constructions, interpretations, compositions,
+evaluations and calls to `generate_map`, including the four input states.
+
+Keep checking these invariants as new formalisms are introduced.
+
+| Area | Evidence needed by ordinary expressions | Check |
+| --- | --- | --- |
+| Basis states and operators | Family, instance, indices, endpoints, pairing and declared properties | Construct and print a labeled state without constructing a core map. Explicit realization must still reproduce its signature. |
+| Local and joint simplification | Prepared action, product and overlap rules, plus their conditions | A missing rule leaves a symbolic result. A guarded coefficient retains its conditions. |
+| Transformations and property queries | Endpoint compatibility and rules for propagating guarantees | A formal creation operator may act on a basis ket without acquiring a full-space adjoint. |
+| Explicit realization | The formal construction for each atom and operation | Compare realized results against the original map tests, including restricted domains. |
+
+For each new optimization, test a supported expression directly, a case
+requiring a guard and agreement with a small independent
+calculation. Check the layers can still load separately. Measure first
+execution and repeated allocations separately for common paths. The
+[Bell reduction benchmark](../../benchmark/bell_reduction.jl) includes
+both timings.
+
 ### Associative quantum expressions
 
 **Decision.** When constructing a quantum sum or product, splice the
 operands of any child with the same operation and formalism into the
-parent's `.arguments` in written order. Both groupings produce the same
-flat expression. Keep other operations intact.
+parent's `.arguments` in written order. When both groupings pass the
+endpoint checks, they produce the same flat expression. Keep other
+operations intact.
 
 | Input | `.method` | `.arguments` |
 | --- | --- | --- |
 | `(A * B) * C` or `A * (B * C)` | `*` | `(A, B, C)` |
 | `A + (B + C)` or `(A + B) + C` | `+` | `(A, B, C)` |
 | `A * (B + C)` | `*` | `(A, B + C)` |
-| `adjoint(A * B) * C` | `*` | `(adjoint(A * B), C)` |
+| `adjoint(A * B) * C` for full-domain canonical operators | `*` | `(B', A', C)` |
+| `adjoint(A * B; auto=false) * C` | `*` | `(adjoint(A * B; auto=false), C)` |
 
 Flattening preserves factor order and performs no distribution or
-adjoint expansion. This convention belongs to `QExpr`. A [core
+adjoint expansion. This convention applies to the associative operations
+above. A formalism can introduce other operations with significant
+grouping, such as an expansion in a specified channel. A [core
 composition](../core/maps/composition.md) still retains its written tree.
 
 ### Distinguished quantum function spaces
@@ -158,8 +233,9 @@ composition](../core/maps/composition.md) still retains its written tree.
 The canonical layer defines three [structured spaces](../core/structures.md).
 Each adds a role to an existing [function space](../core/maps/function_spaces.md).
 The role is part of the structure data, so these names are more than
-aliases. Members are ordinary core maps. No separate ket, bra or operator
-wrapper is needed.
+aliases. Their members are ordinary core maps. The
+[canonical atoms](expression_runtime.md#what-changes-in-canonical-mechanics)
+retain the information needed to construct these maps on request.
 
 | Distinguished space | Underlying complex-linear maps |
 | --- | --- |
@@ -215,7 +291,20 @@ vectors $x\in D(B)$ for which $Bx\in D(A)$.
 
 ### Canonical adjoints
 
-The adjoint operation on a canonical expression uses the
+Canonical `adjoint(expr; auto=true)` propagates through sums, negation
+and products as the expression is constructed. It conjugates scalar
+coefficients, reverses operator order and cancels double adjoints
+where the domains permit. For example, `(A * (B + C))'` becomes
+`(B' + C') * A'`. The sum stays factored. This operation uses the
+expression and its bound adjoint declarations without constructing
+a formal map or running a general simplification pass.
+
+Use `adjoint(expr; auto=false)` to keep a single adjoint around a
+composite expression. The option is local to the call and retains
+declared partners. A restricted domain can prevent propagation even
+with the default setting.
+
+Formal realization uses the
 [core adjoint](../core/algebra/duals_and_adjoints.md). It exchanges
 the ket and bra roles while preserving the formalism. For a vector
 $v=\psi(1)$ the resulting bra acts by $\psi^\dagger(x)=\langle v,x\rangle$.
@@ -230,14 +319,27 @@ has the same systems at both ends. A scalar has neither inputs nor outputs.
 A system whose own space is $\mathbb C$ still counts as a system.
 
 For two realizations of the [charge algebra](algebras_and_families.md#reusing-the-same-declaration),
-start with the partial product `q1.N * q2.charge(3)`. It requires an
-input on the first system and produces outputs on both. Multiplying on
-the right by `q1.charge(2)` supplies the missing input. The local action
-gives $N_1|2\rangle_1=2|2\rangle_1$, and the second ket passes through
-unchanged. Both parenthesizations yield $2|2\rangle_1|3\rangle_2$.
+let `ψ = q1.charge(2) * q2.charge(3)`. A ket must supply every system
+of the operator acting on it. A bra must accept every system of the
+operator. Multiplication checks these sets by system identity. Equal
+dimensions alone do not establish compatibility.
+
+The local action `q1.N * ψ` leaves the second factor unchanged and
+simplifies to `2 * ψ`. Both `q1.N * q2.charge(3)` and
+`q2.charge(3)' * q1.N` raise `DimensionMismatch` during construction.
+The sum `q1.N + q2.N` requires both systems.
+
+Julia passes the factors in `H * k1 * k2` to one multiplication call.
+If `H` acts on the two systems supplied by `k1` and `k2`, that call
+can check the full state. In `(H * k1) * k2` the inner call fails
+before `k2` is available. In `bra * H * ket` both sides must cover
+the operator independently. A closed overlap contributes a scalar
+and supplies no system to the state.
 
 Within a product, read the factors of each system in their original
-order. Disjoint actions commute. The [endpoint examples](../core/constructions/tensor_products.md#5-symbolic-endpoints)
+order. Actions on independent canonical tensor factors commute. This
+rule does not extend to arbitrary spatial regions in a field theory.
+The [endpoint examples](../core/constructions/tensor_products.md#5-symbolic-endpoints)
 cover sums and overlaps as well. Keeping the local maps separate lets
 the wrapper simplify the expression without constructing a joint
 Hilbert space. A many-body algebra can itself describe a single system.
@@ -250,11 +352,12 @@ for the checks required to turn an expectation into a probability.
 
 ### Canonical products
 
-For an atomic expression, the map in `.arguments` supplies the role
-through its distinguished `.space`. Membership in a larger function
-space leaves that role intact. Interpret a complete product from the
-ordered roles of its factors. The core checks endpoints and domain
-conditions. The following table gives results for complete two-factor
+An atomic expression reads its role from the distinguished space of
+its canonical atom or imported map. Membership in a larger function
+space leaves that role intact.
+Check the ordered roles, endpoints and conditions in the expression layer.
+Explicit realization checks the resulting formal map in core as well.
+The following table gives results for complete two-factor
 products. Constructing a product leaves its factors available even when
 its eventual value is a scalar.
 
@@ -326,11 +429,12 @@ on a symbolic measurement probability.
 
 ### Construction and interpretation
 
-The expression supplies its formalism through `QExpr{F}`. The underlying
+The expression supplies its formalism through `QExpr{F}`. A realized
 map keeps its distinguished function space. Julia functions such as
 `identity`, `+`, `*` and `adjoint` identify the operations. A scalar
 coefficient in a canonical product uses the formalism of the expression
-it scales. Rules for mixing different formalisms remain open.
+it scales. The proposed interface requires explicit translation between
+different formalisms.
 
 Use `generate_map` to turn a canonical expression into a core `Map`.
 For a path from the tensor unit to itself, `interpret` evaluates the
@@ -339,8 +443,8 @@ returns the operator. These two cases remain distinct for $H=\mathbb C$.
 
 For [independent systems](../core/constructions/tensor_products.md#7-generating-one-map)
 the exposed endpoints determine which spaces enter the domain and
-codomain. For example, `generate_map(q1.N * q2.charge(3))` takes a vector
-on the first system and returns a vector on both systems. Generating
+codomain. For example, `generate_map(q1.N * ψ)` takes a scalar to a
+joint vector when `ψ` is a ket on both transmons. Generating
 the map leaves each local operator symbolic. Use `simplify` on the
 quantum expression or pass local rules when evaluating the core operator.
 

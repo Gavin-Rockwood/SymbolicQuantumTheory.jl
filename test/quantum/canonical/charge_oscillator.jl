@@ -149,3 +149,72 @@ end
         @test isequal(first_order - second_order, 1)
     end
 end
+
+@testset "Derived oscillator number and explicit adjoint action" begin
+    @algebra DerivedOnlyBoson begin
+        @operator a
+        @derived N = a' * a
+    end
+    @test DerivedOnlyBoson.N == DerivedOnlyBoson.a' * DerivedOnlyBoson.a
+    @test !isbounded(generate_map(DerivedOnlyBoson.a))
+    @test_throws ArgumentError generate_map(DerivedOnlyBoson.a')
+
+    @algebra AdjointOnlyBoson begin
+        @operator a
+        @basis fock(n ∈ ℕ₀) begin
+            @action a' => sqrt(n + 1) * fock(n + 1)
+        end
+    end
+    @test simplify(AdjointOnlyBoson.a' * AdjointOnlyBoson.fock(3)) == 2 * AdjointOnlyBoson.fock(4)
+    @test_throws ArgumentError generate_map(AdjointOnlyBoson.a')
+
+    @algebra IntegerBoson begin
+        @operator a
+        @derived N = a' * a
+        @basis fock(n ∈ ℤ) begin
+            @eigen N => n
+            @action a => sqrt(n) * fock(n - 1)
+            @action a' => sqrt(n + 1) * fock(n + 1)
+        end
+    end
+
+    @algebra NonnegativeBoson begin
+        @operator a
+        @derived N = a' * a
+        @basis fock(n ∈ ℕ₀) begin
+            @eigen N => n
+            @action a => sqrt(n) * fock(n - 1)
+            @action a' => sqrt(n + 1) * fock(n + 1)
+        end
+    end
+
+    for model in (IntegerBoson, NonnegativeBoson)
+        (; a, N, fock) = model
+        @test N == a' * a
+        @test !isbounded(generate_map(a))
+        @test_throws ArgumentError generate_map(a')
+        @test_throws ArgumentError generate_map(QExpr(generate_map(a))')
+        @test simplify(N * fock(3)) == simplify(a' * a * fock(3)) == 3 * fock(3)
+        @test simplify(a' * fock(3)) == 2 * fock(4)
+        @test simplify(fock(4)' * a' * fock(3)) == 2
+        @test simplify(a' * fock(0)) == fock(1)
+        lowered_vacuum = simplify(a * fock(0))
+        @test quantum_role(lowered_vacuum) === :ket
+        @test ket_vector(lowered_vacuum) == zero(model.space)
+        @test ket_vector(simplify(N * fock(0))) == zero(model.space)
+    end
+    (; a, N, fock) = NonnegativeBoson
+    @test quantum_role(N) === :operator
+    @test quantum_role(a') === :operator
+    @test action(NonnegativeBoson, a', fock(3)) == 2 * fock(4)
+    @test operator_matrix(N, fock; labels=0:1) == [0 0; 0 1]
+    other_operator = operator(:other_oscillator_observable, NonnegativeBoson.space)
+    replaced = substitute(other_operator, other_operator => a + a')
+    @test simplify(replaced * fock(0)) == fock(1)
+    quadratic = substitute(other_operator * other_operator, other_operator => a + a')
+    @test simplify(fock(0)' * quadratic * fock(0)) == 1
+    spare = NonnegativeBoson(:spare)
+    joint = fock(2) * spare.fock(0)
+    @test simplify(N * joint) == 2 * joint
+    @test_throws ArgumentError fock(-1)
+end

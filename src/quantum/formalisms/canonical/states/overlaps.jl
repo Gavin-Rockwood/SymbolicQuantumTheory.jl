@@ -23,11 +23,12 @@ end
 function overlap_factory(algebra, target, source, rows, cols, data)
     original = getfield(algebra, :_factory)
     original isa QuantumDeclarationFactory || return nothing
-    build = function (space, _, captures)
-        rebuilt = build_quantum_declaration(CanonicalQuantumMechanics, QuantumDeclarationFactory(original.build, captures), space)
+    build = function (space, factory, captures)
+        prior = QuantumDeclarationFactory(original.build, captures, factory.instance_name)
+        rebuilt = build_quantum_declaration(CanonicalQuantumMechanics, prior, space)
         return with_overlaps(rebuilt, target, source, data; rows, cols)
     end
-    return QuantumDeclarationFactory(build, original.captures)
+    return QuantumDeclarationFactory(build, original.captures, original.instance_name)
 end
 
 function attach_basis_overlaps(algebra, target, source, data; rows=nothing, cols=nothing, rebuild=true)

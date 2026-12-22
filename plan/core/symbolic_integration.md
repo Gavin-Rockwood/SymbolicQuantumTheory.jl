@@ -12,6 +12,25 @@ calculation.
 | Pattern matching and application of directed rules | SymbolicUtils.jl |
 | Choice of rules, their mathematical conditions and local facts | Core or the relevant quantum formalism |
 
+## Sharing functions with Symbolics
+
+When SQT extends a public Symbolics function, import the existing
+function in the layer that defines the first SQT method. Add methods
+for SQT types and re-export the same binding from
+[`SymbolicQuantumTheory.jl`](../../src/SymbolicQuantumTheory.jl).
+This keeps `simplify`, `substitute`, `expand`, `terms` and `factors`
+available unqualified in notebooks that load both packages in either order.
+
+For example, `expand((x + y)^2)` uses the scalar expansion rules.
+`expand((A + B) * C)` distributes a quantum product while retaining
+the order of its operators. Both calls use `Symbolics.expand`.
+The [integration tests](../../test/core/symbolic/integration.jl) check
+shared bindings and both import orders.
+
+Distinct types can share a name. Use `SymbolicQuantumTheory.Equation`
+for an equation in a set of SQT relations and `Symbolics.Equation` for
+a Symbolics equation when both modules are in scope.
+
 ## Where a scalar enters the core
 
 Suppose $A,B\in\mathrm{End}_{\mathbb C}(V)$ and $a,b\in\mathbb C$.
@@ -47,6 +66,10 @@ distinguished space, declarations or an unevaluated scalar-valued map
 application. For $f:X\to\mathbb C$, keep the operands of $f(x)$ available
 even when a scalar calculation treats the value as a single coefficient.
 An abstract field alone gives no license to use real or complex identities.
+
+The [exact coefficient guide](exact_scalars.md) describes how core and
+canonical mechanics share scalar simplification and when a caller
+can explicitly request a numerical approximation.
 
 ## Where a rewrite enters the core
 

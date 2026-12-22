@@ -15,6 +15,18 @@ const ℤ = IntegerLattice(false)
 """The nonnegative integer lattice."""
 const ℕ₀ = IntegerLattice(true)
 
+struct ComplexLabelDomain end
+
+"""The finite complex scalars and formal complex scalar labels."""
+const ℂ = ComplexLabelDomain()
+
+function family_domain_accepts(::ComplexLabelDomain, value)
+    value isa Number && !(value isa Bool) && belongs(value, ComplexField()) || return false
+    return !is_concrete_scalar(value) || isfinite(value)
+end
+
+Base.in(value, domain::ComplexLabelDomain) = family_domain_accepts(domain, value)
+
 function integer_lattice_residue(value)
     value = Symbolics.value(value)
     if value isa Real
@@ -110,7 +122,7 @@ function family_domain_accepts(domain, value)
 end
 
 function check_family_domain(space, domain)
-    if domain isa Union{IntegerLattice,HalfIntegers} && finite_dimensional(space, ComplexField(), Relations())
+    if domain isa Union{IntegerLattice,HalfIntegers,ComplexLabelDomain} && finite_dimensional(space, ComplexField(), Relations())
         throw(ArgumentError("an infinite orthonormal family requires an infinite-dimensional space"))
     end
     return nothing
@@ -130,6 +142,7 @@ end
 basis_domain_key(value::Union{Symbol,Number,Bool,Nothing}) = value
 basis_domain_key(value::Tuple) = (:tuple, map(basis_domain_key, value))
 basis_domain_key(value::IntegerLattice) = (:integers, value.nonnegative)
+basis_domain_key(::ComplexLabelDomain) = (:complex_labels,)
 basis_domain_key(value::HalfIntegers) = (:half_integers, basis_domain_key(value.lower))
 basis_domain_key(value::FamilyRange) = (:range, basis_domain_key(value.lower), basis_domain_key(value.step),
                                        basis_domain_key(value.upper), value.half_lattice, value.terminal_lattice)

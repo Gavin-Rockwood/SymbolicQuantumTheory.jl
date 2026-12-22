@@ -1,5 +1,30 @@
 using Symbolics: @variables
 
+@testset "Collect reciprocal-root weights on a local operator" begin
+    @algebra RadicalWeights begin
+        @operator N
+        @basis state(n ∈ 0:1) begin
+            @eigen N => n
+        end
+    end
+    @variables EC EJ
+    N = RadicalWeights.N
+    r = 2EC/EJ
+    H = (2EC/r^(1 // 2))*N + (EJ*sqrt(r))*N - ((1 // 2)*EJ*r)*N
+    guarded = (4EC/sqrt(r) - EC)*N
+    @test collect_coefficients(H) == guarded
+    state = RadicalWeights.state(1)
+    @test isequal(simplify(state'*H*state), 4EC/sqrt(r) - EC)
+    individual = (2EC/r^(1 // 2) + EJ*sqrt(r) - (1 // 2)*EJ*r)*N
+    @test simplify(individual) == guarded
+    positive = Relations(; assumptions=(Assumption(EC, Nonnegative()), Assumption(EC, Nonzero()),
+                                       Assumption(EJ, Nonnegative()), Assumption(EJ, Nonzero())))
+    expected = (sqrt(8EC*EJ) - EC)*N
+    @test collect_coefficients(H, positive) == expected
+    @test isequal(simplify(state'*H*state, positive), sqrt(8EC*EJ) - EC)
+    @test simplify(individual, positive) == expected
+end
+
 @testset "Explicit ordered quantum transformations" begin
     @algebra OrderedActions begin
         @operator A B C D
@@ -144,7 +169,13 @@ end
     from = A + B
     scope = extend(Relations(), Equation(from, D))
     rule = RewriteRule(from, D)
-    @test first(substitute((C + A + B + A + B)', from, D, scope)) == (C + D + A + B)'
+    held = adjoint(C + A + B + A + B; auto=false)
+    expected_held = adjoint(C + D + A + B; auto=false)
+    @test first(substitute(held, from, D, scope)) == expected_held
+
+    propagated = (C + A + B + A + B)'
+    adjointed_scope = extend(Relations(), Equation(from', D'))
+    @test first(substitute(propagated, from', D', adjointed_scope)) == (C + D + A + B)'
     @test first(rewrite_once(C + A + B, rule)) == C + D
     @test first(substitute(A + C + B, from, D, scope)) == A + C + B
     @test first(rewrite_once(B + A + C, rule)) == B + A + C

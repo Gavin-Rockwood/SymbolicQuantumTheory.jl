@@ -2,14 +2,39 @@
 
 See [traces and density operators](../../examples/finite_trace.ipynb)
 and [reducing a Bell pair](../../examples/bell_reduction.ipynb) for the
-quantum API. The core [finite map trace](../../src/core/algebra/trace.jl)
-also accepts an explicit orthonormal list as computational evidence.
+quantum API. See [formal map traces](../../examples/core_trace.ipynb)
+for calculations on linear maps without a quantum formalism.
+
+## Core and quantum dispatch
+
+Core defines [trace operations on maps](../../src/core/algebra/trace.jl).
+They require a linear endomorphism on the whole space.
+
+| Core call | Result |
+| --- | --- |
+| `tr(M)` | A formal scalar `Point` in the chosen field, even in finite dimension. |
+| `tr(M, vectors)` | A finite calculation given a complete orthonormal basis and the required evidence. |
+| `ptrace(M, keys)` | An endomorphism on the remaining indexed tensor, with its keys intact. |
+
+For a partial trace, use a key or tuple of distinct keys. An empty
+selection leaves the map unchanged. Selecting all keys gives `tr(M)`.
+Finite-dimensional factors establish existence of the contraction
+over those factors. Use `domain_conditions` to inspect pending
+requirements when existence is unknown.
+
+The [shared quantum layer](../../src/quantum/expressions/qexpr.jl)
+defines the interface on `QExpr{F}`. Each formalism implements its
+own methods. The [execution contract](formalisms.md#quantum-execution-contract)
+keeps ordinary quantum calculations on their expressions. A caller
+can explicitly request the formal map trace with `tr(generate_map(A))`.
 
 ## Public API
 
 | Call | Result |
 | --- | --- |
-| `tr(A)` | Scalar trace over all exposed systems of an endomorphism. An unresolved trace stays symbolic. |
+| `tr(A)` | The value of an exact `@trace` rule or the symbolic diagonal sum itself. |
+| `simplify(tr(A))` | Apply algebraic trace identities to a held trace without enumerating a basis. |
+| `expand(tr(A))` | Materialize a held sum over a finite basis. Unknown and infinite domains stay symbolic. |
 | `Spec(A)` | Formal spectrum of the operator. Repeated eigenvalues contribute according to their algebraic multiplicity in a finite spectral sum. |
 | `ptrace(A, b)` | Trace out the system of algebra instance `b`, retaining the other systems. |
 | `ptrace(A, (b, c))` | Trace out a set of systems in one operation. Tuple order has no physical meaning. |
@@ -35,7 +60,7 @@ Trace declarations use the same local names as other algebra rules.
 
 ~~~julia
 @algebra Spin HilbertSpace(:spin; dimension=2) begin
-    @observable X Z
+    @hermitian X Z
     @trace X = 0
     @trace Z = 0
     @trace X * Z = 0
@@ -47,8 +72,8 @@ end
 
 a, b = Spin(:a), Spin(:b)
 tr(a.Z)                   # 0
-tr(a.X * a.X)             # 2
-tr(a.Z * a.X)             # 0 by finite cyclicity
+simplify(tr(a.X * a.X))   # 2
+simplify(tr(a.Z * a.X))   # 0 by finite cyclicity
 ptrace(a.Z + b.Z, b)      # 2 * a.Z
 ~~~
 
@@ -71,6 +96,43 @@ independent of canonical rule semantics.
   evidence for its factors. Avoid exhaustive consistency checks over all
   bases when constructing an algebra.
 
+## Symbolic sums and free indices
+
+Use `sum(expr, index, domain)` with a Symbolics variable as the index.
+For example, `sum(z(i)' * z(j), i, :I)` binds `i` over an abstract index
+set and leaves `j` free. The expression is built once. The sum uses a
+private variable so a later substitution introducing a free `i` cannot
+capture it. The callback form `sum(i -> z(i)' * z(j), :i, :I)` uses
+the same representation. Only `expand` lists the terms of a finite domain.
+
+The family, system and argument position give a label its meaning.
+The binder determines which occurrences vary together, including any
+occurrences in scalar weights. In `jm(j, m)` the first and second slots
+carry different labels. Binding `m` leaves `j` free. In `a.z(i) * b.z(i)`
+the repeated variable intentionally selects the same label on two
+independent systems. Equal numeric labels alone establish no overlap
+law between different families or systems.
+
+For example, let `state(j, m)` be an orthonormal basis indexed by two
+integers. Then `simplify(sum(state(j, m)' * state(k, 2), m, ℤ))` gives
+`delta(j, k)`. The sum eliminates the second coordinate and keeps the
+condition on the first. A target that itself depends on `m` needs its
+own analysis and stays symbolic.
+
+For an orthonormal family, `simplify(z(i)' * z(j))` gives `delta(i, j)`.
+The labels are symbolic variables. Different variable names leave their
+equality undecided. `free_indices` finds unbound indices in state labels,
+deltas and domains. Renaming the displayed binder preserves those indices.
+For a domain $D$ without duplicates,
+
+$$
+\sum_{i\in D} f(i)\delta_{ij} = f(j) \quad (j\in D).
+$$
+
+For a known label outside the domain this sum vanishes. If membership
+is undecided, preserve the sum. A scoped `Assumption(j, IndexMembership(D))`
+can supply membership. See [the example](../../examples/identity_resolution.ipynb).
+
 ## One scalar trace evaluator
 
 Keep dimension, domain and trace-existence checks for maps in
@@ -83,37 +145,71 @@ declared quantum trace should require no call to `generate_map`.
    exposed systems from [the endpoints](../../src/quantum/formalisms/canonical/endpoints.jl)
    before simplifying, splitting sums or eliminating identities. Preserve
    the algebra binding and local relations throughout.
-2. Check exact trace declarations and scoped equations. Try ordinary
-   algebra simplification and check the reduced operand again. Handle
-   finite identities by dimension and rank-one maps by the reversed
-   overlap, `tr(u * v') = simplify(v' * u)`. These paths need no
+2. Return the value of an exact trace declaration. Otherwise return
+   [the held sum](../../src/quantum/formalisms/canonical/representations/trace_sum.jl)
+   $\sum_{i\in\mathcal I}\langle i|A|i\rangle$. Prefer a complete
+   orthonormal basis with a relevant eigenvalue or action rule. An
+   abstract orthonormal basis and its index set suffice when none is
+   declared. Choose a basis per system and keep dependent labels.
+3. On `simplify`, check scoped equations and ordinary product rules.
+   Handle finite identities by dimension and rank-one maps by the reversed
+   overlap, `simplify(tr(u * v')) == simplify(v' * u)`. These paths need no
    enumeration. A normalized pure dyad has trace one even on an
    infinite-dimensional Hilbert space.
-3. Apply justified scalar extraction, linearity, adjoints and factorization
+4. Apply justified scalar extraction, linearity, adjoints and factorization
    over independent systems. An adjoint conjugates the trace. Preserve the
    order of each local word. For finite endomorphisms try cyclic rotations
    at most once each, with a visited set. Never permute arbitrary factors.
-   For example, `tr(a.Z * a.Z)` is two even though `tr(a.Z)` is zero.
-4. If needed, reuse [diagonal summation](../../src/quantum/formalisms/canonical/representations/trace.jl)
-   privately. Inspect complete orthonormal bases from the relevant bound
-   algebras. Prefer applicable action rules, skip unknown diagonals and
-   try another eligible basis within budget. A concrete answer must be
-   independent of declaration order. Sum the diagonal directly. No dense
-   matrix, chosen default basis, infinite label expansion or silent cutoff
-   is necessary. Keep dependent labels and check the joint enumeration
-   limit before constructing states.
-5. When evaluation stalls, preserve a single symbolic trace of the
+   For example, `simplify(tr(a.Z * a.Z))` is two even though `tr(a.Z)` is zero.
+5. On `expand` use the same label controls as other symbolic sums.
+   Form one diagonal element per state. Keep the entire product
+   between the bra and ket. `simplify(expand(tr(A)))` then applies the
+   algebra to each summand.
+6. When evaluation stalls, preserve a single symbolic trace of the
    unresolved operand. A budget limit may leave a valid trace symbolic.
    Invalid endpoints, violated domains and known divergence are errors.
    Guard against re-entering the same trace through simplification.
 
-Use the existing complex scalar `Point` pattern from
-[`unit_phase`](../../src/quantum/formalisms/canonical/measurements.jl)
-for the unresolved value, with structural arguments and any pending
-requirements. Keep the input expression available for substitutions,
-scoped equations, display and later evaluation. As a coefficient it has
-no exposed systems. Verify scalar arithmetic, equality, hashing, plain
-text and centered LaTeX. Core scalar support must load without quantum.
+Use the same binder as `sum(expr, index, domain)` so `free_indices`,
+`rename_index` and `expand` work directly on the result. Keep the
+operand and any pending existence conditions with the summand for
+substitution, scoped equations and later simplification. Convert the
+sum to a scalar coefficient only when arithmetic needs one. As a
+coefficient it has no exposed systems. Verify scalar arithmetic,
+equality, hashing, plain text and centered LaTeX. Core scalar support
+must load without quantum.
+
+### Contraction using basis actions and overlaps
+
+An undeclared `tr(A)` still constructs a symbolic sum. For a rank-one
+term, `simplify` can close the trace using the same
+[local actions and overlaps](../../src/quantum/formalisms/canonical/simplification/scalar_contraction.jl)
+as `expectation`. For example, when the products are defined and the
+maps are bounded,
+
+$$
+\operatorname{tr}(L |u\rangle\langle v| R)
+= \langle v| R L |u\rangle .
+$$
+
+The order of $R L$ matters. This calculation needs no basis enumeration.
+For `ptrace`, close only the paths on the selected systems and keep the
+other factors in their original local order. In a superposition, include
+cross terms and conjugate the coefficients from the bra.
+
+Use the direct calculation only when the expression and local rules
+justify it. If a required action or overlap is unresolved, let the
+existing evaluator handle the whole expression. Preserve term limits,
+scoped equations and domain checks.
+
+The [Bell reduction benchmark](../../benchmark/bell_reduction.jl) runs
+the original notebook cell, including its matrix and trace assertions.
+On Julia 1.13.2 with default optimization, the median of three warm runs
+fell from 253.47 ms to 2.52 ms. Allocations fell from 227,354,296 bytes
+to 1,106,616 bytes. The first execution after state preparation took
+3.18 seconds, of which Julia attributed 99.7% to compilation. These are
+local measurements. Use the exact results and the direct contraction
+tests as the correctness checks.
 
 ### Spectrum and multiplicity
 
@@ -134,9 +230,9 @@ label. A declared [eigenfamily](state_families.md) alone does not prove
 completeness. `Spec(A)` records the operator for symbolic work without
 constructing or diagonalizing a matrix.
 
-When finite dimension is unknown, keep the ordinary trace notation and
-any unresolved existence conditions. A continuous spectrum does not
-in general supply a discrete sum.
+When finite dimension is unknown, the diagonal sum can still be written.
+Keep any unresolved existence conditions. A continuous spectrum does
+not in general supply a discrete sum of eigenvalues.
 
 ### Existence and density checks
 
@@ -222,3 +318,8 @@ one call over their union.
 4. **Regression.** Run the package suite, method ambiguity check, fresh
    notebook kernels and documentation build. Recheck the existing joint
    measurement benchmark and verify trace declarations skip enumeration.
+   Run `julia --project=. benchmark/bell_reduction.jl` to time the
+   [Bell reduction notebook](../../examples/bell_reduction.ipynb) cell.
+   The [benchmark](../../benchmark/bell_reduction.jl) reports compilation,
+   warm allocations and separate timings for expansion, construction
+   of the symbolic trace and simplification.

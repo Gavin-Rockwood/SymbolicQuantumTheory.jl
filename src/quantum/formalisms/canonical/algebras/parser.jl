@@ -61,6 +61,7 @@ function read_quantum_basis(section, kind)
     !isempty(labels) && allunique(labels) ||
         throw(ArgumentError("a basis requires distinct label names"))
     entries = Tuple{Bool,Tuple{Symbol,Bool},Any}[]
+    parameterized_entries = Tuple{Any,Any}[]
     normalized, orthonormal = false, false
     for rule in algebra_macro_entries!(Any[], body)
         if kind !== :basis && rule isa Expr && rule.head === :macrocall && length(rule.args) == 2
@@ -80,18 +81,25 @@ function read_quantum_basis(section, kind)
             first(pair.args) === :(=>) ||
             throw(ArgumentError("a basis rule has the form operator => result"))
         address = operator_rule_address(pair.args[2])
-        address === nothing && throw(ArgumentError("a basis rule needs a named operator or its adjoint"))
-        push!(entries, (first(rule.args) === Symbol("@eigen"), address, pair.args[3]))
+        eigen = first(rule.args) === Symbol("@eigen")
+        if address === nothing
+            !eigen && operator_family_application(pair.args[2]) !== nothing ||
+                throw(ArgumentError("a basis rule needs a named operator or an operator family action"))
+            push!(parameterized_entries, (pair.args[2], pair.args[3]))
+        else
+            push!(entries, (eigen, address, pair.args[3]))
+        end
     end
-    return (; name, labels, domains, entries, kind, normalized, orthonormal)
+    return (; name, labels, domains, entries, parameterized_entries, kind, normalized, orthonormal)
 end
 
 function family_action_expression(expression, names)
     expression isa Expr || return expression
-    expression.head === :quote && return expression
+    expression.head in (:quote, :inert, :macrocall) && return expression
     arguments = map(argument -> family_action_expression(argument, names), expression.args)
-    if expression.head === :call && first(arguments) === :sqrt
-        return Expr(:call, GlobalRef(@__MODULE__, :exact_family_root), arguments[2:end]...)
+    if expression.head === :call && length(arguments) == 2 &&
+       first(arguments) in (:sqrt, :sin, :cos, :exp)
+        return Expr(:call, GlobalRef(@__MODULE__, :exact_scalar_call), arguments...)
     end
     if expression.head === :call && first(arguments) === :*
         factors = arguments[2:end]
@@ -189,18 +197,80 @@ function basis_domain_expression(expression, labels)
     return Expr(:tuple, QuoteNode(head), map(arg -> basis_domain_expression(arg, labels), arguments)...)
 end
 
+const QUANTUM_OPERATOR_MARKERS = (Symbol("@operator"), Symbol("@unitary"), Symbol("@hermitian"))
+const REMOVED_OBSERVABLE_MARKER = Symbol("@observable")
+
+function is_operator_marker(section)
+    section isa Expr && section.head === :macrocall || return false
+    marker = first(section.args)
+    return marker in QUANTUM_OPERATOR_MARKERS || marker === REMOVED_OBSERVABLE_MARKER
+end
+
+function read_operator_declaration(section)
+    markers, names = Symbol[], Symbol[]
+    function add_marker(entry)
+        marker = first(entry.args)
+        marker === REMOVED_OBSERVABLE_MARKER &&
+            throw(ArgumentError("@observable is no longer a declaration; use @hermitian"))
+        push!(markers, marker)
+    end
+    function read_name_or_list(entry)
+        if entry isa Expr && entry.head in (:tuple, :block)
+            foreach(read_name_or_list, entry.args)
+        elseif entry isa Symbol
+            push!(names, entry)
+        elseif !(entry isa LineNumberNode)
+            throw(ArgumentError("operator declarations expect names"))
+        end
+    end
+    function read(entry)
+        if entry isa Expr && entry.head === :tuple
+            all(marker -> is_operator_marker(marker) && length(marker.args) == 2,
+                entry.args[1:end-1]) && is_operator_marker(last(entry.args)) ||
+                throw(ArgumentError("a comma-separated stack must end in a property declaration with names"))
+            foreach(add_marker, entry.args[1:end-1])
+            read(last(entry.args))
+        else
+            add_marker(entry)
+            arguments = entry.args[3:end]
+            if length(arguments) == 1 && is_operator_declaration(only(arguments))
+                read(only(arguments))
+            else
+                foreach(read_name_or_list, arguments)
+            end
+        end
+    end
+    read(section)
+    isempty(names) && throw(ArgumentError("an operator declaration requires at least one name"))
+    allunique(markers) || throw(ArgumentError("repeated operator declaration marker"))
+    Symbol("@operator") in markers && length(markers) > 1 &&
+        throw(ArgumentError("@operator cannot be stacked with a property declaration"))
+    return names, Symbol("@unitary") in markers, Symbol("@hermitian") in markers
+end
+
+function is_operator_declaration(section)
+    is_operator_marker(section) && return true
+    return section isa Expr && section.head === :tuple && !isempty(section.args) &&
+           is_operator_marker(first(section.args))
+end
+
 function canonical_algebra_section(section)
+    is_operator_declaration(section) && return true
     return section isa Expr && section.head === :macrocall &&
-           first(section.args) in (Symbol("@operator"), Symbol("@basis"), Symbol("@unitary"),
-                                   Symbol("@derived"), Symbol("@adjoints"), Symbol("@family"),
-                                   Symbol("@eigenfamily"), Symbol("@observable"), Symbol("@overlaps"),
-                                   Symbol("@trace"))
+           first(section.args) in (Symbol("@basis"), Symbol("@derived"), Symbol("@adjoints"),
+                                   Symbol("@family"), Symbol("@eigenfamily"), Symbol("@overlaps"),
+                                   Symbol("@trace"), Symbol("@identity"), Symbol("@order"))
 end
 
 """
 Lower the quantum declaration form of `@algebra Name [space]`. Declare map
-names with `@operator`, `@observable` for self-adjoint operators, or `@unitary`.
+names with `@operator`, `@hermitian` for self-adjoint operators, or `@unitary`. Stack `@unitary @hermitian X` or write
+`@unitary, @hermitian X` to declare both properties on `X`. A declaration such as
+`@operator D(α) :unitary` creates a callable operator family indexed by scalars.
+Property flags also work on a single operator, as in `@operator S :unitary`.
+Family arguments on the left of a rule bind the corresponding labels.
 Use `@derived` for derived expressions and `@adjoints` for local adjoint pairs.
+`@order a' a` gives the preferred left-to-right order for declared operators.
 `@trace A = value` declares a scalar trace of the entire local operator `A`.
 Indexed signatures such as `f(n ∈ 0:2)` can use `@family`, `@eigenfamily`,
 or `@basis`. An `@eigenfamily` supplies nonzero kets and requires at least
@@ -225,23 +295,33 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
     end
     supplied = length(arguments) == 2 ? first(arguments) : nothing
     operators, unitaries, observables, bases = Symbol[], Symbol[], Symbol[], Any[]
+    operator_families = NamedTuple[]
     derived, adjoints = Pair{Symbol,Any}[], Pair{Symbol,Symbol}[]
+    parameterized_adjoints, identities = Any[], Any[]
     overlaps = Tuple{Symbol,Symbol,Any}[]
     products, actions, commutators, traces = Any[], Any[], Any[], Any[]
+    order = nothing
     for section in sections
+        if is_operator_declaration(section)
+            specification = read_operator_family_specification(section)
+            if specification !== nothing && !isempty(specification.parameters)
+                push!(operator_families, specification)
+            elseif specification !== nothing
+                push!(operators, specification.name)
+                :unitary in specification.flags && push!(unitaries, specification.name)
+                :hermitian in specification.flags && push!(observables, specification.name)
+            else
+                names, unitary, hermitian = read_operator_declaration(section)
+                append!(operators, names)
+                unitary && append!(unitaries, names)
+                hermitian && append!(observables, names)
+            end
+            continue
+        end
         section isa Expr && section.head === :macrocall ||
             throw(ArgumentError("@algebra expects declaration sections"))
         kind = first(section.args)
-        if kind in (Symbol("@operator"), Symbol("@unitary"), Symbol("@observable"))
-            for entry in section.args[3:end]
-                for item in algebra_macro_entries!(Any[], entry)
-                    item isa Symbol || throw(ArgumentError("$kind expects names"))
-                    push!(operators, item)
-                    kind === Symbol("@unitary") && push!(unitaries, item)
-                    kind === Symbol("@observable") && push!(observables, item)
-                end
-            end
-        elseif kind in (Symbol("@basis"), Symbol("@family"), Symbol("@eigenfamily"))
+        if kind in (Symbol("@basis"), Symbol("@family"), Symbol("@eigenfamily"))
             push!(bases, read_quantum_basis(section, Symbol(String(kind)[2:end])))
         elseif kind === Symbol("@overlaps")
             length(section.args) == 5 && section.args[3] isa Symbol && section.args[4] isa Symbol ||
@@ -257,10 +337,21 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
         elseif kind === Symbol("@adjoints") && length(section.args) == 3
             for pair in algebra_macro_entries!(Any[], last(section.args))
                 pair isa Expr && pair.head === :call && length(pair.args) == 3 &&
-                    first(pair.args) === :(=>) && all(entry -> entry isa Symbol, pair.args[2:3]) ||
+                    first(pair.args) === :(=>) ||
                     throw(ArgumentError("@adjoints expects operator => operator pairs"))
-                push!(adjoints, pair.args[2] => pair.args[3])
+                if all(entry -> entry isa Symbol, pair.args[2:3])
+                    push!(adjoints, pair.args[2] => pair.args[3])
+                else
+                    push!(parameterized_adjoints, pair)
+                end
             end
+        elseif kind === Symbol("@identity") && length(section.args) == 3
+            algebra_macro_entries!(identities, last(section.args))
+        elseif kind === Symbol("@order")
+            order === nothing || throw(ArgumentError("an algebra can declare @order only once"))
+            order = map(operator_rule_address, section.args[3:end])
+            !isempty(order) && all(!isnothing, order) ||
+                throw(ArgumentError("write @order with declared operator names or their adjoints"))
         elseif kind === Symbol("@trace") && length(section.args) == 3
             for definition in algebra_macro_entries!(Any[], last(section.args))
                 definition isa Expr && definition.head === :(=) && length(definition.args) == 2 ||
@@ -285,12 +376,18 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
     end
 
     basis_names = map(basis -> basis.name, bases)
+    operator_family_names = map(family -> family.name, operator_families)
     derived_names = map(first, derived)
-    allunique((name, operators..., derived_names..., basis_names...)) ||
+    members = (operators..., operator_family_names..., derived_names..., basis_names...)
+    allunique((name, members...)) ||
         throw(ArgumentError("algebra, operator, derived, and basis names must be distinct"))
-    for member in (operators..., derived_names..., basis_names...)
+    for member in members
         member in CANONICAL_ALGEBRA_RESERVED_NAMES &&
             throw(ArgumentError("quantum algebra member $member conflicts with an algebra property"))
+    end
+    for family in operator_families
+        any(parameter -> parameter in (name, members...), family.parameters) &&
+            throw(ArgumentError("operator family argument names cannot shadow declared algebra names"))
     end
     partners = Dict{Symbol,Symbol}()
     for (op, partner) in adjoints
@@ -298,13 +395,30 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
             throw(ArgumentError("adjoint pairs must name declared operators"))
         (op in unitaries || partner in unitaries) &&
             throw(ArgumentError("@unitary already supplies the operator's adjoint"))
+        op !== partner && (op in observables || partner in observables) &&
+            throw(ArgumentError("a self-adjoint operator must be its own adjoint"))
         (haskey(partners, op) || haskey(partners, partner)) &&
             throw(ArgumentError("an operator can have one declared adjoint partner"))
         partners[op] = partner
         partners[partner] = op
     end
+    involutions = intersect(unitaries, observables)
+    for op in observables
+        haskey(partners, op) && continue
+        partners[op] = op
+        push!(adjoints, op => op)
+    end
+    order_entries = if order === nothing
+        ()
+    else
+        all(entry -> first(entry) in operators, order) ||
+            throw(ArgumentError("@order entries must name declared operators"))
+        resolved = map(entry -> declared_operator_expression(entry, partners), order)
+        allunique(resolved) || throw(ArgumentError("@order entries must be distinct"))
+        resolved
+    end
     for basis in bases
-        any(label -> label in (name, operators..., derived_names..., basis_names...), basis.labels) &&
+        any(label -> label in (name, members...), basis.labels) &&
             throw(ArgumentError("basis labels must differ from algebra, operator, and basis names"))
     end
     for basis in bases
@@ -315,10 +429,27 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
                 throw(ArgumentError("family rule names an undeclared operator $op"))
         end
     end
-    for op in unitaries, addresses in (((op, true), (op, false)), ((op, false), (op, true)))
-        has_inverse_product(products, addresses) && continue
-        left, right = map(address -> declared_operator_expression(address, partners), addresses)
-        push!(products, :($left * $right => 1))
+    for op in unitaries
+        if op in involutions
+            square = ((op, false), (op, false))
+            matching = findall(products) do rule
+                has_inverse_product((resolve_formal_adjoints(rule, partners),), square)
+            end
+            if isempty(matching)
+                push!(products, :($op * $op => 1))
+            else
+                rhs = [last(products[i].args) for i in matching]
+                products[first(matching)] =
+                    :($(GlobalRef(@__MODULE__, :checked_involution_square))($op, $(rhs...)))
+                deleteat!(products, matching[2:end])
+            end
+        else
+            for addresses in (((op, true), (op, false)), ((op, false), (op, true)))
+                has_inverse_product(products, addresses) && continue
+                left, right = map(address -> declared_operator_expression(address, partners), addresses)
+                push!(products, :($left * $right => 1))
+            end
+        end
     end
 
     space = gensym(:space)
@@ -327,15 +458,25 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
     raw_families = map(_ -> gensym(:family), bases)
     definitions = Any[]
     captures = Symbol[]
-    exclusions = Set{Symbol}((operators..., derived_names..., basis_names...))
+    exclusions = Set{Symbol}(members)
     if supplied isa Symbol
         supplied in exclusions && throw(ArgumentError("the supplied space name conflicts with a declared member"))
         push!(definitions, :(local $supplied = $space))
         push!(exclusions, supplied)
     end
-    for expression in (products..., actions..., commutators..., traces...)
+    seen_products = Set{Tuple}()
+    products = map(products) do rule
+        lowered = parameterized_product_rule(rule, operator_families, exclusions, captures, seen_products)
+        lowered === rule && algebra_input_names!(captures, rule, exclusions)
+        return lowered
+    end
+    for expression in (actions..., commutators..., traces...)
         algebra_input_names!(captures, expression, exclusions)
     end
+    seen_adjoints = Set{Symbol}()
+    parameterized_adjoints = map(rule -> parameterized_adjoint_rule(
+        rule, operator_families, exclusions, captures, seen_adjoints), parameterized_adjoints)
+    identities = map(rule -> declared_family_identity(rule, space, exclusions, captures), identities)
     instance = gensym(:instance)
     direct_overlap_inputs = Symbol[]
     overlap_definitions = map(overlaps) do (target, source, value)
@@ -409,11 +550,16 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
         if length(basis.labels) == 1 && only(basis.domains) === :ℤ
             label = only(basis.labels)
             for (eigen, (op, adjoint), rhs) in basis.entries
-                !eigen && !adjoint && op in unitaries || continue
-                any(entry -> entry[2] == (op, true), basis.entries) && continue
+                !eigen && op in unitaries || continue
                 inverse = integer_translation(rhs, basis.name, label; inverse=true)
                 inverse === nothing && continue
-                push!(entries, (false, (op, true), inverse))
+                if op in involutions
+                    shifted = last(rhs.args)
+                    unshifted = shifted === label || iszero(last(shifted.args))
+                    unshifted || throw(ArgumentError("a self-adjoint unitary cannot translate an integer basis by a nonzero step"))
+                elseif !adjoint && !any(entry -> entry[2] == (op, true), basis.entries)
+                    push!(entries, (false, (op, true), inverse))
+                end
             end
         end
         for (index, (eigen, address, rhs)) in pairs(entries)
@@ -436,6 +582,12 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
                 push!(rules, rule)
             end
         end
+        seen_actions = Set{Tuple}()
+        for (lhs, rhs) in basis.parameterized_entries
+            expression = family_action_expression(resolve_formal_adjoints(rhs, partners), basis_names)
+            push!(rules, parameterized_basis_rule(lhs, expression, operator_families, basis,
+                                                 exclusions, captures, seen_actions))
+        end
         family_actions = Expr(:tuple, rules...)
         rule_call = :($(GlobalRef(@__MODULE__, :basis_rules))($space, $family, $family_actions))
         push!(actions, Expr(:..., rule_call))
@@ -449,14 +601,24 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
         constructor = GlobalRef(@__MODULE__, op in observables ? :observable : :operator)
         push!(operator_definitions, :(local $op = $constructor($(QuoteNode(op)), $space; properties=$properties)))
     end
+    for family in operator_families
+        constructor = GlobalRef(@__MODULE__, :DeclaredOperatorFamily)
+        namespace = QuoteNode(Base.fullname(caller))
+        binding = family.name
+        push!(operator_definitions,
+              :(local $binding = $constructor($namespace, $(QuoteNode(name)), $(QuoteNode(binding)),
+                                              $(QuoteNode(family.parameters)), $space, $(QuoteNode(Tuple(family.flags))))))
+    end
     overlap_only_inputs = Set(setdiff(direct_overlap_inputs, captures))
     captures = unique((captures..., direct_overlap_inputs...))
     capture_definitions = [:(local $entry = $(GlobalRef(Core, :getfield))($config, $(QuoteNode(entry))))
                            for entry in captures]
     constructor = GlobalRef(@__MODULE__, :QAlgebra)
-    adjoint_pairs = Expr(:tuple, [:($op => $partner) for (op, partner) in adjoints]...)
+    adjoint_pairs = Expr(:tuple, [:($op => $partner) for (op, partner) in adjoints]...,
+                         parameterized_adjoints...)
     operator_members = quantum_member_tuple(operators, operators)
     family_members = quantum_member_tuple(basis_names, raw_families)
+    operator_family_members = quantum_member_tuple(operator_family_names, operator_family_names)
     derived_members = quantum_member_tuple(derived_names, derived_names)
     body = quote
         $(capture_definitions...)
@@ -467,7 +629,9 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
                          actions=$(Expr(:tuple, map(expr -> resolve_formal_adjoints(expr, partners), actions)...)),
                          commutators=$(Expr(:tuple, map(expr -> resolve_formal_adjoints(expr, partners), commutators)...)),
                          traces=$(Expr(:tuple, map(expr -> resolve_formal_adjoints(expr, partners), traces)...)),
-                         adjoints=$adjoint_pairs, operators=$operator_members,
+                         adjoints=$adjoint_pairs, identities=$(Expr(:tuple, identities...)),
+                         order=$(Expr(:tuple, order_entries...)),
+                         operators=$operator_members, operator_families=$operator_family_members,
                          families=$family_members, derived=$derived_members, factory=$factory)
         $(overlap_definitions...)
         $instance

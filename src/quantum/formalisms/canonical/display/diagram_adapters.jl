@@ -43,7 +43,7 @@ function render_dirac_label(io, ::typeof(diagram_plain), label, role, key=nothin
     diagram_plain_dirac(io, label, role isa KetRole, key)
 end
 
-function render_diagram_atom(io, render, map::Map, space::Space{<:Union{KetRole,BraRole}})
+function render_diagram_atom(io, render, map::CanonicalLeaf, space::Space{<:Union{KetRole,BraRole}})
     method = map.method
     if method === ket_from_vector
         label = first(map.arguments)
@@ -101,4 +101,25 @@ function structure_point_label(io, point::Point, ::Space{KetRole})
         return diagram_plain_dirac(io, only(map.arguments), true)
     end
     return diagram_plain(io, point)
+end
+
+function render_diagram_atom(io, ::typeof(diagram_tex), map::CanonicalLeaf,
+                             space::Space{<:Union{OperatorRole,RestrictedOperatorRole}})
+    if map.method === identity
+        label = only(map.arguments)
+        label isa Union{Symbol,OperatorFamilyLabel} || return false
+        print(io, latex_operator_label(label))
+    elseif map.method === identitymap
+        print(io, latex_operator_label(:id), "_{")
+        diagram_tex(io, domain(map))
+        print(io, '}')
+    else
+        return false
+    end
+    return true
+end
+
+function show_latex_atom(io::IO, atom::CanonicalAtom)
+    render_diagram_atom(io, diagram_tex, atom, atom.space) && return
+    print(io, latex_label(atom))
 end

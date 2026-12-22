@@ -310,11 +310,19 @@ linear-map sum. Map factors remain in their written order. A supplied
 equation can justify collecting two terms that differ structurally.
 """
 function collect_coefficients(value::VectorValue, relations::Relations=Relations())
-    value.method === (+) || return value
+    value.method in ((+), (*)) || return value
     all(condition -> condition_status(condition, relations) === Established,
         domain_requirements(value)) || return value
     space = value.space
     field = scalar_field(space)
+    if value.method === (*)
+        coefficient, term = coefficient_term(value, space, field, relations)
+        reduced = reduce_exact_scalar(coefficient, relations)
+        isequal(coefficient, reduced) && return value
+        result = evaluate(scalar_multiplication(space, field), (reduced, term), relations)
+        return valid_replacement(value, result, relations) &&
+               preserves_guarantees(value, result, relations) ? result : value
+    end
     summands = ordered_summands(value, space)
     terms = Any[]
     coefficients = Any[]
@@ -333,6 +341,12 @@ function collect_coefficients(value::VectorValue, relations::Relations=Relations
             coefficients[index] = evaluate(addition(field), (coefficients[index], coefficient), relations)
             combined = true
         end
+    end
+    for index in eachindex(coefficients)
+        coefficient = coefficients[index]
+        reduced = reduce_exact_scalar(coefficient, relations)
+        combined |= !isequal(coefficient, reduced)
+        coefficients[index] = reduced
     end
     combined || return value
     groups = map(coefficients, terms) do coefficient, term

@@ -39,3 +39,24 @@
     @test !hasprop(C, SelfAdjoint())
     @test !hasprop(result, SelfAdjoint())
 end
+
+@testset "Canonical composite guarantees agree with explicit maps" begin
+    H = HilbertSpace(:composite_evidence; dimension=2)
+    U = operator(:declared_unitary, H; properties=(Unitary(),))
+    V = operator(:scoped_unitary, H)
+    us, vs = generate_map(U), generate_map(V)
+    product = U * V
+    formal_product = us ∘ vs
+    facts = extend(Relations(), Assumption(vs, Unitary()))
+    @test !satisfies(product, Unitary())
+    @test !satisfies(formal_product, Unitary())
+    @test satisfies(product, Unitary(), facts)
+    @test satisfies(formal_product, Unitary(), facts)
+    @test !satisfies(product, Unitary())
+
+    state = ket(basis_vector(H, 1))
+    normalized = U * state
+    @test satisfies(normalized, Normalized())
+    @test simplify(normalized' * normalized) == 1
+    @test satisfies(generate_map(normalized), Normalized())
+end

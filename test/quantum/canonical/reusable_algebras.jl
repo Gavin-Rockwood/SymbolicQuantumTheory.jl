@@ -42,15 +42,10 @@
         @test isequal(simplify(charge(3)' * jump * charge(2)), 1 // 2)
         @test evaluate(generate_map(S'), ket_vector(charge(3)), model.core) == ket_vector(charge(2))
     end
-    partial = q1.S * q2.charge(2)
-    @test domain(partial) == Set((q1.space,))
-    @test codomain(partial) == Set((q1.space, q2.space))
-    @test quantum_role(partial) === :map
-    @test simplify(partial * q1.charge(1)) == q1.charge(2) * q2.charge(2)
-    original_partial = Charge.S * q1.charge(2)
-    @test domain(original_partial) == Set((Charge.space,))
-    @test codomain(original_partial) == Set((Charge.space, q1.space))
-    @test simplify(original_partial * Charge.charge(1)) == Charge.charge(2) * q1.charge(2)
+    @test_throws DimensionMismatch q1.S * q2.charge(2)
+    @test simplify(q1.S * (q1.charge(1) * q2.charge(2))) == q1.charge(2) * q2.charge(2)
+    @test_throws DimensionMismatch Charge.S * q1.charge(2)
+    @test simplify(Charge.S * (Charge.charge(1) * q1.charge(2))) == Charge.charge(2) * q1.charge(2)
     @test_throws ArgumentError Charge(:invalid_capture; missing=2)
     @test_throws ArgumentError Charge(HilbertSpace(:real; field=RealField()))
 end

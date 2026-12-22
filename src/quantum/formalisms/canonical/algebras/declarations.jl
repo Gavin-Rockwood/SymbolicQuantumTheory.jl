@@ -18,9 +18,9 @@ function observable(name::Symbol, space::AbstractSpace; properties=(), pairing=n
     return operator(name, space; properties=(properties..., SelfAdjoint(data)), pairing=data)
 end
 
-const CANONICAL_ALGEBRA_GROUPS = (:operators, :families, :derived)
+const CANONICAL_ALGEBRA_GROUPS = (:operators, :families, :operator_families, :derived)
 const CANONICAL_ALGEBRA_RESERVED_NAMES =
-    (:space, :products, :actions, :commutators, :adjoints, :traces, :core,
+    (:space, :products, :actions, :commutators, :adjoints, :traces, :identities, :order, :core,
      CANONICAL_ALGEBRA_GROUPS..., QALGEBRA_PRIVATE_FIELDS...)
 
 quantum_factory_scalar(::Type{CanonicalQuantumMechanics}, value) =
@@ -37,33 +37,57 @@ function validate_quantum_members(::Type{CanonicalQuantumMechanics}, members)
         throw(ArgumentError("an algebra namespace requires unbound quantum expressions"))
     all(family -> family isa Function, members.families) ||
         throw(ArgumentError("an algebra namespace requires unbound basis functions"))
+    all(family -> family isa DeclaredOperatorFamily, get(members, :operator_families, (;))) ||
+        throw(ArgumentError("an operator family namespace requires declared operator families"))
     return nothing
 end
 
 """
-    QAlgebra([space]; products=(), actions=(), commutators=(), adjoints=(), traces=())
+    QAlgebra([space]; products=(), actions=(), commutators=(), adjoints=(), traces=(), identities=(), order=())
 
 Keep ordered quantum rules and their corresponding core rules. Premises on a
 `RewriteRule` stay local and are required before either representation is used.
 Formal adjoint pairs declare an involution of the local operators.
 Trace pairs assert the ordinary scalar trace of an entire local operator.
+Identity equations identify explicitly declared local expressions.
+The optional `@order a' a` declaration lists operators in preferred product
+order. The ordered tuple is available as `algebra.order` on each instance.
 On an algebra returned by `@algebra`, access each declared member by name or
-through the grouped named tuples `.operators`, `.families`, and `.derived`.
+through the grouped named tuples `.operators`, `.operator_families`, `.families`,
+and `.derived`. Operator families bind their result to the local algebra.
 These properties bind their members to the local algebra when accessed.
 Call a declaration as `algebra(:name)` or `algebra(space)` to rebuild it
 for another system. Keywords can override scalar coefficients captured by
 the declaration.
 """
 function QAlgebra{CanonicalQuantumMechanics}(space::Union{Nothing,AbstractSpace}=nothing;
-        products=(), actions=(), commutators=(), adjoints=(), traces=(),
-        operators::NamedTuple=(;), families::NamedTuple=(;),
+        products=(), actions=(), commutators=(), adjoints=(), traces=(), identities=(), order=(),
+        operators::NamedTuple=(;), families::NamedTuple=(;), operator_families::NamedTuple=(;),
         derived::NamedTuple=(;), factory=nothing)
-    return QAlgebra{CanonicalQuantumMechanics}(space, (; products, actions, commutators, adjoints, traces),
-                                               (; operators, families, derived), factory)
+    return QAlgebra{CanonicalQuantumMechanics}(space, (; products, actions, commutators, adjoints, traces, identities, order),
+                                               (; operators, families, operator_families, derived), factory)
 end
 
 QAlgebra(space::Union{Nothing,AbstractSpace}=nothing; kwargs...) =
     QAlgebra{CanonicalQuantumMechanics}(space; kwargs...)
+
+function checked_quantum_order(order, space)
+    order isa Tuple || throw(ArgumentError("an algebra's order must be a tuple of operators"))
+    for entry in order
+        entry isa CanonicalExpr && entry.algebra === nothing ||
+            throw(ArgumentError("order entries must be unbound local operators"))
+        atom = entry.method === adjoint ? only(entry.arguments) : entry
+        atom isa CanonicalExpr && atom.method === identity ||
+            throw(ArgumentError("order entries must be atomic operators or their adjoints"))
+        value = only(atom.arguments)
+        role = value isa CanonicalLeaf ? canonical_role(value) : nothing
+        role isa OperatorRole && value.method === identity &&
+            (space === nothing || isequal(role.system, space)) ||
+            throw(ArgumentError("order entries must be local operator symbols"))
+    end
+    allunique(order) || throw(ArgumentError("order entries must be distinct"))
+    return order
+end
 
 """Construct the indexed ket from a declared basis on an algebra instance."""
 function ket(data, algebra::QAlgebra{CanonicalQuantumMechanics}; basis)
@@ -77,7 +101,8 @@ end
 
 @inline function Base.getproperty(value::QAlgebra{CanonicalQuantumMechanics}, name::Symbol)
     name === :space && return getfield(value, :space)
-    if name in (:products, :actions, :commutators, :adjoints, :traces)
+    name === :order && return map(entry -> bind_algebra(entry, value), getfield(value, :_rules).order)
+    if name in (:products, :actions, :commutators, :adjoints, :traces, :identities)
         return getfield(getfield(value, :_rules), name)::Tuple
     elseif name === :core
         return getfield(getfield(value, :_properties), :core)::Algebra
@@ -86,17 +111,4 @@ end
         return map(member -> bind_quantum_member(member, value), members)
     end
     return quantum_member_property(value, name)
-end
-
-function Base.show(io::IO, value::QAlgebra{CanonicalQuantumMechanics})
-    print(io, "QAlgebra{", nameof(CanonicalQuantumMechanics), "}(")
-    if value.space !== nothing
-        show(io, value.space)
-        print(io, ", ")
-    end
-    print(io, "products=", length(value.products), ", actions=", length(value.actions),
-          ", commutators=", length(value.commutators))
-    isempty(value.adjoints) || print(io, ", adjoints=", length(value.adjoints))
-    isempty(value.traces) || print(io, ", traces=", length(value.traces))
-    print(io, ')')
 end

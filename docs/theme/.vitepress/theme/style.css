@@ -36,7 +36,7 @@ mjx-container[jax='SVG'] { max-width: 100%; overflow-x: auto; overflow-y: hidden
 }
 
 .VPHero .name {
-  font-size: clamp(1.5rem, 4.3vw, 3rem);
+  font-size: clamp(1.25rem, 4.3vw, 2.75rem);
   overflow-wrap: anywhere;
 }
 
@@ -44,4 +44,9 @@ mjx-container[jax='SVG'] { max-width: 100%; overflow-x: auto; overflow-y: hidden
   .VPNavBarTitle .title {
     font-size: 13px;
   }
+}
+
+/* Keep the archive link available on articles with a section sidebar. */
+.VPFooter.has-sidebar {
+  display: block !important;
 }

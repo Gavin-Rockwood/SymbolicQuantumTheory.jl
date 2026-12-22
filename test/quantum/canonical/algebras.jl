@@ -219,7 +219,7 @@ end
     @test simplify(Shift * alternate_signature) == Shift * alternate_signature
     @variables x y
     unknown_overlap = state(x)' * state(y)
-    @test simplify(unknown_overlap) == unknown_overlap
+    @test simplify(unknown_overlap) == delta(x, y)
 
     vector = ket_vector(start)
     @test evaluate(generate_map(Shift), vector, shift_algebra.core) == ket_vector(2 * middle)
@@ -234,4 +234,149 @@ end
     end
     @test_throws ArgumentError Shift * another.other(0)
     @test_throws ArgumentError simplify(Shift * start, another)
+end
+
+@testset "Composed operator annotations" begin
+    @algebra AnnotatedQubit{CanonicalQuantumMechanics} begin
+        @unitary @hermitian X Y
+        @hermitian @unitary Z
+        @unitary, @hermitian W, P
+        @hermitian H
+        @unitary U
+        @operator A
+        @basis spin(n ∈ 0:1) begin
+            @action X => spin(1 - n)
+            @eigen H => n
+        end
+        @products begin
+            Z * Z => 1
+            Z' * Z => 1
+            Z * Z' => 1
+        end
+    end
+
+    identity = operator(identitymap(AnnotatedQubit.space))
+    for op in (AnnotatedQubit.X, AnnotatedQubit.Y, AnnotatedQubit.Z,
+               AnnotatedQubit.W, AnnotatedQubit.P)
+        primitive = generate_map(op)
+        @test satisfies(primitive, Unitary())
+        @test satisfies(primitive, SelfAdjoint())
+        @test simplify(op') == op
+        @test simplify(op * op) == identity
+        @test simplify(op' * op) == identity
+    end
+
+    left, right = AnnotatedQubit(:annotated_left), AnnotatedQubit(:annotated_right)
+    @test left.space != right.space
+    @test simplify(left.X * left.X) == operator(identitymap(left.space))
+    @test simplify(right.X' * right.X) == operator(identitymap(right.space))
+    @test simplify(left.X' * left.spin(0)) == left.spin(1)
+    @test simplify(right.X * right.spin(1)) == right.spin(0)
+    @test simplify(left.H * left.spin(1)) == left.spin(1)
+    @test simplify(left.H') == left.H
+    @test simplify(left.H' * left.spin(1)) == left.spin(1)
+    @test satisfies(generate_map(left.H), SelfAdjoint())
+    @test !satisfies(generate_map(left.H), Unitary())
+    @test satisfies(generate_map(left.U), Unitary())
+    @test !satisfies(generate_map(left.U), SelfAdjoint())
+    @test !satisfies(generate_map(left.A), Unitary())
+    @test !satisfies(generate_map(left.A), SelfAdjoint())
+    @test simplify(generate_map(left.X * left.X), left.core) == identitymap(left.space)
+
+    @algebra InferredInvolution begin
+        @unitary, @hermitian X
+    end
+    @algebra InferredHermitian begin
+        @hermitian H
+    end
+    @test InferredInvolution isa QAlgebra{CanonicalQuantumMechanics}
+    @test InferredHermitian isa QAlgebra{CanonicalQuantumMechanics}
+    @test simplify(InferredInvolution.X * InferredInvolution.X) ==
+          operator(identitymap(InferredInvolution.space))
+    @test satisfies(generate_map(InferredHermitian.H), SelfAdjoint())
+end
+
+@testset "Invalid composed operator annotations" begin
+    for declaration in (
+        :(@algebra InvalidAnnotations begin @unitary @hermitian end),
+        :(@algebra InvalidAnnotations begin @unitary @hermitian X() end),
+        :(@algebra InvalidAnnotations begin @unitary @unitary X end),
+        :(@algebra InvalidAnnotations begin @hermitian @hermitian X end),
+        :(@algebra InvalidAnnotations begin @operator @unitary X end),
+        :(@algebra InvalidAnnotations begin @unitary, @hermitian, X end),
+        :(@algebra InvalidAnnotations begin
+            @unitary @hermitian X
+            @basis level(n ∈ ℤ) begin
+                @action X => level(n + 1)
+            end
+        end),
+        :(@algebra InvalidAnnotations begin
+            @unitary @hermitian X
+            @operator Y
+            @adjoints begin
+                X => Y
+            end
+        end),
+    )
+        @test_throws ArgumentError macroexpand(@__MODULE__, declaration)
+    end
+
+    @test_throws ArgumentError begin
+        @algebra ConflictingSquare begin
+            @unitary @hermitian X
+            @products begin
+                X * X => -1
+            end
+        end
+    end
+end
+
+@testset "Removed observable annotation names its replacement" begin
+    for declaration in (
+        :(@algebra RemovedAnnotation begin @observable X end),
+        :(@algebra RemovedAnnotation begin @unitary @observable X end),
+        :(@algebra RemovedAnnotation begin @unitary, @observable X end),
+    )
+        @test_throws r"@hermitian" macroexpand(@__MODULE__, declaration)
+    end
+end
+
+@testset "Instance-local operator order" begin
+    @algebra OrderedBareBoson begin
+        @operator a
+        @order a' a
+    end
+    @test OrderedBareBoson.order == (OrderedBareBoson.a', OrderedBareBoson.a)
+    @test all(entry -> entry.algebra === OrderedBareBoson, OrderedBareBoson.order)
+    @test hasproperty(OrderedBareBoson, :order)
+    mode = OrderedBareBoson(:ordered_mode)
+    @test mode.order == (mode.a', mode.a)
+    @test all(entry -> entry.algebra === mode, mode.order)
+    @test mode.order != OrderedBareBoson.order
+    @test isempty(QAlgebra().order)
+    attached = with_family(mode, StateFamily(:ordered_levels, mode.space, 0:1))
+    @test attached.order == (attached.a', attached.a)
+    @test all(entry -> entry.algebra === attached, attached.order)
+    rebuilt = attached(:ordered_copy)
+    @test rebuilt.order == (rebuilt.a', rebuilt.a)
+    @test all(entry -> entry.algebra === rebuilt, rebuilt.order)
+
+    @algebra OrderedPartners begin
+        @operator a b
+        @adjoints a => b
+        @order a' a
+    end
+    @test OrderedPartners.order == (OrderedPartners.b, OrderedPartners.a)
+
+    for declaration in (
+        :(@algebra InvalidOrder begin @operator a; @order end),
+        :(@algebra InvalidOrder begin @operator a; @order b a end),
+        :(@algebra InvalidOrder begin @operator a; @order a*a end),
+        :(@algebra InvalidOrder begin @operator a; @order a a end),
+        :(@algebra InvalidOrder begin @operator a; @order a; @order a' end),
+        :(@algebra InvalidOrder begin @hermitian a; @order a a' end),
+        :(@algebra InvalidOrder begin @operator a b; @adjoints a => b; @order a' b end),
+    )
+        @test_throws ArgumentError macroexpand(@__MODULE__, declaration)
+    end
 end

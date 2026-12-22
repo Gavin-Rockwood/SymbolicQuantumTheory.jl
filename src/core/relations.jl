@@ -52,7 +52,12 @@ struct RewriteRule
     end
 end
 
-"""An immutable collection of local assumptions, symmetric equations and directed rules."""
+"""
+An immutable collection of local assumptions, symmetric equations and directed rules.
+
+`Relations(positive=(x, y))` adds both `Nonnegative()` and `Nonzero()` assumptions
+for each real scalar in the tuple.
+"""
 struct Relations
     assumptions::Tuple{Vararg{Assumption}}
     equations::Tuple{Vararg{Equation}}
@@ -60,10 +65,27 @@ struct Relations
 
     function Relations(; assumptions::Tuple{Vararg{Assumption}}=(),
                        equations::Tuple{Vararg{Equation}}=(),
-                       rules::Tuple{Vararg{RewriteRule}}=())
+                       rules::Tuple{Vararg{RewriteRule}}=(),
+                       positive=())
+        positive isa Tuple || throw(ArgumentError("positive must be a tuple of real scalars"))
+        if !isempty(positive)
+            properties = Tuple(Iterators.flatten(map(strictly_positive_assumptions, positive)))
+            assumptions = (assumptions..., properties...)
+        end
         return new(unique_declarations(assumptions), unique_declarations(equations),
                    unique_declarations(rules))
     end
+end
+
+function strictly_positive_assumptions(value)
+    value isa Real && !(value isa Bool) && real_scalar_status(value) === Established ||
+        throw(ArgumentError("positive requires real scalar values or expressions"))
+    literal = scalar_raw(value)
+    if literal isa Number
+        literal isa Real && !(literal isa Bool) && isfinite(literal) && literal > 0 ||
+            throw(ArgumentError("positive requires strictly positive finite real literals"))
+    end
+    return (Assumption(value, Nonnegative()), Assumption(value, Nonzero()))
 end
 
 assumption_identity(entry::Assumption) = (entry.subject, entry.property)

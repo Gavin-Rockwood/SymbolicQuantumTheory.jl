@@ -4,7 +4,7 @@ using Symbolics: @variables
     H = HilbertSpace(:spectral_evidence; dimension=3)
     @algebra Spectra H begin
         @operator A
-        @observable B
+        @hermitian B
         @derived energy = A + B
         @family states(n ∈ 0:1) begin
             @action B => states(1 - n)

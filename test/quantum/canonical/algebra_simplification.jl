@@ -1,4 +1,4 @@
-using Symbolics: @variables
+using Symbolics: Num, @variables
 
 @testset "One basis action on a ket, in an overlap, and on a joint state" begin
     @algebra RuleQubit begin
@@ -39,10 +39,10 @@ using Symbolics: @variables
 
     @variables x y
     overlap = q1.state(x)' * q1.state(y)
-    @test simplify(overlap) == overlap
-    scope = extend(Relations(), Equation(overlap, QExpr(1 // 4)))
-    @test simplify(overlap, scope) == 1 // 4
-    @test simplify(overlap) == overlap
+    @test simplify(overlap) == delta(x, y)
+    scope = extend(Relations(), Equation(overlap, QExpr(1)))
+    @test simplify(overlap, scope) == 1
+    @test simplify(overlap) == delta(x, y)
 end
 
 @testset "Basis fallbacks and coefficient overrides preserve the instance" begin
@@ -75,4 +75,74 @@ end
     @test quantum_role(zero_ket) === :ket
     @test codomain(zero_ket) == Set((original.space,))
     @test ket_vector(zero_ket) == zero(original.space)
+end
+
+@testset "Formal bosonic commutators" begin
+    @algebra FormalCommutatorBoson begin
+        @operator a
+        @commutators begin
+            [a, a'] => 1
+        end
+    end
+
+    for boson in (FormalCommutatorBoson, FormalCommutatorBoson(:commutator_site))
+        a = boson.a
+        I = operator(identitymap(boson.space))
+        law = commutator(a, a')
+        @test simplify(law) == I
+        @test simplify(2 * law) == 2 * I
+        @test simplify(law + 2 * a') == I + 2 * a'
+        @test quantum_role(law) === :operator
+        @test_throws ArgumentError simplify(law; max_steps=0)
+        @test_throws ArgumentError generate_map(a')
+        @test isempty(boson.core.products)
+        cancelled = collect_coefficients(a' * a - a' * a)
+        @test cancelled == QExpr(zero(Operators(boson.space)))
+    end
+
+    @algebra NormalOrderedCommutatorBoson begin
+        @operator a
+        @order a' a
+        @basis fock(n ∈ ℕ₀) begin
+            @action a => sqrt(n) * fock(n - 1)
+            @action a' => sqrt(n + 1) * fock(n + 1)
+        end
+        @commutators begin
+            [a, a'] => 1
+        end
+    end
+    normal = NormalOrderedCommutatorBoson.a
+    @test simplify(normal' * normal - normal * normal') ==
+          -operator(identitymap(NormalOrderedCommutatorBoson.space))
+    fock = NormalOrderedCommutatorBoson.fock
+    @test ket_vector(simplify(4 * normal' * normal * normal * normal * fock(0))) ==
+          zero(NormalOrderedCommutatorBoson.space)
+    x = normal' + normal
+    vacuum_column = operator_matrix(simplify(expand(x*x*x*x)), fock; rows=[0, 2], cols=[0])
+    expected = [3, 6 * sqrt(Num(2))]
+    @test all(iszero, SymbolicQuantumTheory.basis_reduce.(vec(vacuum_column) .- expected))
+
+    @algebra FormalOrderWithoutLaw begin
+        @operator a
+        @order a' a
+    end
+    bare = FormalOrderWithoutLaw.a
+    @test simplify(bare * bare') == bare * bare'
+    @test_throws ArgumentError generate_map(bare')
+
+    @variables λ
+    H = HilbertSpace(:conditional_oscillator)
+    a = operator(:a, H)
+    law = commutator(a, a')
+    premise = Assumption(λ, Nonzero())
+    conditional = QAlgebra{CanonicalQuantumMechanics}(H;
+        commutators=(RewriteRule(law, 1; premises=(premise,)),))
+    @test simplify(law, conditional) == law
+    @test simplify(law, conditional, Relations(; assumptions=(premise,))) ==
+          operator(identitymap(H))
+
+    D = dense_domain(H, VectorSpace(:commutator_core, ComplexField()))
+    restricted = operator(Map(:R, Hom(D, H)))
+    @test_throws Union{ArgumentError,DimensionMismatch} QAlgebra{CanonicalQuantumMechanics}(H;
+        commutators=([restricted, a'] => 1,))
 end

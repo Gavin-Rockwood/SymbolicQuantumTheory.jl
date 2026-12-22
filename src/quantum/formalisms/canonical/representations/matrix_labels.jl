@@ -24,10 +24,12 @@ function matrix_family_labels(family, order)
     return selected_family_labels(family, order)
 end
 
+matrix_basis_state(basis, label) = basis(label...)
+
 function prepare_matrix_states(basis::BoundQuantumFamily, order=nothing)
     family = matrix_family(basis)
     labels = matrix_family_labels(family, order)
-    return (; states=map(label -> basis(label...), labels),
+    return (; states=map(label -> matrix_basis_state(basis, label), labels),
             boundaries=(family_boundary(family),))
 end
 
@@ -65,7 +67,7 @@ function prepare_matrix_states(bases::Tuple{Vararg{BoundQuantumFamily}}, order=n
         throw(DimensionMismatch("the factors of a joint basis must be on distinct systems"))
     labels = joint_matrix_labels(families, order)
     states = map(labels) do indices
-        foldl(*, map((basis, label) -> basis(label...), bases, indices))
+        foldl(*, map(matrix_basis_state, bases, indices))
     end
     return (; states, boundaries)
 end

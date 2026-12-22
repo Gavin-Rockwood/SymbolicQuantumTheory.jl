@@ -1,8 +1,15 @@
 # SymbolicQuantumTheory.jl
 
-The [package guide](docs/README.md) covers the basics through finite
-operator matrices. The [example notebooks](examples/README.md)
-also cover the newest features under development.
+[Start with a qubit flip](docs/index.md), then use the [Usage Guide](docs/guide/index.md)
+to build quantum expressions or [Core](docs/core/index.md) to explore the
+underlying mathematics. The [worked examples](docs/examples/index.md)
+walk through calculations from angular momentum to partial traces.
+For Hamiltonians, start with [changing frames](docs/guide/frames.md),
+then explore the [rotating-wave approximation](docs/examples/rwa.md)
+or [Schrieffer–Wolff transformations](docs/guide/effective.md).
+The [tunable coupler study](docs/examples/coupler.md) compares both
+approximations with a multilevel calculation. The [notebook collection](examples/README.md)
+lets you experiment with the calculations interactively.
 
 To preview the VitePress guide, install Julia, Node.js 20 or later and npm.
 Run `sh docs/preview.sh` from the repository root and open
@@ -36,7 +43,10 @@ how a declared operator acts on a ket, inside an overlap and on a joint
 state. Each instance prepares its own rules. Labels and assumptions
 specific to a calculation are checked when the rules apply.
 The [two-transmon notebook](examples/two_transmons.ipynb) uses `*`
-for both local composition and independent quantum factors. The
+for both local composition and independent quantum factors. A ket or
+bra must cover every system its operator acts on. A local operator can
+act on a joint state. Multiplying `(q1.N + q2.N) * q1.charge(0)` raises
+`DimensionMismatch` immediately because the state omits `q2`. The
 [core tensor notebook](examples/tensor_actions.ipynb) works through
 the same example with explicit maps. Use `V ⊗ W` for a positional
 tensor space or `indexed_tensor(:left => V, :right => W)` to identify
@@ -67,7 +77,7 @@ in front of both kets,
 
 $$
 \left(\frac{1}{2}+\frac{\mathrm{i}}{2}\right)
-\lvert 0\rangle_{\mathrm{z},\mathrm{q1}}\,\lvert 0\rangle_{\mathrm{z},\mathrm{q2}}.
+\lvert 0\rangle_{\mathrm{q1}}\,\lvert 0\rangle_{\mathrm{q2}}.
 $$
 
 When a scalar result has an exactly zero imaginary part, `simplify` and
@@ -96,6 +106,12 @@ plane = Space(:X; properties=(dimension,))
 @assert hasprop(plane, dimension)
 ```
 
+SymbolicQuantumTheory extends and re-exports `Symbolics.simplify`.
+With both packages loaded, call `simplify(expr)` and
+[`substitute(expr, replacements)`](#direct-substitution) directly for
+symbolic scalars and quantum expressions. The [Kerr notebook](examples/dispersive_kerr.ipynb)
+uses both in the same calculation.
+
 ## Selecting an algebra formalism
 
 The [integer charge notebook](examples/charge_shift.ipynb) selects
@@ -106,8 +122,8 @@ using SymbolicQuantumTheory
 
 @algebra Charge begin
     @formalism CanonicalQuantumMechanics
-    @operator N
-    @unitary S
+    @operator N :hermitian
+    @operator S :unitary
     @basis charge(n ∈ ℤ) begin
         @eigen N => n
         @action S => charge(n + 1)
@@ -126,6 +142,109 @@ infer the algebra from those objects when no selector is given.
 The [angular momentum](examples/angular_momentum.ipynb) and
 [harmonic oscillator](examples/harmonic_oscillator.ipynb) notebooks
 demonstrate indexed actions and formal adjoints.
+For a bosonic mode, use `@derived N = a' * a` with `@eigen N => n`
+and declare the raising action directly with `@action a' => …`.
+Use `n ∈ ℕ₀` for occupations starting at the vacuum. These rules
+describe actions on Fock states. Generating a full Hilbert-space
+adjoint with `generate_map(a')` still requires evidence of boundedness.
+
+### Inspecting an algebra
+
+Display an instance to see its operators, state families and rules.
+Use `.core` to inspect the underlying map algebra.
+
+~~~julia
+q1 = Charge(:q1)
+display(q1)
+display(q1.core)
+~~~
+
+The REPL shows a text summary. Notebooks show centered equations.
+Both views leave rule callbacks unevaluated.
+
+### Combining operator properties
+
+Write each property after the operator name. Use `:hermitian` for a
+self-adjoint operator and `:unitary` for a unitary one.
+For example, the Pauli operators in the
+[Hamiltonian frames notebook](examples/hamiltonian_frames.ipynb)
+are their own adjoints and inverses.
+
+~~~julia
+@algebra Pauli begin
+    @operator X :unitary :hermitian
+    @operator Z :hermitian :unitary
+end
+
+@assert simplify(Pauli.X') == Pauli.X
+@assert simplify(Pauli.X * Pauli.X) == operator(identitymap(Pauli.space))
+~~~
+
+Property order is immaterial. Existing declarations such as
+`@unitary S`, `@hermitian N` and `@unitary @hermitian X` still work.
+
+### Parameterized operators
+
+An operator family takes scalar arguments. Each call returns an operator
+on that algebra instance. In the [coherent state notebook](examples/coherent_states.ipynb),
+`Boson.D(α)` displaces a mode by a complex amplitude `α`. A coherent
+state is a normalized eigenstate of the annihilation operator. Distinct
+coherent states can overlap.
+
+~~~julia
+using SymbolicQuantumTheory
+
+@algebra Boson begin
+    @operator a
+    @operator D(α) :unitary
+    @adjoints D(α) => D(-α)
+
+    @basis fock(n ∈ ℕ₀) begin
+        @action a => sqrt(n) * fock(n - 1)
+    end
+
+    @eigenfamily coherent(β ∈ ℂ) begin
+        @normalized
+        @eigen a => β
+        @action D(α) => exp((α * conj(β) - conj(α) * β) / 2) * coherent(α + β)
+    end
+
+    @identity coherent(0) == fock(0)
+end
+
+@assert simplify(Boson.D(2im) * Boson.fock(0)) == Boson.coherent(2im)
+@assert simplify(Boson.a * Boson.coherent(2im)) == 2im * Boson.coherent(2im)
+~~~
+
+The action takes `α` from the operator and `β` from the ket. The
+vacuum identity lets either family's rules act on that state. It
+leaves all other labels distinct.
+
+For a symbolic complex amplitude, use `@variables α::Complex` from
+Symbolics. A call such as `substitute(Boson.D(α), α => 2im)` changes
+the amplitude and keeps the same algebra instance. See the
+[displacement product law](plan/quantum/algebras_and_families.md#displacements-and-coherent-states)
+for the phase of two successive displacements.
+
+### Taking adjoints
+
+For canonical quantum expressions, `ψ'` is shorthand for
+`adjoint(ψ; auto=true)`. It conjugates scalar coefficients, takes the
+adjoint of each summand and reverses the order of operator products.
+Products of sums stay factored.
+
+~~~julia
+q1 = Charge(:q1)
+ψ = (q1.charge(2) + q1.charge(0)) / 2
+ψ'                         # (⟨2| + ⟨0|) / 2
+adjoint(ψ; auto=false)     # keep the dagger on the whole expression
+~~~
+
+The [charge notebook](examples/charge_shift.ipynb) shows both displays.
+The flag applies to one call. Declared adjoint pairs still apply with
+`auto=false`, and `simplify` can propagate the held adjoint later.
+For operators with restricted domains, `ψ'` keeps the outer dagger when
+reversing a product could change its domain.
 
 ## General kets and basis states
 
@@ -158,6 +277,15 @@ For an independent instance `q1 = Qubit(:q1)`, use `ket(0, q1; basis=:z)`
 or `q1.z(0)`. For several labels, `ket((j,m), AngularMomentum; basis=:jm)`
 calls `AngularMomentum.jm(j,m)`.
 
+In notebook output, the subscript identifies the system. When the
+algebra has multiple bases, a parenthesized superscript identifies
+the basis. For example, `q1.z(0) * q1.x(1)'` displays as
+
+$$
+\lvert 0\rangle_{\mathrm{q1}}^{(\mathrm{z})}\,
+\langle 1\rvert_{\mathrm{q1}}^{(\mathrm{x})}.
+$$
+
 **Migration.** A bare tuple such as `ket((0,), Qubit.space)` now names a
 general indexed ket. Use `Qubit.z(0)` to apply the declared basis laws.
 Overlaps between different bases stay symbolic until their values are
@@ -175,7 +303,7 @@ about their overlap.
 using SymbolicQuantumTheory
 
 @algebra Spectrum begin
-    @observable H
+    @operator H :hermitian
     @eigenfamily level(E ∈ 1:2, r ∈ 1:2) begin
         @eigen H => E
     end
@@ -187,7 +315,7 @@ v = Spectrum.level(2, 1)
 simplify(v' * Spectrum.level(2, 2))  # Unknown overlap within one energy level
 ~~~
 
-`@observable` declares a self-adjoint operator. This is why different
+`:hermitian` declares a self-adjoint operator. This is why different
 energies imply orthogonality here. Add `@normalized` inside the family
 block to give each ket unit norm, or `@orthonormal` to also declare
 that distinct labels are orthogonal. Both leave completeness open.
@@ -226,17 +354,16 @@ sets both the rows and the columns of the returned Julia matrix.
 using SymbolicQuantumTheory
 
 @algebra Charge begin
-    @unitary S
+    @operator S :unitary
     @basis charge(n ∈ ℤ) begin
         @action S => charge(n + 1)
     end
 end
 
-S, charge = Charge.S, Charge.charge
-T = operator_matrix(S, charge; labels=-1:1)
+T = operator_matrix(Charge.S, Charge.charge; labels=-1:1)
 @assert T == [0 0 0; 1 0 0; 0 1 0]
 @assert (T' * T)[end, end] == 0
-@assert operator_matrix(S' * S, charge; labels=-1:1)[end, end] == 1
+@assert operator_matrix(Charge.S' * Charge.S, Charge.charge; labels=-1:1)[end, end] == 1
 ~~~
 
 The shift takes `charge(1)` to `charge(2)`, outside the chosen labels.
@@ -244,7 +371,7 @@ The last column of `T` is therefore zero. In `S' * S` the state returns
 to `charge(1)` before the cutoff applies.
 
 Use `rows` and `cols` for different output and input labels. For example,
-`operator_matrix(S, charge; rows=0:2, cols=-1:1)` gives the identity
+`operator_matrix(Charge.S, Charge.charge; rows=0:2, cols=-1:1)` gives the identity
 matrix because each output label is one above its input label.
 
 For independent systems, give one range per system. The first varies
@@ -272,18 +399,18 @@ combine repeated terms. For operators on one system, `A * B` and
 ~~~julia
 using SymbolicQuantumTheory
 
-@algebra OperatorsABC begin
+@algebra Ops begin
     @operator A B C
 end
-(; A, B, C) = OperatorsABC
 
-square = expand((A + B) * (A + B))
-@assert square == A*A + A*B + B*A + B*B
-@assert collect_coefficients(A*B + B*A + A*B) == 2*A*B + B*A
-@assert anticommutator(A, B) == A*B + B*A
+square = expand((Ops.A + Ops.B) * (Ops.A + Ops.B))
+@assert square == Ops.A*Ops.A + Ops.A*Ops.B + Ops.B*Ops.A + Ops.B*Ops.B
+ab, ba = Ops.A * Ops.B, Ops.B * Ops.A
+@assert collect_coefficients(ab + ba + ab) == 2*ab + ba
+@assert anticommutator(Ops.A, Ops.B) == ab + ba
 
-@assert factor_left(A*B + A*C) == A * (B + C)
-@assert factor_right(B*A + C*A) == (B + C) * A
+@assert factor_left(ab + Ops.A*Ops.C) == Ops.A * (Ops.B + Ops.C)
+@assert factor_right(ba + Ops.C*Ops.A) == (Ops.B + Ops.C) * Ops.A
 ~~~
 
 `expand` checks the size of the result before distributing. Its
@@ -292,17 +419,56 @@ For a restricted operator `R`, distributing `R * (ψ + ϕ)` can introduce
 new requirements on `ψ` and `ϕ`. If the domain conditions would change,
 the expression stays intact.
 
+### Direct substitution
+
+Use `substitute(expr, from => to)` to replace every matching occurrence
+in a canonical quantum expression. For example, to try a different
+operator model, replace `n` by `a + a'` on an oscillator space.
+
+~~~julia
+using SymbolicQuantumTheory
+using Symbolics: @variables
+
+@variables g
+@algebra Source begin
+    @operator n :hermitian
+end
+@algebra Mode begin
+    @operator a
+end
+H = g * Source.n * Source.n
+model = substitute(H, Source.n => Mode.a + Mode.a')
+position = Mode.a + Mode.a'
+@assert model == g * position * position
+@assert substitute(H, Dict(Source.n => position, g => 2)) == 2 * position * position
+~~~
+
+The result stays factored. Substitution requires no matrix representation
+or boundedness assumption about `a`.
+Dictionary entries apply simultaneously to the original expression.
+In a flat sum or product, the search runs left to right and takes the
+longest match starting at each position. For instance, `A * B => C`
+changes `A * B * A * B` to `C * C` and leaves `B * A` alone.
+
+When changing spaces, replace the state in the same call if it also
+needs to move to the new space. A state missing an operator's system
+raises `DimensionMismatch`. Other operators stay on their original systems.
+The [substitution notebook](examples/substitution.ipynb) compares the
+vacuum matrix elements and shows how to move an operator and a ket together.
+
+### Substitution using an equation
+
 To use an equation in one calculation, supply it in `Relations`.
-`substitute` replaces one occurrence and returns the scope for the
+`substitute(expr, from, to, scope)` replaces one occurrence and returns the scope for the
 next step. For a directed rule, call `rewrite_once`. Both match a
 contiguous group of terms or factors in written order, even when
 independent systems allow equivalent orderings.
 
 ~~~julia
-scope = extend(Relations(), Equation(A*B, C))
-changed, local_scope = substitute(A*B*A, A*B, C, scope)
-@assert changed == C*A
-@assert first(rewrite_once(A*B*A, RewriteRule(A*B, C))) == C*A
+scope = extend(Relations(), Equation(ab, Ops.C))
+changed, local_scope = substitute(ab * Ops.A, ab, Ops.C, scope)
+@assert changed == Ops.C * Ops.A
+@assert first(rewrite_once(ab * Ops.A, RewriteRule(ab, Ops.C))) == Ops.C * Ops.A
 ~~~
 
 The [ordered algebra notebook](examples/ordered_algebra.ipynb) checks
@@ -319,18 +485,19 @@ using SymbolicQuantumTheory
 
 @algebra ChargeOrder begin
     @operator N
-    @unitary S
+    @operator S :unitary
     @commutators begin
         [N, S] => S
     end
 end
 
-(; N, S) = ChargeOrder
-@assert order_operators(N*S, (S, N)) == S*N + S
-@assert order_operators(S*N, (N, S)) == N*S - S
+order = (ChargeOrder.S, ChargeOrder.N)
+@assert order_operators(ChargeOrder.N * ChargeOrder.S, order) ==
+    ChargeOrder.S * ChargeOrder.N + ChargeOrder.S
 
-report = order_operators(N*N*S, (S, N); trace=true)
-@assert report.expression == S*N*N + 2*S*N + S
+report = order_operators(ChargeOrder.N * ChargeOrder.N * ChargeOrder.S, order; trace=true)
+@assert report.expression == ChargeOrder.S * ChargeOrder.N * ChargeOrder.N +
+    2 * ChargeOrder.S * ChargeOrder.N + ChargeOrder.S
 @assert isempty(report.unresolved)
 first(report.steps)
 ~~~
@@ -358,60 +525,93 @@ using SymbolicQuantumTheory
         @eigen Z => 1 - 2n
     end
 end
-(; X, Z, z) = SpinBasis
 
-full = resolution(z; trace=true)
+full = resolution(SpinBasis.z; trace=true)
 @assert full.kind === :identity
-@assert operator_matrix(X * full.expression * Z, z) == operator_matrix(X * Z, z)
+@assert operator_matrix(SpinBasis.X * full.expression * SpinBasis.Z, SpinBasis.z) ==
+    operator_matrix(SpinBasis.X * SpinBasis.Z, SpinBasis.z)
 
-P = resolution(z; labels=[1])
-@assert operator_matrix(P, z) == [0 0; 0 1]
+P = resolution(SpinBasis.z; labels=[1])
+@assert operator_matrix(P, SpinBasis.z) == [0 0; 0 1]
 ~~~
 
-Use `bound_sum` to write the summand yourself. `expand` evaluates
-a finite sum in label order. For dependent indices, each later
-domain can use the earlier labels.
+Use `sum(expr, index, domain)` to hold a symbolic sum. Declare the
+index with `@variables` so the same variable can appear in the expression.
+Even a finite domain stays unevaluated until `expand` materializes
+the terms in label order. For dependent indices, each later domain
+can use the earlier labels. Julia's usual `sum(values)` is unchanged.
 
 ~~~julia
-held = bound_sum(:n, 0:1) do n
-    z(n) * z(n)'
-end
+using Symbolics: @variables
+@variables n w
+
+held = sum(SpinBasis.z(n) * SpinBasis.z(n)', n, 0:1)
 @assert expand(held) == full.expression
 @assert expand(rename_index(held, :n => :k)) == full.expression
 
-using Symbolics: @variables
-@variables n w
-weighted = bound_sum(k -> w * z(k), :n, 0:1)
-@assert expand(substitute(weighted, Dict(w => n))) == n * z(0) + n * z(1)
+weighted = sum(w * SpinBasis.z(n), n, 0:1)
+@assert expand(substitute(weighted, Dict(w => n))) == n * SpinBasis.z(0) + n * SpinBasis.z(1)
 
 @algebra Multiplets begin
     @basis jm(j ∈ 0:1, m ∈ -j:j) begin end
 end
-jm = Multiplets.jm
-states = bound_sum((j, m) -> jm(j, m), (:j, :m), (0:1, j -> -j:j))
-@assert expand(states) == jm(0, 0) + jm(1, -1) + jm(1, 0) + jm(1, 1)
+@variables j m
+states = sum(Multiplets.jm(j, m), (j, m), (0:1, j -> -j:j))
+@assert expand(states) == Multiplets.jm(0, 0) + Multiplets.jm(1, -1) +
+    Multiplets.jm(1, 0) + Multiplets.jm(1, 1)
 ~~~
 
-The replacement `n` stays free even though the sum also uses `:n`.
+The replacement `n` stays free because the sum has already bound its
+own `n`. Use `free_indices` to inspect unbound labels. A variable
+can tie labels together across systems. For instance, `sum(a.z(n) * b.z(n), n, 0:1)`
+pairs equal labels on two qubits. Use two distinct variables to sum
+over all four combinations. The order of the arguments to `jm(j, m)`
+determines which label denotes total angular momentum and which denotes
+its component.
+
+Within an orthonormal family, `simplify(z(n)' * z(j))` gives the
+Kronecker delta `delta(n, j)`. A sum can contract that delta when the
+surviving label belongs to the summed domain. For example,
+`simplify(sum(z(n)' * z(1), n, 0:1))` returns one without generating
+individual terms.
+For a free label `j` declared with `@variables j`, supply
+`Assumption(j, IndexMembership(0:1))` through `Relations` if membership
+is known. The [identity resolution notebook](examples/identity_resolution.ipynb)
+demonstrates the contraction.
+
 Both `expand` and `resolution` accept `max_terms`, which defaults to 4,096.
 For integer charge, `resolution(Charge.charge)` stays formal.
 `resolution(Charge.charge; labels=-1:1)` projects onto three states.
-The [identity resolution notebook](examples/identity_resolution.ipynb)
-shows the difference.
 
 ## Traces and density operators
 
-Use `tr(A)` for the trace of a quantum operator. The package extends
-`LinearAlgebra.tr`. For the qubit above, the eigenvalues of `Z` give
-`tr(Z) == 0`. You can also declare `@trace Z = 0` inside `@algebra`
-without defining a basis. The rule applies to the whole operand.
-For instance, `tr(Z * Z)` is two, even though `tr(Z)` is zero.
+For a core linear endomorphism `M`, `tr(M)` is a formal scalar in the
+map's field. On an indexed tensor, `ptrace(M, :right)` is a formal map
+on the remaining keys. Both work without choosing a basis. Use
+`domain_conditions` to inspect unresolved existence conditions.
+See [formal traces of linear maps](examples/core_trace.ipynb).
 
-When algebraic rules leave the trace open, the evaluator can sum the
-diagonal in a complete finite orthonormal basis. If a finite-dimensional
-trace is still unknown, it stays symbolic as a sum over `Spec(A)`,
-counting each eigenvalue with its algebraic multiplicity. A single
-`@eigenfamily` can describe just part of the spectrum.
+Quantum expressions use their formalism's own trace rules.
+Declare `@trace Z = 0` inside `@algebra` to make `tr(Z)` return zero
+immediately. The rule applies to the entire operand. It leaves `Z`
+unchanged in `tr(Z * Z)` and in products acting on states.
+
+Without an exact declaration, `tr(A)` returns the symbolic sum
+
+$$
+\sum_{i\in\mathcal I}\langle i|A|i\rangle .
+$$
+
+You can pass this sum directly to `free_indices` or `rename_index`.
+`simplify` applies algebraic identities without iterating the basis.
+Use `expand` to list the terms of a finite sum. For the qubit above,
+`simplify(expand(tr(Z)))` gives zero. To inspect the diagonal in a
+particular basis even when a trace rule applies, write
+`sum(z(n)' * Z * z(n), n, 0:1)`.
+
+The index set can stay abstract. A complete eigenbasis counts every
+state, including degenerate ones. `Spec(A)` denotes the formal spectrum,
+which a single `@eigenfamily` may cover only in part.
 
 To study a cutoff, take the trace of the selected matrix,
 as in `tr(operator_matrix(Z, z; labels=[1]))`. This gives $-1$ for
@@ -428,8 +628,227 @@ unresolved requirements before supplying justified evidence through
 
 To keep the first qubit of a Bell pair, use `ptrace(ρ, q2)`. The argument
 names the system to **trace out**. Use `ptrace(ρ, (q2, q3))` to remove
-several systems. Tracing every system gives `tr(ρ)`. See the
-[Bell reduction notebook](examples/bell_reduction.ipynb).
+several systems. Tracing every system gives `tr(ρ)`.
+
+In the [Bell reduction notebook](examples/bell_reduction.ipynb),
+`ρᵦ = ptrace(ρ, a.space)` leaves qubit `b`. The printer groups the
+common coefficient and keeps the label of the surviving system.
+
+$$
+\frac{1}{2}\left(
+\lvert 0\rangle_{\mathrm{b}}\,\langle 0\rvert_{\mathrm{b}} +
+\lvert 1\rangle_{\mathrm{b}}\,\langle 1\rvert_{\mathrm{b}}
+\right)
+$$
+
+Calling `simplify(ρᵦ)` gives $\frac{1}{2}\mathrm{I}_{\mathrm{b}}$
+because the two projectors cover a complete orthonormal basis.
+
+## Purity and entropy
+
+The [mixed-state example](examples/mixed_state_statistics.ipynb) compares
+a Bell pair and an equal mixture of $|00\rangle$ and $|11\rangle$.
+They have identical single-qubit marginals.
+
+| State | `purity(ρ)` | `entropy(ρ)` in bits |
+| --- | ---: | ---: |
+| Bell pair | 1 | 0 |
+| Incoherent mixture | 1/2 | 1 |
+| Either qubit alone | 1/2 | 1 |
+
+`purity(ρ)` contracts $\operatorname{tr}(\rho^2)$ using the same rules
+as `tr`. It expects a density operator. Use `density` to check one.
+`entropy(ρ; base=2)` recognizes normalized projectors, orthogonal
+mixtures and normalized finite identities. Zero eigenvalues contribute
+zero. To diagonalize explicitly, use `entropy(ρ; basis=(a.state, b.state))`.
+This route checks Hermiticity, positivity and trace one numerically.
+
+## Hamiltonian transformations
+
+For $|\phi\rangle=U|\psi\rangle$, the Hamiltonian in the new frame is
+
+$$
+H'=UHU^\dagger-i\hbar U\,\partial_t(U^\dagger).
+$$
+
+The [frame guide](docs/guide/frames.md) follows a qubit with
+$U(t)=e^{i\omega t\hat N}$. The second argument takes a state back to
+the lab, so pass `U'` and its derivative.
+
+| Call | Result |
+| --- | --- |
+| `transform(A, U')` | $UAU^\dagger$ |
+| `frame_transform(H, U'; derivative=dU', hbar=ħ)` | $UHU^\dagger-i\hbar U\,\partial_t(U^\dagger)$ |
+| `lie_transform(A, S; order=2)` | $A+[S,A]+\tfrac12[S,[S,A]]$ |
+
+Here `dU` is the derivative of `U` at the same time. Omit the derivative
+for a static frame. See the [exact frame example](examples/hamiltonian_frames.ipynb).
+For a finite Hermitian `H`,
+`spectral_function(E -> exp(-im * t * E), H, basis)` constructs the
+evolution operator in units where $\hbar=1$. This explicit numerical
+path diagonalizes a `ComplexF64` matrix and returns a `QExpr`.
+
+### Inspecting commutator closure
+
+For $U=e^S$ with $S^\dagger=-S$, the commutators of $S$ with $A$
+determine how $UAU^\dagger$ changes. If $[S,A]=\lambda A$, the
+answer is $e^\lambda A$. This includes $\lambda=0$, when $A$ stays
+unchanged.
+
+Use `commutator_closure(S, A)` to see which operators appear under
+repeated commutation. For a closed result, column $j$ of `result.matrix`
+expresses $[S,B_j]$ in the order given by `result.operators`. The vector
+`result.coordinates` expresses $A$ in that same order. The calculation
+works directly from the algebra. A result with `status == :inconclusive`
+reports why the search stopped in `result.reason`.
+
+The [commutator closure notebook](examples/commutator_closure.ipynb)
+follows a rotation with $S=-i\theta Z/2$. The first two commutators of
+$X$ give $\theta Y$ and $-\theta^2 X$. Every further commutator repeats
+this pattern, so `simplify(exp(S) * Spin.X * exp(-S))` gives
+$\cos(\theta)X+\sin(\theta)Y$ at any angle, including zero.
+
+A series can also end on its own. For a boson with $[a,a^\dagger]=I$
+and $S=\alpha a^\dagger-\bar\alpha a$, the first commutator gives
+$-\alpha I$ and the next vanishes. The exact result is $a-\alpha I$.
+If the package cannot prove a supported formula, the product stays
+symbolic. Use `lie_transform` for an explicit cutoff.
+
+For an example where the series continues, take the squeezing generator
+$S=r(a^2-(a^\dagger)^2)/2$. Each commutator swaps $a$ and $a^\dagger$
+and multiplies by $r$. Summing the even and odd powers gives
+$e^S a e^{-S}=a\cosh(r)+a^\dagger\sinh(r)$. The
+[frame guide](docs/guide/frames.md#exact-squeezing) works through the
+calculation using just the oscillator commutator.
+
+When several terms cancel, the search can follow the whole operator
+through successive commutators. In that case an entry of
+`result.operators` can itself be a sum. The search also checks any
+division needed to obtain a formula. If you know a parameter is nonzero,
+you can supply that fact through `Relations` for the current calculation.
+
+### Supplying a generator
+
+For $U=e^S$, pass the anti-Hermitian generator directly. The
+[frame guide](docs/guide/frames.md) uses $S=i\omega t N$.
+With $H=101N$ and $\hbar=1$, `transform(H; generator=S)` gives
+$101N$. The call `frame_transform(H; generator=S, time=t)` gives
+$(101-\omega)N$ because it includes the motion of the frame.
+
+The exact moving-frame calculation checks $[S,\dot S]=0$ before
+adding $i\hbar\dot S$. Use `time=t` to differentiate the scalar
+coefficients of fixed operators or supply `derivative=dS` instead.
+When the commutator is nonzero or unknown, supply the derivative
+of the inverse unitary to the positional API or request a series.
+
+For a series in `g`, supply both `parameter=g` and `order` and choose a
+generator that vanishes at `g=0`. The [generator example](examples/generator_frames.ipynb) uses real
+symbolic variables `g` and `t`. Here `X` and `Z` are Pauli observables.
+
+~~~julia
+S = im * g * t * Z
+Hframe = frame_transform(X; generator=S, parameter=g, order=2, time=t)
+Xframe = transform(X; generator=S, parameter=g, order=2)
+~~~
+
+Both results keep terms through $g^2$. Only the Hamiltonian includes
+the connection, which contributes $-gZ$ here in units where $\hbar=1$.
+A generator containing $g^2 S_2$
+also contributes $g^2[S_2,H]$ at second order. Use `lie_transform`
+when the desired cutoff counts nested commutators.
+
+### Solving for a generator
+
+The [dispersive pair](examples/dispersive_pair.ipynb) uses a static
+Schrieffer–Wolff transformation on $H_0+gV$. The same generator
+transforms a local observable.
+
+~~~julia
+result = schrieffer_wolff(H0, V; basis=(a.z, b.z), parameter=g, order=2)
+Heff = result.effective_hamiltonian
+Zeff = transform(a.Z, result)
+replayed = frame_transform(H0, V, result)
+~~~
+
+`frame_transform(H0, V, result)` applies the solved frame to
+$H_0+gV$ using the stored parameter and order. For symbolic `g`,
+`frame_transform(H0 + g*V, result)` also works.
+
+For the finite calculation choose a complete orthonormal basis in
+which `H0` is diagonal. By default each state
+forms its own block. For example, `blocks=(1, 2, 2, 3)` keeps the
+middle two states together in the selected order. A coupling between
+different blocks requires a provably nonzero energy gap. The result
+retains all blocks. See the [derivation and limits](plan/quantum/hamiltonian_transformations.md).
+
+### Working directly from commutators
+
+Omit `basis` to solve from the bound algebras. In the
+[two-mode example](examples/algebraic_exchange.ipynb), the exchange
+$T=a_x^\dagger a_y$ has gap $\Delta=E_a-E_b$. The solver derives
+$[H_0,T]=\Delta T$ from the local number and ladder commutators.
+
+~~~julia
+H0 = Ea * x.N + Eb * y.N
+T = x.create * y.a
+V = T + T'
+facts = extend(Relations(), Assumption(Ea - Eb, Nonzero()))
+sw = schrieffer_wolff(H0, V; parameter=g, order=2, relations=facts)
+~~~
+
+Through second order this gives
+
+$$
+H_{\mathrm{eff}}=H_0+\frac{g^2}{E_a-E_b}(N_x-N_y).
+$$
+
+The static solver supports orders one through four. The default
+algebraic calculation keeps zero-gap transitions. If the gap is
+unknown, provide a justified nonzero assumption or choose which
+quantum numbers to preserve. For example,
+`conserve=(x.N + y.N,)` keeps excitation exchange while allowing the
+solver to remove pair creation and annihilation. Every eliminated
+transition must have a provably nonzero gap. The symbolic calculation
+uses no oscillator cutoff.
+
+### Rotating frame and rotating-wave approximation
+
+For a transition with `[N, raise] = raise` and `lower = raise'`,
+take $\hbar=1$ and a drive close to resonance. The
+[rotating-frame notebook](examples/rotating_frame_rwa.ipynb) defines
+the algebra and checks the resulting two-level matrix.
+
+~~~julia
+@variables t
+ω = 100
+H = 101N + 2cos(ω*t) * (raise + lower)
+Hrot = rotating_frame(H, ω*N; time=t)
+Hrwa = rwa(Hrot; time=t)
+~~~
+
+The exact rotation gives detuning $101-100=1$ and keeps the
+counter-rotating terms at $\pm200$. The default RWA keeps only the
+static part, `N + raise + lower`. Inspect both parts with
+`rwa(Hrot; time=t, report=true)`, or keep slow harmonics with
+`cutoff` in angular-frequency units. Choosing a physically appropriate
+cutoff is up to the caller.
+
+### Driven and occupation-dependent shifts
+
+[Driven SW](examples/driven_sw.ipynb) takes
+`schrieffer_wolff(H0, V; time=t, parameter=g)`. An operator with
+energy gap $\Delta$ and phase $e^{-i\nu t}$ has divisor
+$\Delta-\hbar\nu$. The default algebraic split keeps exact resonances.
+The solver carries all harmonics through the requested order. Use
+integer, rational or symbolic coefficients to avoid roundoff in the
+exact cancellation checks.
+
+For a [static Kerr oscillator](examples/dispersive_kerr.ipynb), use
+`schrieffer_wolff(H0, V; occupation=(basis=mode.number, levels=(0, 2)))`.
+The solver follows the ladder actions to include virtual levels such
+as 3 in the shift of level 2. The result describes a finite calculation
+around the requested levels. It makes no assertion about the full
+infinite ladder.
 
 ## Maps in notebooks
 
@@ -464,7 +883,10 @@ to compare two paths, draw a pullback square and inspect a quantum
 expression with `diagram(expr)`. Notebooks show quantum expressions,
 map signatures and LaTeX diagrams as centered equations by default.
 Display `expr` directly for Dirac notation or `generate_map(expr)` for
-the map signature.
+the map signature. In notebook equations, a hat marks the operator
+symbol. For example, `Boson.D(α)` appears as $\hat{\mathrm{D}}(\alpha)$
+and `q1.N` as $\hat{\mathrm{N}}_{\mathrm{q1}}$. Plain text keeps the
+original names.
 
 ### Looking inside a space
 

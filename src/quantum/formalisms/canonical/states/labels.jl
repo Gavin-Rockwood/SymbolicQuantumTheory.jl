@@ -33,7 +33,15 @@ Base.hash(label::BasisKetLabel, seed::UInt) = hash(label.indices, hash(label.ref
 
 function check_ket_indices(label::Tuple)
     isempty(label) && throw(ArgumentError("an indexed ket needs at least one index"))
-    all(index -> index isa Union{Symbol,Integer,Rational,Symbolics.Num}, label) ||
-        throw(ArgumentError("ket indices must be symbols, integers, rationals, or symbolic scalars"))
+    all(index -> index isa Union{Symbol,Integer,Rational,Symbolics.Num} ||
+                 family_domain_accepts(ℂ, index), label) ||
+        throw(ArgumentError("ket indices must be symbols or finite or symbolic scalar labels"))
     return nothing
+end
+
+canonical_basis_label_certified(value) = true
+
+function canonical_basis_label_certified(label::BasisKetLabel)
+    return basis_reference(label).kind === :basis &&
+           all(canonical_basis_label_certified, basis_indices(label))
 end

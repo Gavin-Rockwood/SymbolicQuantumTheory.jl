@@ -23,7 +23,7 @@ function sum_display_data(sum)
         return candidate
     end
     replacements = Dict(index => Symbolics.variable(name) for (index, name) in zip(sum.indices, names))
-    return names, map(domain -> substitute_sum_scalars(domain, replacements), domains),
+    return names, map(domain -> substitute_sum_scalars(domain, replacements), Tuple(domains)),
            substitute_sum_scalars(body, replacements)
 end
 
@@ -62,28 +62,50 @@ end
 show_sum_domain(io, ::Nothing, name) = print(io, raw"\mathcal{D}_{", latex_label(name), '}')
 show_sum_domain(io, ::Union{AbstractVector,SubstitutedSumVector}, name) = show_sum_domain(io, nothing, name)
 
-Base.show(io::IO, sum::BoundQuantumSum) = print(io, "sum(", join(sum.names, ", "), ")")
+Base.show(io::IO, sum::BoundQuantumSum) = show_bound_sum_plain(io, sum)
+
+show_sum_domain_plain(io, domain) = show(io, domain)
+show_sum_domain_plain(io, domain::Symbol) = print(io, domain)
+show_sum_domain_plain(io, domain::IntegerLattice) = print(io, domain.nonnegative ? "ℕ₀" : "ℤ")
+
+function show_sum_domain_plain(io, domain::FamilyRange)
+    show(io, domain.lower)
+    print(io, ':')
+    if !isone(domain.step)
+        show(io, domain.step)
+        print(io, ':')
+    end
+    show(io, domain.upper)
+end
 
 function show_bound_sum_plain(io::IO, sum::BoundQuantumSum)
     names, domains, body = sum_display_data(sum)
     print(io, "sum(")
-    show(io, body)
+    if body isa Union{CanonicalExpr,ScalarValue}
+        show(io, body)
+    else
+        print(io, "f(", join(names, ", "), ')')
+    end
     print(io, " for ")
     for (index, (name, domain)) in enumerate(zip(names, domains))
         index == 1 || print(io, ", ")
         print(io, name, " in ")
-        show(io, domain)
+        show_sum_domain_plain(io, domain)
     end
     print(io, ')')
 end
 
-function show_bound_sum_latex(io::IO, sum::BoundQuantumSum)
-    names, domains, body = sum_display_data(sum)
+function show_sum_indices_latex(io, names, domains)
     for (name, domain) in zip(names, domains)
         print(io, raw"\sum\limits_{", latex_label(name), raw"\,\in\,")
         show_sum_domain(io, domain, name)
         print(io, '}')
     end
+end
+
+function show_bound_sum_latex(io::IO, sum::BoundQuantumSum)
+    names, domains, body = sum_display_data(sum)
+    show_sum_indices_latex(io, names, domains)
     print(io, raw"\,")
     if body isa CanonicalExpr
         show_quantum_latex(io, body)
@@ -100,3 +122,5 @@ function Base.show(io::IO, ::MIME"text/latex", sum::BoundQuantumSum)
     show_bound_sum_latex(io, sum)
     print(io, raw"$$")
 end
+
+show_latex_point(io, ::typeof(sum), value) = show_bound_sum_latex(io, only(value.arguments))

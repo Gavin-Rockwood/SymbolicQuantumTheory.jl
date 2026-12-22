@@ -56,8 +56,8 @@ end
 function eigen_operator(operator::CanonicalExpr)
     raw = strip_quantum_scope(operator)
     map = interpret_canonical(raw, Relations()).value
-    map isa Map || throw(ArgumentError("an eigenvalue law needs a canonical operator"))
-    role = canonical_role(map.space)
+    map isa CanonicalLeaf || throw(ArgumentError("an eigenvalue law needs a canonical operator"))
+    role = canonical_role(map)
     role isa OperatorRole && !has_restricted_domain(map) && isempty(domain_conditions(map)) ||
         throw(ArgumentError("an eigenvalue law needs an operator defined on the full Hilbert space"))
     return raw, map, role
@@ -95,7 +95,10 @@ function with_state_rules(algebra::QAlgebra, space, actions;
     members = getfield(algebra, :_members)
     return QAlgebra(space; products=algebra.products, actions=(algebra.actions..., actions...),
                     commutators=algebra.commutators, adjoints=algebra.adjoints, traces=algebra.traces,
-                    operators=members.operators, derived=members.derived, families, factory)
+                    identities=get(getfield(algebra, :_rules), :identities, ()),
+                    order=get(getfield(algebra, :_rules), :order, ()),
+                    operators=members.operators, derived=members.derived, families,
+                    operator_families=get(members, :operator_families, (;)), factory)
 end
 
 function family_operator_member(algebra, operator)
@@ -127,14 +130,15 @@ function attached_family_factory(algebra, family, rules)
     length(eigenlaws) <= 1 || return nothing
     operator_name = isempty(eigenlaws) ? nothing : family_operator_member(algebra, only(eigenlaws).operator)
     eigen = isempty(eigenlaws) ? nothing : only(eigenlaws).build
-    build = function (space, _, captures)
+    build = function (space, factory, captures)
         if eigen !== nothing && operator_name === nothing
             throw(ArgumentError("give the family operator a named or derived member before rebuilding the algebra"))
         end
-        original = build_quantum_declaration(CanonicalQuantumMechanics, QuantumDeclarationFactory(source.build, captures), space)
+        prior = QuantumDeclarationFactory(source.build, captures, factory.instance_name)
+        original = build_quantum_declaration(CanonicalQuantumMechanics, prior, space)
         return with_family(original, rebuild_standalone_family(original, family, operator_name, eigen))
     end
-    return QuantumDeclarationFactory(build, source.captures)
+    return QuantumDeclarationFactory(build, source.captures, source.instance_name)
 end
 
 """
@@ -178,7 +182,7 @@ function bind_eigenket(state, operator_scope, value, law)
     raw_operator, operator_map, role = law
     raw_state = strip_quantum_scope(state)
     state_map = interpret_canonical(raw_state, Relations()).value
-    ket_role = state_map isa Map ? canonical_role(state_map.space) : nothing
+    ket_role = state_map isa CanonicalLeaf ? canonical_role(state_map) : nothing
     ket_role isa KetRole || throw(ArgumentError("an eigenket needs a canonical ket"))
     isequal(ket_role.system, role.system) && isequal(ket_role.pairing, role.pairing) ||
         throw(DimensionMismatch("the operator and ket must use the same Hilbert pairing"))

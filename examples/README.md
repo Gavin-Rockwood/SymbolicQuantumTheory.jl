@@ -13,6 +13,13 @@ command with Julia 1.13.
 julia -e 'using IJulia; IJulia.installkernel("Julia", "--project=@."; specname="julia-1.13")'
 ```
 
+## Research notebooks
+
+- [Two transmon qubits and a flux-tunable coupler](flux_tunable_transmon.ipynb)
+  follows an excitation along two competing paths, predicts where exchange
+  cancels and checks that prediction against a multilevel calculation.
+  The [figure helper](flux_transmon_figure.jl) uses Julia's standard library.
+
 ## Phase 1
 
 - [Spaces and properties](spaces_and_properties.ipynb) compares named spaces and looks up parameterized declarations.
@@ -62,25 +69,47 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 - [Operator matrices](operator_matrices.ipynb) builds matrices from qubit actions and specifies the order of independent systems.
 - [Charge cutoff](charge_cutoff.ipynb) selects integer labels and shows why a truncated shift loses unitarity.
 - [Ordered algebra](ordered_algebra.ipynb) expands and factors noncommuting products and checks the results against qubit matrices.
-- [Ordering operators](operator_ordering.ipynb) moves the charge shift through two number operators, inspects the exchange steps and checks the resulting matrix.
-- [Resolving the identity](identity_resolution.ipynb) inserts a complete qubit basis between operators and compares an infinite charge sum with a finite projector.
+- [Substituting operators](substitution.ipynb) replaces `N` by `a + a'` in a Hamiltonian, compares vacuum matrix elements and moves an operator and ket to another oscillator.
+- [Operator functions and Taylor polynomials](operator_functions.ipynb) keeps eigenstate coefficients exact, approximates them with `numerical`, and shows how scalar simplification and operator expansion work separately.
+- [Ordering operators](operator_ordering.ipynb) traces a charge shift, puts bosonic creation operators first, substitutes a value for a symbolic exponent, and uses `keep_only` and `set_zero` to select whole terms.
+- [Resolving the identity](identity_resolution.ipynb) uses `sum(expr, index, domain)` to construct a qubit resolution, hold an infinite charge sum and contract an overlap with a free index.
 - [Eigenfamilies and degeneracy](eigenfamilies.ipynb) shows which overlaps follow from an energy equation and which need more information.
 - [Simplifying with a declared algebra](algebra_simplification.ipynb) follows an operator acting on a ket, inside an overlap and on one factor of a joint state. It checks the result against the core map action.
 - [Local rules for products and actions](algebra_actions.ipynb) checks a bundle section law and compares two raising maps on their own state spaces.
 - [Spin-½ operator algebra](spin_half.ipynb) declares raising and lowering actions, a commutator, and a matrix element with quantum notation.
 - [Angular momentum with structured kets](angular_momentum.ipynb) uses the members of `AngularMomentum` to check symbolic ladder actions, both endpoints, and an exact spin-3/2 transition.
-- [Integer charge and a unitary shift](charge_shift.ipynb) selects canonical mechanics with `@formalism`, checks an exact hopping matrix element and reuses `Charge` for two independent transmons.
-- [Harmonic oscillator ladder actions](harmonic_oscillator.ipynb) accesses the `Oscillator` algebra's members locally to check the formal adjoint, the vacuum, and the ordered actions in the commutator.
+- [Integer charge and a unitary shift](charge_shift.ipynb) compares automatic and held adjoints, checks a hopping matrix element and inspects the quantum and core algebras of one of two transmons.
+- [Harmonic oscillator ladder actions](harmonic_oscillator.ipynb) checks the vacuum and the commutator, then defines `N = a' * a` and declares the raising action directly on Fock states.
+- [Coherent states](coherent_states.ipynb) displaces the shared Fock and coherent vacuum and checks the exact phase of two successive displacements against its numerical value.
+
+## Many-body systems
+
+- [Two fermion modes](two_fermion_modes.ipynb) checks the sign from reversing creation order and constructs a hopping Hamiltonian from lattice bonds.
+- [Bosons hopping on three sites](boson_hopping.ipynb) uses sparse occupations and verifies the occupation factors in a selected hopping matrix.
 
 ## Density operators
 
 - [Traces and density operators](finite_trace.ipynb) uses `tr` and checks a mixture of qubit projectors.
-- [Reducing a Bell pair](bell_reduction.ipynb) uses `ptrace` to recover the maximally mixed state on either qubit.
+- [Reducing a Bell pair](bell_reduction.ipynb) shows which qubit remains after `ptrace` and simplifies its two projectors to half the identity.
+- [Mixed-state statistics](mixed_state_statistics.ipynb) compares the purity and entropy of a Bell pair, an incoherent mixture and a single-qubit marginal.
+
+## Hamiltonian transformations
+
+- [Changing Hamiltonian frames](hamiltonian_frames.ipynb) includes the derivative of a rotating frame and checks a second-order commutator expansion.
+- [Commutator closure](commutator_closure.ipynb) derives a spin rotation, compares automatic and explicit frame derivatives, and applies displacement and squeezing to an oscillator.
+- [Supplying a generator](generator_frames.ipynb) compares the transformed Hamiltonian and observable for the same time-dependent rotation.
+- [Dispersive coupling of two qubits](dispersive_pair.ipynb) calculates the Schrieffer–Wolff level shifts and transforms a local observable with the same generator.
+- [Algebraic exchange](algebraic_exchange.ipynb) uses two oscillator algebras to derive the frequency shifts and the transformed number operator without selecting a basis.
+- [Retaining exchange](retained_exchange.ipynb) conserves total occupation while removing pair creation and annihilation.
+- [Rotating frame and RWA](rotating_frame_rwa.ipynb) shows the exact rotating Hamiltonian, the counter-rotating terms and the static approximation.
+- [Driven Schrieffer–Wolff](driven_sw.ipynb) computes a detuning-dependent level shift, transforms an observable and keeps a resonant drive.
+- [Kerr oscillator shifts](dispersive_kerr.ipynb) follows virtual transitions from selected occupations and checks the vacuum and excited-state shifts.
 
 ## Tensor products
 
+- [Formal traces of linear maps](core_trace.ipynb) takes a scalar trace and removes a keyed tensor factor without selecting a basis.
 - [Tensor rules for two transmons](tensor_actions.ipynb) embeds operators on two factors and checks an asymmetric calculation with labelled factors.
-- [Two transmons with joint quantum expressions](two_transmons.ipynb) tracks open inputs, calculates a charge coupling, and applies a local shift.
+- [Two transmons with joint quantum expressions](two_transmons.ipynb) checks which systems an operator requires, calculates a charge coupling and applies a local shift.
 - [Generate a core map from a joint expression](generate_map.ipynb) compares the generated map with explicit indexed tensor maps and evaluates it using local charge rules.
 
 ## Map diagrams

@@ -1,3 +1,5 @@
+import Symbolics: expand
+
 function expansion_term_count(expr, limit)
     if expr.method === (+)
         total = 0
@@ -57,7 +59,10 @@ function expanded_quantum_product(left, right)
     left_negative, right_negative = left.method === (-), right.method === (-)
     a = left_negative ? only(left.arguments) : left
     b = right_negative ? only(right.arguments) : right
-    return left_negative == right_negative ? a * b : -(a * b)
+    # A partial distribution may omit a ket factor supplied later in the word.
+    # expand validates the complete branches before returning them.
+    product = flat_quantum(*, a, b)
+    return left_negative == right_negative ? product : -product
 end
 
 """

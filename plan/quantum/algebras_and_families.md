@@ -140,6 +140,40 @@ levels. These declarations are assumptions. The constructors check
 roles and spaces and leave consistency between independent assumptions
 to the user.
 
+### Choosing a default operator order
+
+For a bosonic mode the commutator gives the correction to an exchange.
+The order gives the direction of that exchange. To put creation operators
+on the left, list them first.
+
+~~~julia
+@algebra Boson begin
+    @operator a
+    @commutators begin
+        [a, a'] => 1
+    end
+    @order a' a
+end
+
+b1 = Boson(:b1)
+unit = operator(identitymap(b1.space))
+@assert simplify(commutator(b1.a, b1.a')) == unit
+@assert simplify(b1.a * b1.a') == b1.a' * b1.a + unit
+@assert order_operators(b1.a' * b1.a, (b1.a, b1.a')) == b1.a * b1.a' - unit
+~~~
+
+Here `1` means the identity on this particular mode. The bracket is
+a formal relation between operators. It needs no choice of basis or
+finite cutoff and supplies no evidence that `a` is bounded. The formal
+rule stays in the quantum algebra. Explicit map construction still
+checks whether the adjoint exists on the full space.
+
+Inspect the order on an instance with `b1.order`. Omit `@order` to leave
+products in their written order. A declared bracket can still simplify
+as a whole. A requested order alone never licenses a swap of two
+operators on the same system. See [ordering and exchange laws](roadmap.md#choosing-an-operator-order)
+for the other possible corrections.
+
 ## Indexed families
 
 The [two-basis example](../../examples/multiple_bases.ipynb) uses
@@ -162,8 +196,12 @@ has a predecessor for each label.
 In the [oscillator notebook](../../examples/harmonic_oscillator.ipynb)
 the number label runs over $0,1,2,\ldots$. On the finite span of these
 states the annihilation and creation operators are formal adjoints.
-Declaring that pair gives a meaning to `a'` inside the algebra.
-It asserts neither boundedness nor a choice of maximal domain.
+Use `@adjoints` to give the creation operator a separate name, or
+declare `@action a' => sqrt(n + 1) * fock(n + 1)` directly. With
+`@derived N = a' * a` the law `@eigen N => n` applies to the same
+ordered product written out as `a' * a`. These declarations specify
+actions on the labelled states and leave the maximal domain open.
+Generating a full-space adjoint still requires evidence of boundedness.
 
 For $n>0$, lowering gives $a|n\rangle=\sqrt n\,|n-1\rangle$.
 At $n=0$, evaluate the weight first and return the zero ket.
@@ -178,6 +216,54 @@ $$
 
 The difference is $|n\rangle$, including at the vacuum.
 
+### Displacements and coherent states
+
+The [coherent state notebook](../../examples/coherent_states.ipynb) uses
+the same Hilbert space for Fock states and coherent states. The declaration
+`@operator D(α) :unitary` makes `Boson.D` callable. Each call carries
+its scalar arguments, so `Boson.D(α)` and `Boson.D(β)` are distinguishable
+and substitutions can change the amplitude. The parameters in a rule
+are local to that rule.
+
+Use names or literal numbers in the arguments on the left of a
+parameterized rule. A repeated name requires matching values, as
+in `E(x, z) * E(z, y) => E(x, y)`. Put computed expressions such
+as `α + β` on the right. The current parser accepts family calls in
+`@action`, `@adjoints` and `@products`. A parameterized product pattern
+consists entirely of family calls. Eigenvalue laws still take the
+name of an operator or a derived expression.
+
+For an annihilation operator `a`, use `@eigenfamily coherent(β ∈ ℂ)`
+with `@normalized` and `@eigen a => β`. The eigenvalue equation
+$a|\beta\rangle=\beta|\beta\rangle$ leaves overlaps between different
+coherent states open. In particular, a Kronecker delta would give the
+wrong inner product. The displacement acts by
+
+$$
+D(\alpha)|\beta\rangle =
+e^{(\alpha\bar\beta-\bar\alpha\beta)/2}|\alpha+\beta\rangle.
+$$
+
+The same phase appears in the product law. In the algebra block, write
+
+~~~julia
+@adjoints D(α) => D(-α)
+@products begin
+    D(α) * D(β) => exp((α * conj(β) - conj(α) * β) / 2) * D(α + β)
+end
+@identity D(0) == I
+@identity coherent(0) == fock(0)
+~~~
+
+The last identity identifies one state across the two families.
+It lets the displacement law act on `Boson.fock(0)` and the number
+operator law act on `Boson.coherent(0)`. Other Fock and coherent
+labels retain their own rules. When simplifying a standalone state,
+the right side of the identity gives its preferred spelling.
+The identities and parameterized rules live in the local quantum
+algebra. `generate_map(Boson.D(α))` realizes one operator with the
+declared properties, while `simplify` uses the family rules directly.
+
 ### Charge translations
 
 The [charge notebook](../../examples/charge_shift.ipynb) revisits
@@ -187,7 +273,7 @@ Declare the forward action and the unitarity assumption explicitly.
 ```julia
 @algebra Charge begin
     @operator N
-    @unitary S
+    @operator S :unitary
     @derived jump = (S + S') / 2
 
     @basis charge(n ∈ ℤ) begin
@@ -199,20 +285,16 @@ end
 simplify(Charge.N * Charge.charge(2))     # 2|2⟩
 simplify(Charge.S' * Charge.charge(2))    # |1⟩
 
-let
-    (; N, S, jump, charge) = Charge
-    @assert simplify(charge(3)' * jump * charge(2)) == 1//2
-    simplify(commutator(N, S) * charge(2))    # |3⟩
-end
+@assert simplify(Charge.charge(3)' * Charge.jump * Charge.charge(2)) == 1//2
+simplify(commutator(Charge.N, Charge.S) * Charge.charge(2))    # |3⟩
 ```
 
 Only `Charge` is bound in the caller. Its members are accessible
 directly or by group. For example, `Charge.operators.S` is the same
 operator as `Charge.S`. Use `Charge.families.charge` for the callable
-family and `Charge.derived.jump` for the derived operator. The
-destructuring above keeps the shorter names local to the `let` block.
+family and `Charge.derived.jump` for the derived operator.
 
-Here `@unitary S` supplies the two unitary identities. Translation by
+Here `@operator S :unitary` supplies the two unitary identities. Translation by
 one permutes the integers, so the inverse action lowers the charge by
 one. The expression `jump` uses exact rational coefficients.
 The number operator $N$ acts formally on finite linear combinations
@@ -221,6 +303,16 @@ of the charge vectors. See [the domain of the charge operator](#the-domain-of-th
 For $J=(S+S^\dagger)/2$, the two terms give
 $J|2\rangle=(|3\rangle+|1\rangle)/2$. Taking the overlap with
 $\langle3|$ gives $(\langle3|3\rangle+\langle3|1\rangle)/2=1/2$.
+
+### Combining operator properties
+
+`@operator N :hermitian` declares self-adjointness in the canonical formalism.
+`@operator X :unitary :hermitian` declares both properties.
+The order of the properties is immaterial.
+With $X^\dagger=X$, the unitary laws reduce to a single
+identity $X^2=I$. This reduction needs no basis or matrix realization.
+For the integer translation `S` above, keep only `:unitary` since its
+adjoint shifts in the opposite direction.
 
 ### Reusing the same declaration
 
@@ -300,11 +392,11 @@ L \xrightarrow{k} \mathrm{Kets}(H)
 \qquad n\mapsto k(n)\mapsto k(n)(1).
 $$
 
-The ket map stores a structural reference to the declared family and
+The ket atom stores a structural reference to the declared family and
 its ordered labels. A bare tuple on a general ket has no family reference.
 A future extension could treat the family itself as a core map into
-`Kets(H)`. The atom for `charge(2)` would then wrap the evaluated
-map, with `.arguments = (k, 2)` on that map. A named label
+`Kets(H)`. Explicit realization of `charge(2)` could then evaluate
+that map at 2. A named label
 space can have concrete membership tests and symbolic membership
 requirements. Several labels use a product space with any joint
 restrictions. For $|j,m\rangle$, for instance, require $|m|\le j$ and
@@ -558,8 +650,9 @@ need to share the same linear relations.
 4. **Transformations.** Keep `QExpr{F}` flat and ordered. Match contiguous
    factors, including a composite eigenoperator immediately to the left
    of a ket. Apply enabled actions from the right. Use explicit
-   `expand` for distribution and an explicit ordering for reordering
-   products. An equation alone gives no preferred rewrite direction.
+   `expand` for distribution and either a declared `@order` or an explicit
+   `order_operators` call for reordering products. An equation alone gives
+   no preferred rewrite direction.
    Check the complete path before and after a rewrite. A derivation
    should expose the used assumptions and core equations on request.
 

@@ -35,44 +35,34 @@ function DeclaredBasisFamily(check_labels, reference, space;
                                properties, normalized, orthonormal)
 end
 
+declared_family_labels(check, labels) = labels
+validate_declared_ket_indices(check, labels) = check_ket_indices(labels)
+
 function (family::DeclaredBasisFamily)(labels...)
     applicable(family.check_labels, labels...) ||
         throw(ArgumentError("family $(family.reference.name) requires $(length(family.reference.schema)) indices"))
     family.check_labels(labels...)
-    check_ket_indices(labels)
+    validate_declared_ket_indices(family.check_labels, labels)
     states = family.states === nothing ? Kets(family.space) : family.states
     signature = family.signature === nothing ? default_signature(states) : family.signature
-    return QExpr(Map(identity, (BasisKetLabel(family.reference, labels),), states, signature, family.properties))
+    arguments = (BasisKetLabel(family.reference, declared_family_labels(family.check_labels, labels)),)
+    atom = family.states === nothing ?
+           CanonicalAtom(identity, arguments, states, signature, family.properties) :
+           prepared_canonical_atom(identity, arguments, states, signature, family.properties)
+    return QExpr(atom)
 end
 
 function basis_ket_matches(family::DeclaredBasisFamily, map, value, labels)
-    label = only(map.arguments)
+    label = canonical_label(map)
     label isa BasisKetLabel && isequal(basis_reference(label), family.reference) || return false
     applicable(family.check_labels, labels...) || return false
     family.states === nothing && return isequal(family(labels...), value)
     isequal(map.properties, family.properties) && isequal(map.space, family.states) &&
-        isequal(map.signature, family.signature) || return false
+        isequal(canonical_signature(map), family.signature) || return false
     family.check_labels(labels...)
-    check_ket_indices(labels)
+    validate_declared_ket_indices(family.check_labels, labels)
     return true
 end
-
-function exact_family_root(value::Union{Integer,Rational})
-    value >= 0 || throw(DomainError(value, "a real square root needs a nonnegative radicand"))
-    num, den = numerator(value), denominator(value)
-    a, b = isqrt(num), isqrt(den)
-    if a * a == num && b * b == den
-        return isone(b) ? a : a // b
-    end
-    return Symbolics.Num(SymbolicUtils.term(sqrt, value; type=Real))
-end
-
-function exact_family_root(value::Symbolics.Num)
-    literal = Symbolics.value(value)
-    return literal isa Union{Integer,Rational} ? exact_family_root(literal) : sqrt(value)
-end
-
-exact_family_root(value) = sqrt(value)
 
 # A zero transition weight agrees with the zero ket before a shifted label
 # is constructed. This uses the same scalar zero check as core arithmetic.

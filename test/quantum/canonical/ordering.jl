@@ -130,3 +130,71 @@ end
     @test only(result.unresolved).pair == (R, A)
     @test domain_conditions(generate_map(result.expression)) == pending
 end
+
+using Symbolics: @variables
+
+@testset "Default normal ordering of formal ladder operators" begin
+    @algebra OrderedBoson begin
+        @operator a B
+        @order a' a
+        @commutators begin
+            [a, a'] => 1
+        end
+        @basis fock(n ∈ ℕ₀) begin
+            @action a => sqrt(n) * fock(n - 1)
+            @action a' => sqrt(n + 1) * fock(n + 1)
+        end
+    end
+
+    b, other = OrderedBoson(:ordered_b), OrderedBoson(:ordered_other)
+    creation, annihilation = b.a', b.a
+    I_b = operator(identitymap(b.space))
+    @test b.order == (creation, annihilation)
+    @test all(op -> op.algebra === b.a.algebra, b.order)
+    @test other.order == (other.a', other.a)
+    @test !isbounded(generate_map(annihilation))
+    @test_throws ArgumentError generate_map(creation)
+
+    unordered = annihilation * creation
+    normal = creation * annihilation + I_b
+    @test order_operators(unordered) == normal
+    @test simplify(unordered) == normal
+    record = order_operators(unordered; trace=true)
+    @test record.expression == normal
+    @test only(record.steps).pair == (annihilation, creation)
+    @test isempty(record.unresolved)
+    @test domain(record.expression) == codomain(record.expression) == Set((b.space,))
+    @test order_operators(unordered, (annihilation, creation)) == unordered
+    @test order_operators(creation * annihilation, (annihilation, creation)) == unordered - I_b
+    @test_throws ArgumentError order_operators(unordered; max_steps=0)
+    @test_throws ArgumentError order_operators(unordered; max_terms=1)
+    @test simplify(annihilation * b.B * creation) == annihilation * b.B * creation
+
+    fourth = annihilation * annihilation * creation * creation
+    @test simplify(fourth) == creation * creation * annihilation * annihilation +
+                              4 * creation * annihilation + 2 * I_b
+    @test simplify(annihilation * creation * b.fock(2)) == 3 * b.fock(2)
+    factored = (creation - annihilation) * (creation - annihilation)
+    @test simplify(factored) == factored
+    reduced = simplify(expand(factored))
+    @test coefficient.(terms(reduced)) == [1, -2, -1, 1]
+    @test length(terms(reduced; proportional_to=creation * creation)) == 1
+    @test length(terms(reduced; proportional_to=creation * annihilation)) == 1
+    @test length(terms(reduced; proportional_to=I_b)) == 1
+    @test length(terms(reduced; proportional_to=annihilation * annihilation)) == 1
+
+    @variables g
+    facts = extend(Relations(), Assumption(g, Nonzero()))
+    @test order_operators(g * unordered; relations=facts) ==
+          g * creation * annihilation + g * I_b
+
+    spectator = other.a'
+    connected = spectator * annihilation * creation
+    result = order_operators(connected; trace=true)
+    @test first(result.expression.arguments).arguments == (spectator, creation, annihilation)
+    @test length(result.steps) == 1
+    @test isempty(result.unresolved)
+    @test domain(result.expression) == codomain(result.expression) == Set((b.space, other.space))
+    @test order_operators(annihilation * other.a' * creation) ==
+          annihilation * other.a' * creation
+end

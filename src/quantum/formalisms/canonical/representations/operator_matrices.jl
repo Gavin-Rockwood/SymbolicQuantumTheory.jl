@@ -45,6 +45,6 @@ function operator_matrix(A::CanonicalExpr, target, source=target;
     scope = merge_quantum_algebra(matrix_selection_scope(target), matrix_selection_scope(source))
     merge_quantum_algebra(A.algebra, scope)
     return quantum_matrix_elements(output.states, input.states) do bra, ket
-        simplify(bra * A * ket, relations)
+        simplify(unchecked_quantum_product(bra, A, ket), relations)
     end
 end

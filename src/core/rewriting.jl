@@ -76,7 +76,7 @@ function rewrite_once(value, rule::RewriteRule, relations::Relations=Relations()
 end
 
 """Replace one occurrence using an explicit direction of an equation in scope."""
-function substitute(value, from, to, relations::Relations=Relations())
+function substitute(value, from, to, relations::Relations)
     equation = Equation(from, to)
     any(entry -> isequal(entry, equation), relations.equations) || return (value, relations)
     return rewrite_step(value, from, to, relations, true)

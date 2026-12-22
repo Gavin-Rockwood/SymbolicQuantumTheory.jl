@@ -1,3 +1,5 @@
+using Symbolics: Num, @variables
+
 @testset "Local equations and left-inverse substitution" begin
     W, X, Y = Space.((:W, :X, :Y))
     a = Map(:a, W, X)
@@ -146,4 +148,29 @@ end
     @test allowed == B
     @test retained === R
     @test condition_status(Assumption(B, p), retained) === Unresolved
+end
+
+@testset "Local positive scalar facts" begin
+    @variables EC EJ α::Complex
+    nonnegative = Assumption(EC, Nonnegative())
+    equality = Equation(EC, EJ)
+    facts = Relations(; positive=(EC, EJ, EC), assumptions=(nonnegative,), equations=(equality,))
+    explicit = Relations(; assumptions=(nonnegative, Assumption(EC, Nonzero()),
+                                        Assumption(EJ, Nonnegative()), Assumption(EJ, Nonzero())),
+                         equations=(equality,))
+    @test facts == explicit
+    @test hash(facts) == hash(explicit)
+    @test length(facts.assumptions) == 4
+    @test Relations(; positive=()) == Relations()
+    @test condition_status(Assumption(EC, Nonnegative()), facts) === Established
+    @test condition_status(Assumption(EC, Nonzero()), facts) === Established
+    @test condition_status(Assumption(EC, Nonnegative()), Relations()) === Unresolved
+    @test condition_status(Assumption(EC, Nonzero()), Relations()) === Unresolved
+    @test Relations(; positive=(2//3,)).assumptions ==
+          (Assumption(2//3, Nonnegative()), Assumption(2//3, Nonzero()))
+
+    for invalid in (0, -1//2, -0.0, Inf, NaN, false, α, 1 + im, :EC, Space(:EC), Num(0), Num(-1))
+        @test_throws ArgumentError Relations(; positive=(invalid,))
+    end
+    @test_throws ArgumentError Relations(; positive=EC)
 end

@@ -1,6 +1,6 @@
 # V1 documentation
 
-These pages describe the original implementation and its development history. The [V1 archive](../V1) includes the source and examples. The V1 tests are available in the repository under `V1/test/`. Use the [rebuilt package guide](README.md) for the API in the root Julia project.
+These pages describe the original implementation and its development history. The [V1 archive](../V1) includes the source and examples. The V1 tests are available in the repository under `V1/test/`. Use the [current package guide](guide/index.md#Usage-Guide) for the API in the root Julia project.
 
 - [Mathematical display](src/display.md)
 - [Semantics and API](src/semantics.md)

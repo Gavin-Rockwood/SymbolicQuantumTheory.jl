@@ -210,8 +210,8 @@ do not establish independent systems.
 | --- | --- | --- |
 | `q1.N` | $\{H_1\}$ | $\{H_1\}$ |
 | `q2.charge(3)` | $\varnothing$ | $\{H_2\}$ |
-| `q1.N * q2.charge(3)` | $\{H_1\}$ | $\{H_1,H_2\}$ |
-| `q1.N * q2.charge(3) * q1.charge(2)` | $\varnothing$ | $\{H_1,H_2\}$ |
+| `q1.N * q2.N` | $\{H_1,H_2\}$ | $\{H_1,H_2\}$ |
+| `q1.N * (q2.charge(3) * q1.charge(2))` | $\varnothing$ | $\{H_1,H_2\}$ |
 | `q1.charge(2)' * q1.charge(2)` | $\varnothing$ | $\varnothing$ |
 
 Use `*` for all quantum products, including products of independent
@@ -221,9 +221,10 @@ kets. There is no separate `⊗` operation on `QExpr`. The core retains
 Keep the flat written product. Read each system's local factors in
 their original order, composing from right to left with the existing
 role checks. Take the union of the resulting local inputs and the union
-of the local outputs separately. A ket can supply an operator's input
-later. No missing ket is invented. An adjoint exchanges inputs and
-outputs. Keep local bindings even when an overlap closes both endpoints.
+of the local outputs separately. When multiplying an operator by a ket
+or bra, require the operator's systems to be a subset of the ket's
+outputs or the bra's inputs. An adjoint exchanges inputs and outputs.
+Keep local bindings even when an overlap closes both endpoints.
 
 Disjoint factors may pass each other. Keep the ordering and rules
 within each algebra. Two kets on the same system still fail the local
@@ -264,16 +265,17 @@ same local rules as the explicit tensor calculation.
 @assert simplify(q1.S * q2.S' * ψ) == q1.charge(3) * q2.charge(2)
 ~~~
 
-Also check the partial product before and after supplying its
-remaining input, with both parenthesizations.
+The local action leaves the second charge unchanged. A single
+multiplication call can supply both factors of the joint ket.
 
 ~~~julia
-partial = q1.N * q2.charge(3)
-@assert simplify(partial * q1.charge(2)) == 2 * ψ
+@assert simplify(q1.N * ψ) == 2 * ψ
+@assert simplify(q1.N * q2.charge(3) * q1.charge(2)) == 2 * ψ
 @assert simplify(q1.N * (q2.charge(3) * q1.charge(2))) == 2 * ψ
 ~~~
 
-Inspect `partial.domain` and `partial.codomain` to see the exposed
+The product `q1.N * q2.charge(3)` raises `DimensionMismatch` immediately.
+Inspect `ψ.codomain` and `q1.N.domain` to see the available and required
 systems. Each query returns a fresh set. The [joint tests](../../../test/quantum/canonical/joint_expressions.jl)
 check subsequent actions and compare with explicit core evaluation.
 Conflicting rules on the same system still fail at [scope merge](../../../src/quantum/formalisms/canonical/algebras/bindings.jl).
@@ -305,7 +307,7 @@ section 1 describe a separate choice of keys. In the following table
 | `q1.N * q2.N` | $T\to T$ | $x\otimes y\mapsto N_1x\otimes N_2y$ |
 | `q1.N + q2.N` | $T\to T$ | $x\otimes y\mapsto N_1x\otimes y+x\otimes N_2y$ |
 | `k1 * k2` | $K\to T$ | $z\mapsto z(k_1(1)\otimes k_2(1))$ |
-| `q1.N * k2` | $H_1\to T$ | $x\mapsto N_1x\otimes k_2(1)$ |
+| `q1.N * ψ` | $K\to T$ | $z\mapsto z(N_1 k_1(1)\otimes k_2(1))$ |
 | `ψ' * ψ` | $K\to K$ | $z\mapsto z\langle\psi,\psi\rangle$ |
 
 The scalar unit identification sends $z$ to $z(1\otimes 1)$ on

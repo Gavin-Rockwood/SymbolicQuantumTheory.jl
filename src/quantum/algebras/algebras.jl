@@ -7,7 +7,10 @@ anticommutator(left::QExpr{F}, right::QExpr{F}) where {F} = left * right + right
 struct QuantumDeclarationFactory{B,C<:NamedTuple}
     build::B
     captures::C
+    instance_name::Union{Nothing,Symbol}
 end
+
+QuantumDeclarationFactory(build, captures) = QuantumDeclarationFactory(build, captures, nothing)
 
 check_quantum_factory_capture(value::Module) = nothing
 check_quantum_factory_capture(value) = check_defining_data(value)
@@ -22,7 +25,8 @@ function build_quantum_declaration(::Type{F}, factory::QuantumDeclarationFactory
             throw(ArgumentError("the override for $name must replace a scalar with a scalar"))
         check_quantum_factory_capture(value)
     end
-    updated = isempty(kwargs) ? factory : QuantumDeclarationFactory(factory.build, merge(captures, (; kwargs...)))
+    updated = isempty(kwargs) ? factory :
+              QuantumDeclarationFactory(factory.build, merge(captures, (; kwargs...)), factory.instance_name)
     return updated.build(space, updated, updated.captures)
 end
 
@@ -156,14 +160,16 @@ function (algebra::QAlgebra{F})(space::AbstractSpace; kwargs...) where {F}
     factory = getfield(algebra, :_factory)
     factory isa QuantumDeclarationFactory ||
         throw(ArgumentError("this quantum algebra has no declaration to rebuild for a space"))
-    return rebuild_quantum_declaration(F, factory, space; kwargs...)
+    rebound = isequal(algebra.space, space) ? factory : QuantumDeclarationFactory(factory.build, factory.captures)
+    return rebuild_quantum_declaration(F, rebound, space; kwargs...)
 end
 
 function (algebra::QAlgebra{F})(name::Symbol; kwargs...) where {F}
     factory = getfield(algebra, :_factory)
     factory isa QuantumDeclarationFactory ||
         throw(ArgumentError("this quantum algebra has no declaration to rebuild under a new name"))
-    return rebuild_quantum_declaration(F, factory, renamed_quantum_space(F, algebra.space, name); kwargs...)
+    named = QuantumDeclarationFactory(factory.build, factory.captures, name)
+    return rebuild_quantum_declaration(F, named, renamed_quantum_space(F, algebra.space, name); kwargs...)
 end
 
 function (algebra::QAlgebra{F})(; kwargs...) where {F}
@@ -215,15 +221,40 @@ function merge_quantum_algebra(left::QAlgebra{F}, right::QAlgebra{F}) where {F}
     throw(ArgumentError("quantum expressions belong to different local algebras"))
 end
 
+function quantum_algebra_space_name(value::QAlgebra)
+    factory = getfield(value, :_factory)
+    if factory isa QuantumDeclarationFactory && factory.instance_name !== nothing
+        return string(factory.instance_name)
+    end
+    space = value.space
+    current = space
+    while current isa Space
+        if current.method === identity && length(current.arguments) == 1 &&
+           only(current.arguments) isa Symbol
+            return string(only(current.arguments))
+        end
+        current = current.underlying
+    end
+    return space === nothing ? nothing : string(nameof(typeof(space)))
+end
+
 function Base.show(io::IO, value::QAlgebra{F}) where {F}
+    space = quantum_algebra_space_name(value)
+    counts = (Pair(string(name), length(entries))
+              for section in (getfield(value, :_members), getfield(value, :_rules))
+              for (name, entries) in pairs(section) if !isempty(entries))
     print(io, "QAlgebra{", nameof(F), "}(")
     delimiter = ""
-    if value.space !== nothing
-        show(io, value.space)
+    if space !== nothing
+        print(io, replace(space, '\n' => ' ', '\r' => ' ', '\t' => ' '))
         delimiter = ", "
     end
-    for (name, rules) in pairs(getfield(value, :_rules))
-        print(io, delimiter, name, '=', length(rules))
+    for (index, (name, count)) in enumerate(counts)
+        if index > 8
+            print(io, delimiter, "…")
+            break
+        end
+        print(io, delimiter, replace(name, '\n' => ' ', '\r' => ' ', '\t' => ' '), '=', count)
         delimiter = ", "
     end
     print(io, ')')

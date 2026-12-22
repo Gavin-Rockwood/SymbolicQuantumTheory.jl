@@ -1,4 +1,5 @@
 import LinearAlgebra: ×, tr
+import Symbolics: factors, simplify, substitute
 
 include("interface.jl")
 include("properties.jl")
@@ -18,6 +19,9 @@ include("rewriting.jl")
 include("symbolic/scalars.jl")
 include("symbolic/terminterface.jl")
 include("symbolic/rules.jl")
+include("symbolic/exact.jl")
+include("symbolic/radicals.jl")
+include("symbolic/numerical.jl")
 include("constructions/products.jl")
 include("constructions/pullbacks.jl")
 include("algebra/structures.jl")
@@ -33,6 +37,10 @@ include("algebra/operator_properties.jl")
 include("algebra/duals.jl")
 include("algebra/adjoints.jl")
 include("constructions/tensors.jl")
+include("constructions/lattices.jl")
 include("algebra/tensor_maps.jl")
 include("algebra/tensor_units.jl")
 include("algebra/trace.jl")
+
+substitute(value::Union{AbstractSpace,AbstractMap,Point,ScalarQuotient}, from, to) =
+    substitute(value, from, to, Relations())

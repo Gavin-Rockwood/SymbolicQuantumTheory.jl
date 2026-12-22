@@ -42,17 +42,19 @@ end
 """The squared norm of the original, possibly unnormalized, ket."""
 function squared_norm(state, relations::Relations=Relations())
     require_quantum_role(state, :ket, relations)
-    return simplify(state' * state, relations)
+    return simplify(unchecked_quantum_product(lazy_quantum_adjoint(state), state), relations)
 end
 
-function expectation_expression(state, evolution, effect, relations)
+function expectation_expression(state, evolution, effect, relations, adjoint_of=adjoint)
     require_quantum_role(state, :ket, relations)
     require_quantum_role(effect, :operator, relations)
     if evolution !== nothing
         require_quantum_role(evolution, :operator, relations)
     end
-    expression = evolution === nothing ? state' * effect * state :
-                 state' * evolution' * effect * evolution * state
+    bra = adjoint_of(state)
+    # Validate the complete scalar sandwich below rather than its partial products.
+    expression = evolution === nothing ? unchecked_quantum_product(bra, effect, state) :
+                 unchecked_quantum_product(bra, adjoint_of(evolution), effect, evolution, state)
     endpoints = quantum_endpoint_data(expression)
     isempty(endpoints.inputs) && isempty(endpoints.outputs) ||
         throw(DimensionMismatch("measurement operators must act on the ket's systems"))
@@ -67,11 +69,11 @@ Evaluate the expectation of an operator in the supplied ket, optionally after
 evolution. The ket keeps its original scale.
 """
 function expectation(state, effect, relations::Relations=Relations())
-    return simplify(expectation_expression(state, nothing, effect, relations), relations)
+    return simplify(expectation_expression(state, nothing, effect, relations, lazy_quantum_adjoint), relations)
 end
 
 function expectation(state, evolution, effect, relations::Relations=Relations())
-    return simplify(expectation_expression(state, evolution, effect, relations), relations)
+    return simplify(expectation_expression(state, evolution, effect, relations, lazy_quantum_adjoint), relations)
 end
 
 function require_measurement_guarantees(expression, state, evolution, projector, relations)
@@ -88,7 +90,7 @@ end
 
 function probability_difference(probability, relations)
     probability isa CanonicalExpr && return simplify(1 - probability, relations)
-    return normalize_quantum_scalar(evaluate(addition(ComplexField()), (1, -probability), relations))
+    return normalize_quantum_scalar(add_quantum_scalars(1, negate_quantum_scalar(probability, relations), relations))
 end
 
 function verify_concrete_agreement(left, right)
@@ -136,11 +138,57 @@ function single_measurement_details(result, state, evolution, projector, complem
             relations)
 end
 
+# The symbolic result supports ordinary property access and display. The
+# formal evidence shares one realization when a caller inspects it.
+struct SingleSystemMeasurement{R,O}
+    result::R
+    operands::O
+    evidence::Base.RefValue{Union{Nothing,NamedTuple}}
+    evidence_lock::ReentrantLock
+end
+
+function SingleSystemMeasurement(result, operands)
+    return SingleSystemMeasurement(result, operands, Ref{Union{Nothing,NamedTuple}}(nothing),
+                                   ReentrantLock())
+end
+
+const measurement_formal_properties = (:map, :gram, :reduced_gram, :projection_law, :complement_law)
+
+function measurement_evidence(measurement::SingleSystemMeasurement)
+    return lock(getfield(measurement, :evidence_lock)) do
+        evidence = getfield(measurement, :evidence)
+        if evidence[] === nothing
+            evidence[] = single_measurement_details(getfield(measurement, :result),
+                                                    getfield(measurement, :operands)...)
+        end
+        return evidence[]
+    end
+end
+
+function Base.getproperty(measurement::SingleSystemMeasurement, name::Symbol)
+    if name in measurement_formal_properties || name in (:scalar, :relations)
+        return getproperty(measurement_evidence(measurement), name)
+    end
+    return getproperty(getfield(measurement, :result), name)
+end
+
+Base.propertynames(measurement::SingleSystemMeasurement, private::Bool=false) =
+    (keys(getfield(measurement, :result))..., measurement_formal_properties...)
+Base.keys(measurement::SingleSystemMeasurement) = propertynames(measurement)
+Base.getindex(measurement::SingleSystemMeasurement, name::Symbol) = getproperty(measurement, name)
+Base.NamedTuple(measurement::SingleSystemMeasurement) = measurement_evidence(measurement)
+Base.show(io::IO, measurement::SingleSystemMeasurement) = show(io, getfield(measurement, :result))
+Base.show(io::IO, mime::MIME"text/plain", measurement::SingleSystemMeasurement) =
+    show(io, mime, getfield(measurement, :result))
+
 """
     measurement(state, evolution, projector[, relations])
 
 Measure a normalized ket after unitary evolution with an orthogonal projection.
 Return both outcome probabilities and their projected kets at their original scales.
+For a single system, inspecting the formal map, scalar, relations, or projection
+laws realizes the evidence on demand. Converting the result to a `NamedTuple`
+also realizes that evidence.
 """
 function measurement(state, evolution, projector, relations::Relations=Relations())
     expression = expectation_expression(state, evolution, projector, relations)
@@ -158,5 +206,5 @@ function measurement(state, evolution, projector, relations::Relations=Relations
               squared_norm=probability, raw_squared_norm, complement,
               complementary_squared_norm=complement, relations=scoped)
     return requires_joint_path(expression) ? result :
-           single_measurement_details(result, state, evolution, projector, other)
+           SingleSystemMeasurement(result, (state, evolution, projector, other))
 end

@@ -1,16 +1,17 @@
 # Basis changes and operator matrices
 
-[Documentation home](../README.md)
+How do the same states and operators look in two coordinate systems? Use overlaps to convert the state coordinates, then follow the same rule for matrix elements.
 
 Declare two bases on the same Hilbert space and give the cross-basis overlaps in one direction. The reverse overlap follows by conjugation. A complete change of basis requires exact overlaps that form a unitary matrix and agree with the known operator actions.
 
-```julia
+```@example guide-representations
 using SymbolicQuantumTheory
 using Symbolics: Symbolics
 
 H = HilbertSpace(:qubit; dimension=2)
 @algebra Qubit H begin
-    @operator X Z
+    @operator X :unitary :hermitian
+    @operator Z :unitary :hermitian
     @basis z(n ∈ 0:1) begin
         @eigen Z => 1 - 2n
         @action X => z(1 - n)
@@ -20,56 +21,63 @@ H = HilbertSpace(:qubit; dimension=2)
         @action Z => x(1 - n)
     end
     @overlaps z x sqrt(1 // 2) * [1 1; 1 -1]
-end
+end;
 ```
 
 ## Convert coordinates
 
+To inspect just the overlaps, use `overlap_matrix(Qubit.z, Qubit.x)`. Its first column contains the two amplitudes of the first $x$ state in the $z$ basis. A complete basis change additionally checks that the two coordinate systems are compatible. To add overlap data to an existing algebra, `with_overlaps` returns a new instance with those rules.
+
 `basis_change(target, source)` puts target labels along the rows and source labels along the columns. The element in row `i`, column `j` is the overlap of the target bra at `i` with the source ket at `j`. Left multiplication by this matrix converts a column of source coordinates to target coordinates. `change_basis` applies that conversion directly. The checks use `Symbolics.simplify` to compare exact expressions containing square roots.
 
-```julia
+```@example guide-representations
 U = basis_change(Qubit.z, Qubit.x)
 in_x = [0, 1]
 in_z = change_basis(in_x, Qubit.z, Qubit.x)
-@assert all(iszero, Symbolics.simplify.(in_z .- U * in_x))
-@assert all(iszero, Symbolics.simplify.(change_basis(in_z, Qubit.x, Qubit.z) .- in_x))
+@assert all(iszero, Symbolics.simplify.(in_z .- U * in_x)) # hide
+@assert all(iszero, Symbolics.simplify.(change_basis(in_z, Qubit.x, Qubit.z) .- in_x)) # hide
+in_z
 ```
 
 ## Represent an operator
 
 `operator_matrix(A, target, source)` uses the same row and column convention, with `A` between the target bra and source ket. The two-argument form uses the same family on both sides. The result is an ordinary Julia matrix.
 
-```julia
+```@example guide-representations
 Z_in_z = operator_matrix(Qubit.Z, Qubit.z)
 Z_in_x = operator_matrix(Qubit.Z, Qubit.x)
 Z_from_x_to_z = operator_matrix(Qubit.Z, Qubit.z, Qubit.x)
 
-@assert Z_in_z == [1 0; 0 -1]
-@assert all(iszero, Symbolics.simplify.(Z_from_x_to_z - Z_in_z * U))
-@assert all(iszero, Symbolics.simplify.(Z_from_x_to_z - U * Z_in_x))
+@assert Z_in_z == [1 0; 0 -1] # hide
+@assert all(iszero, Symbolics.simplify.(Z_from_x_to_z - Z_in_z * U)) # hide
+@assert all(iszero, Symbolics.simplify.(Z_from_x_to_z - U * Z_in_x)) # hide
+Z_in_x
 ```
+
+In the $z$ basis the spin operator is diagonal. In the $x$ basis it exchanges the two basis states, which puts the ones off the diagonal.
 
 For independent systems, pass the basis families in an explicit factor order. The final factor varies fastest in the matrix index.
 
-```julia
+```@example guide-representations
 q1, q2 = Qubit(:q1), Qubit(:q2)
 joint = q1.X * q2.Z
 in_order = operator_matrix(joint, (q1.z, q2.z))
 swapped = operator_matrix(joint, (q2.z, q1.z))
 permutation = [1, 3, 2, 4]
-@assert swapped == in_order[permutation, permutation]
+@assert swapped == in_order[permutation, permutation] # hide
 
 selected = operator_matrix(joint, (q1.z, q2.z); labels=(0:1, 0:0))
-@assert selected == in_order[[1, 3], [1, 3]]
+@assert selected == in_order[[1, 3], [1, 3]] # hide
+selected
 ```
 
 ## Select a finite projection
 
 For a restricted calculation, pass `labels` to select the same labels on both sides, or `rows` and `cols` for separate selections. An integer charge basis requires a finite selection to obtain a finite matrix. In that basis, the shift takes the highest retained state out of the cutoff. Matrix multiplication of two truncated shifts inserts a projection between the shifts.
 
-```julia
+```@example guide-representations
 @algebra Charge begin
-    @unitary S
+    @operator S :unitary
     @basis charge(n ∈ ℤ) begin
         @action S => charge(n + 1)
     end
@@ -79,12 +87,19 @@ labels = -2:2
 T = operator_matrix(Charge.S, Charge.charge; labels)
 whole_product = operator_matrix(Charge.S' * Charge.S, Charge.charge; labels)
 
-@assert whole_product[end, end] == 1
-@assert iszero((T' * T)[end, end])
+@assert whole_product[end, end] == 1 # hide
+@assert iszero((T' * T)[end, end]) # hide
+(whole_product[end, end], (T' * T)[end, end])
 ```
 
-- [Complex basis change](../../examples/basis_change.ipynb) checks conjugate overlaps and a round trip.
-- [Operator matrices](../../examples/operator_matrices.ipynb) compares representations and exchanges the order of two factors.
-- [Charge cutoff](../../examples/charge_cutoff.ipynb) constructs a finite Hamiltonian and checks its eigenpair within the selected model.
+At the charge cutoff, the two entries above give `(1, 0)` because the intermediate shift leaves the retained space.
 
-Next, inspect expressions with [diagrams](diagrams.md).
+Predict what happens to charge two if the labels instead run from `-3:3`. Charge three is now available as an intermediate state, so inspect the second-to-last diagonal entry. Both calculations give one there. See [why a finite cutoff breaks the shift](../examples/charge-cutoff.md) for the operator calculation behind that difference.
+
+### Select states with more than one label
+
+In the [angular momentum basis](../examples/angular-momentum.md), $m$ depends on $j$. The selection `labels=(1:2, -1:1)` requests six states, with $m$ varying fastest. All are valid. Changing the first range to `0:1` would also request $(0,-1)$ and $(0,1)$, which do not exist.
+
+For an irregular selection, list complete labels instead. For example, `labels=[(0, 0), (1, -1), (1, 1)]` requests three states in that order. The diagonal of $\hat J_z$ in this selection is $0,-\hbar,+\hbar$.
+
+The [lattice hopping example](../examples/lattice-hopping.md#Follow-one-hop) uses the same tuple selection for occupation states in a many-body basis.

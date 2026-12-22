@@ -12,28 +12,138 @@ function quantum_property(expr, property, relations)
     if isempty(property.parameters) && name in (:normalized, :unitary, :orthogonal_projection)
         return quantum_measurement_property(expr, property, relations)
     end
-    if requires_joint_path(expr)
-        return assumes(relations, expr, property)
+    return quantum_structural_property(expr, property, relations)
+end
+
+function quantum_property_pairings(expr, property)
+    endpoints = quantum_endpoint_data(expr)
+    length(endpoints.inputs) <= 1 && length(endpoints.outputs) <= 1 || return nothing
+    isempty(endpoints.inputs) && isempty(endpoints.outputs) && return nothing
+    source = isempty(endpoints.inputs) ? unit_boundary() : only(endpoints.inputs)
+    target = isempty(endpoints.outputs) ? unit_boundary() : only(endpoints.outputs)
+    pairs = (source.pairing, target.pairing)
+    isempty(property.parameters) && return pairs
+    try
+        selected = operator_pair_data(source.space, target.space, property)
+        return isequal(pairs, selected) ? pairs : nothing
+    catch error
+        error isa ArgumentError || rethrow()
+        return nothing
     end
-    return assumes(relations, expr, property) ||
-           satisfies(generate_map(expr, relations), property, relations)
+end
+
+function quantum_product_property(expr, property, relations)
+    groups = joint_word_groups(expr.arguments)
+    groups === nothing && return false
+    all(groups.scalars) do index
+        term = expr.arguments[index]
+        term.method === identity && unit_modulus(only(term.arguments), relations)
+    end || return false
+    if length(groups.words) > 1
+        isempty(property.parameters) || return false
+        return all(positions -> quantum_structural_property(joint_word(expr.arguments, positions),
+                                                            property, relations), groups.words)
+    end
+    length(groups.words) == 1 || return false
+    factors = Tuple(expr.arguments[index] for index in only(groups.words))
+    predicate = property.predicate
+    if predicate === :normalized
+        state = last(factors)
+        quantum_structural_property(state, Normalized(), relations) || return false
+        return all(factor -> quantum_structural_property(factor, Isometry(), relations),
+                   Base.front(factors))
+    end
+    return all(factor -> quantum_structural_property(factor, Property(predicate), relations), factors)
+end
+
+# Structural guarantees used without recursively calling the simplifier.
+function quantum_structural_property(expr, property, relations)
+    assumes_quantum_expression(expr, property, relations) && return true
+    leaf = quantum_leaf(expr)
+    name = property.predicate
+    if name in (:isometry, :coisometry, :unitary, :self_adjoint, :orthogonal_projection, :positive)
+        pairs = quantum_property_pairings(expr, property)
+        if pairs !== nothing
+            if name in (:isometry, :coisometry, :unitary)
+                (assumes_quantum_expression(expr, Unitary(), relations) ||
+                 assumes_quantum_expression(expr, Unitary(pairs...), relations)) && return true
+            elseif assumes_quantum_expression(expr, OrthogonalProjection(), relations) ||
+                   assumes_quantum_expression(expr, OrthogonalProjection(pairs...), relations)
+                return true
+            end
+        elseif leaf === nothing && !isempty(property.parameters)
+            return false
+        end
+    end
+    if leaf !== nothing
+        if name in (:normalized, :isometry) && canonical_role(leaf) isa KetRole
+            label = canonical_label(leaf)
+            if label isa BasisKetLabel && canonical_basis_label_certified(label) &&
+               (name === :normalized || quantum_property_pairings(expr, property) !== nothing)
+                return true
+            end
+        end
+        return runtime_leaf_permitted(leaf, property, relations)
+    end
+    if name === :bounded && isempty(property.parameters)
+        return quantum_bounded_path(expr, relations)
+    elseif name === :linear
+        return length(property.parameters) == 1 && isequal(only(property.parameters), ComplexField()) &&
+               quantum_linear_path(expr, relations)
+    elseif name in (:normalized, :isometry, :coisometry, :unitary, :injective)
+        if expr.method === (*)
+            return quantum_product_property(expr, property, relations)
+        elseif expr.method === (-)
+            return quantum_structural_property(only(expr.arguments), property, relations)
+        elseif expr.method === adjoint && name in (:isometry, :coisometry, :unitary)
+            opposite = name === :isometry ? :coisometry : name === :coisometry ? :isometry : :unitary
+            dual = Property(opposite, reverse(property.parameters)...)
+            return quantum_structural_property(only(expr.arguments), dual, relations)
+        end
+    elseif name === :self_adjoint
+        full_quantum_operator_domain(expr) || return false
+        isequal(auto_quantum_adjoint(expr), expr) && return true
+        return quantum_dyad_state(expr, relations) !== nothing
+    elseif name in (:idempotent, :orthogonal_projection, :positive)
+        name === :idempotent && assumes_quantum_expression(expr, OrthogonalProjection(), relations) &&
+            return true
+        state = quantum_dyad_state(expr, relations)
+        if state !== nothing
+            return name === :positive || quantum_structural_property(state, Normalized(), relations)
+        end
+        if name === :positive
+            gram = gram_operator(expr)
+            return gram !== nothing && quantum_bounded_path(gram, relations)
+        elseif name === :orthogonal_projection
+            selector = Property(:self_adjoint, property.parameters...)
+            return quantum_structural_property(expr, selector, relations) &&
+                   quantum_structural_property(expr, Idempotent(), relations)
+        end
+    end
+    return false
 end
 
 function quantum_measurement_property(expr, property, relations)
     name = property.predicate
+    if name === :unitary
+        node = exponential_node(expr)
+        node === nothing || return exponential_unitary_property(expr, node, relations)
+    end
     expected = name === :normalized ? :ket : :operator
     quantum_role(expr, relations) === expected || return false
     isempty(joint_domain_conditions(expr, relations)) || return false
     name === :normalized || full_quantum_operator_domain(expr) || return false
-    assumes(relations, expr, property) && return true
+    quantum_structural_property(expr, property, relations) && return true
     if !requires_joint_path(expr)
-        map = interpret_canonical(expr, relations).value
-        role = canonical_role(map.space)
-        selected = name === :normalized ? property : Property(name, role.pairing, role.pairing)
-        permitted(map, selected, relations) && return true
+        leaf = quantum_leaf(expr)
+        if leaf !== nothing
+            role = canonical_role(leaf)
+            selected = name === :normalized ? property : Property(name, role.pairing, role.pairing)
+            runtime_leaf_permitted(leaf, selected, relations) && return true
+        end
     end
     if name === :normalized
-        norm = simplify(expr' * expr, relations)
+        norm = simplify(lazy_quantum_adjoint(expr) * expr, relations)
         return norm isa Number && is_concrete_scalar(norm) && isone(norm)
     elseif name === :unitary
         return quantum_unitary_product(expr, relations)
@@ -44,7 +154,7 @@ end
 function full_quantum_operator_domain(expr)
     if expr.method === identity
         value = only(expr.arguments)
-        return !(value isa Map && has_restricted_domain(value))
+        return !(value isa CanonicalLeaf && has_restricted_domain(value))
     end
     return all(full_quantum_operator_domain, expr.arguments)
 end
@@ -64,11 +174,10 @@ function quantum_unitary_product(expr, relations)
 end
 
 function quantum_identity(expr, relations)
-    if requires_joint_path(expr)
-        return expr.method === (*) && all(term -> quantum_identity(term, relations), expr.arguments)
-    end
-    map = interpret_canonical(expr, relations).value
-    return map isa Map && is_identity_chain(map)
+    leaf = quantum_leaf(expr)
+    leaf === nothing || return is_identity_chain(leaf)
+    expr.method in (adjoint, (*)) || return false
+    return all(term -> quantum_identity(term, relations), expr.arguments)
 end
 
 function orthonormal_dyad_sum(expr)
@@ -85,7 +194,7 @@ function orthonormal_dyad_sum(expr)
         dual.method === adjoint && isequal(state, only(dual.arguments)) &&
             state.method === identity || return false
         map = only(state.arguments)
-        map isa Map && map.method === identity && length(map.arguments) == 1 || return false
+        map isa CanonicalLeaf && map.method === identity && length(map.arguments) == 1 || return false
         label = only(map.arguments)
         label isa BasisKetLabel || return false
         name = basis_name(label)
@@ -132,13 +241,45 @@ function quantum_projection(expr, relations)
     return false
 end
 
+function gram_operator(expr)
+    expr.method === (*) || return nothing
+    factors = expr.arguments
+    length(factors) >= 2 && iseven(length(factors)) || return nothing
+    middle = length(factors) ÷ 2
+    operator = quantum_rebuild(*, factors[middle+1:end])
+    isequal(auto_quantum_adjoint(operator), quantum_rebuild(*, factors[1:middle])) ||
+        return nothing
+    return operator
+end
+
+function propagated_dyad_operand(expr)
+    terms = expr.arguments
+    # The default adjoint of a factored ket is flattened into the dyad.
+    # Match its suffix in written order, including interleaved scalars.
+    length(terms) >= 2 && iseven(length(terms)) || return nothing
+    middle = length(terms) ÷ 2
+    if middle == 1
+        state = retain_joint_scope(first(terms), expr.algebra)
+        isequal(auto_quantum_adjoint(state), last(terms)) || return nothing
+    else
+        state = CanonicalExpr(*, terms[1:middle], expr.algebra)
+        dual = auto_quantum_adjoint(state)
+        dual.method === (*) && isequal(dual.arguments, terms[middle+1:end]) || return nothing
+    end
+    return state
+end
+
 function quantum_dyad_state(expr, relations)
     expr.method === (*) && length(expr.arguments) >= 2 || return nothing
     dual = last(expr.arguments)
-    dual.method === adjoint || return nothing
-    state = foldl(*, expr.arguments[1:end-1])
-    isequal(state, only(dual.arguments)) || return nothing
-    return quantum_role(state, relations) === :ket ? state : nothing
+    if dual.method === adjoint
+        state = quantum_rebuild(*, expr.arguments[1:end-1])
+        if isequal(state, only(dual.arguments))
+            return quantum_role(state, relations) === :ket ? state : nothing
+        end
+    end
+    state = propagated_dyad_operand(expr)
+    return state !== nothing && quantum_role(state, relations) === :ket ? state : nothing
 end
 
 function quantum_nonnegative_conditions(weight, relations)
@@ -167,14 +308,16 @@ function quantum_positivity_conditions(expr, relations)
     quantum_role(expr, relations) === :operator || return nothing
     full_quantum_operator_domain(expr) || return nothing
     isempty(joint_domain_conditions(expr, relations)) || return nothing
-    assumes(relations, expr, Not(Positive())) && return nothing
-    assumes(relations, expr, Positive()) && return ()
-    if !requires_joint_path(expr)
-        operation = interpret_canonical(expr, relations).value
-        role = canonical_role(operation.space)
-        permitted(operation, Positive(role.pairing, role.pairing), relations) && return ()
+    assumes_quantum_expression(expr, Not(Positive()), relations) && return nothing
+    assumes_quantum_expression(expr, Positive(), relations) && return ()
+    leaf = quantum_leaf(expr)
+    if leaf !== nothing
+        role = canonical_role(leaf)
+        runtime_leaf_permitted(leaf, Positive(role.pairing, role.pairing), relations) && return ()
     end
     quantum_dyad_state(expr, relations) === nothing || return ()
+    gram = gram_operator(expr)
+    gram !== nothing && quantum_bounded_path(gram, relations) && return ()
     permitted(expr, OrthogonalProjection(), relations) && return ()
     if expr.method === (+)
         conditions = map(term -> quantum_positivity_conditions(term, relations), expr.arguments)
@@ -184,7 +327,7 @@ function quantum_positivity_conditions(expr, relations)
         weights = filter(term -> isempty(quantum_systems(term)), expr.arguments)
         if !isempty(weights) && length(weights) < length(expr.arguments)
             factors = filter(term -> !isempty(quantum_systems(term)), expr.arguments)
-            operator_conditions = quantum_positivity_conditions(foldl(*, factors), relations)
+            operator_conditions = quantum_positivity_conditions(quantum_rebuild(*, factors), relations)
             operator_conditions === nothing && return nothing
             weight_conditions = quantum_nonnegative_conditions(foldl(*, weights), relations)
             weight_conditions === nothing && return nothing
@@ -197,6 +340,6 @@ end
 function quantum_identity_on(expr, relations)
     paths = quantum_endpoint_data(expr)
     return foldl(*, map(paths.outputs) do boundary
-        operator(identitymap(boundary.space); pairing=boundary.pairing, relations)
+        ordered_identity(boundary, relations)
     end)
 end

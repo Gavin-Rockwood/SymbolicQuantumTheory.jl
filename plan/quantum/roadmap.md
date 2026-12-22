@@ -8,9 +8,21 @@ Milestone B adds [finite coordinate changes](state_families.md#finite-change-of-
 and [operator matrices](state_families.md#operator-matrices-and-projections).
 Milestone C adds [explicit transformations, operator ordering and indexed sums](#c-symbolic-transformations).
 [D1 and D2](traces.md) add algebraic traces, density operators and subsystem
-reductions. Work from D3 onward is planned.
+reductions. D3 adds mixed-state statistics. The first
+[Hamiltonian transformations](hamiltonian_transformations.md) cover
+exact changes of frame, supplied generators and static Schrieffer–Wolff
+calculations on operator algebras and complete finite bases.
+
+The [exact coefficient plan](../core/exact_scalars.md) follows the
+operator functions work. It covers local and joint states, explicit
+coefficient collection and numerical evaluation without choosing a basis.
 
 ## Delivery order
+
+The current priority is [lattices and many-body systems](#f-many-body-systems).
+Defer phases 4–5 of the [expression migration](expression_runtime.md#delivery-order)
+until the approach to field theory has been reconsidered. Many-body
+statistics can be implemented within canonical mechanics.
 
 Start with two bases of one qubit. Use their matrix representations as
 independent checks throughout the later milestones. The dependency column
@@ -38,7 +50,7 @@ these in small, independently tested changes.
 
 - [x] **A1. General and basis kets.** Keep `ket(:ψ, H)` general for
   a Hilbert space `H`. Add the forwarding overload on a `QAlgebra`
-  instance. Give every family a structural identity in the core ket.
+  instance. Preserve each family's structural identity through realization.
   Update tests that currently equate a bare tuple to a family member.
 - [x] **A2. Two bases.** Permit multiple `@basis` declarations. Match
   actions and overlaps by family as well as by operator and system.
@@ -115,8 +127,13 @@ also demonstrate a single directed rewrite and a local substitution.
 | --- | --- |
 | `expand(expr; max_terms=4096)` | Distribute products in written order. Check the term limit before forming the expanded product. |
 | `collect_coefficients(expr)` | Combine repeated terms while keeping $AB$ distinct from $BA$ on the same system. |
+| `keep_only(expr, A, B)` | Keep summands proportional to either target, with their original coefficients and order. |
+| `set_zero(expr, A; exact=true)` | Drop summands proportional to $A$. Keep $AB$ and $BA$. |
+| `set_zero(expr, A)` | Replace occurrences of $A$ with zero, including factors inside products. |
 | `factor_left(expr)`, `factor_right(expr)` | Extract a common prefix or suffix without moving operators through each other. |
 | `anticommutator(A, B)` | Form $AB+BA$ using ordinary products and addition. |
+| `substitute(expr, from => to)` | Replace every matching occurrence in a canonical expression and return the new expression. |
+| `substitute(expr, replacements)` | Apply a dictionary of quantum and scalar replacements simultaneously, then check the resulting endpoints. |
 | `substitute(expr, from, to, scope)` | Use an equation in scope once, in the requested direction. Return the expression and updated scope. |
 | `rewrite_once(expr, rule, scope)` | Apply one directed rule if its premises hold. Return the expression and scope. |
 
@@ -145,7 +162,13 @@ For a single system, the correction depends on the law and its orientation.
 
 Declare a commutator in `@commutators` or an anticommutator in `@products`.
 A local `RewriteRule` for either bracket can require premises. An equation
-alone gives no direction. `simplify` keeps its existing strategy.
+alone gives no direction. An optional [`@order` declaration](algebras_and_families.md#choosing-a-default-operator-order)
+selects the direction for `simplify` on that algebra. Each instance
+uses its own order for adjacent operators on the same system. Use
+`simplify(expand(H))` to distribute a factored polynomial before ordering.
+`order_operators(H; trace=true)` exposes the exchanges made using the
+declared orders. Pass a tuple to `order_operators` for a different order
+on a single call.
 
 The [charge example](../../examples/operator_ordering.ipynb) checks
 $N^2S=SN^2+2SN+S$ using the full products before choosing matrix labels.
@@ -168,10 +191,11 @@ family, ordered labels and the evidence for interpreting the sum.
 | `resolution(charge; labels=-1:1)` | `:projector` | Explicit selection of three orthonormal states. Even a selection covering every label retains this classification. |
 | `resolution(charge)` | `:formal` | Held sum over all integer charges, with no labels enumerated. |
 
-For a general summand, `bound_sum(f, (:j, :m), (0:1, j -> -j:j))`
+For a general summand, `sum(jm(j, m), (j, m), (0:1, j -> -j:j))`
 visits the allowed values of `m` for each `j` when expanded.
-Use a side-effect-free `f`. Notebook display and type inference for
-an empty sum can call it with symbolic indices.
+The callback form remains available when the summand needs a function.
+Use a side-effect-free callback. Notebook display and type inference
+for an empty sum can call it with symbolic indices.
 `rename_index` changes a displayed index. `substitute` replaces free
 scalar variables without capturing them. `expand` and `resolution`
 limit finite sums to 4,096 terms by default. Infinite or undetermined
@@ -188,11 +212,13 @@ documents the shared label selection and table helpers available for finite trac
   normalized ket. Accept a density operator with evidence of positivity
   and trace one. Preserve pending conditions for unknown weights. An
   arbitrary positive operator can have a different trace.
-- [ ] **D1 revision.** Follow the [trace API and migration plan](traces.md).
+- [x] **D1 revision.** Follow the [trace API and migration plan](traces.md).
   Prepare `@trace` declarations at algebra construction. Make `tr(A)`,
   `density(ρ)` and `density_conditions(ρ)` independent of basis selection.
-  Keep finite diagonal summation as a private evaluation strategy.
-- [ ] **D2. Partial trace.** Use [`ptrace(ρ, b)`](traces.md#subsystem-reduction)
+  Hold diagonal sums symbolically unless an exact trace declaration applies.
+  Use `simplify` for [index contractions](traces.md#symbolic-sums-and-free-indices)
+  and `expand` to enumerate a finite sum.
+- [x] **D2. Partial trace.** Use [`ptrace(ρ, b)`](traces.md#subsystem-reduction)
   to contract only the specified physical systems.
   For a product dyad, tracing system `b` gives
 
@@ -207,7 +233,7 @@ documents the shared label selection and table helpers available for finite trac
   identity contributes the dimension of a traced spectator. Check
   factor-order independence, tracing no systems, tracing all systems
   and an invalid key. Compare local and reduced expectations.
-- [ ] **D3. Statistics.** Compute purity and finite von Neumann entropy
+- [x] **D3. Statistics.** Compute purity and finite von Neumann entropy
   using the eigenvalues of a positive normalized operator. Specify the
   logarithm base and take the zero contribution by continuity. Compare
   a coherent Bell state with the incoherent mixture of its components.
@@ -221,8 +247,9 @@ documents the shared label selection and table helpers available for finite trac
 **Notebooks.** [Traces and density operators](../../examples/finite_trace.ipynb)
 covers D1. [Reducing a Bell pair](../../examples/bell_reduction.ipynb)
 checks both marginals against $I/2$, verifies trace one and compares a local
-expectation with its reduced value. D3 will add global purity one,
-marginal purity $1/2$ and entropy one bit. The planned `qubit_channel.ipynb`
+expectation with its reduced value. [Mixed-state statistics](../../examples/mixed_state_statistics.ipynb)
+checks global purity one, marginal purity $1/2$ and marginal entropy
+one bit. The planned `qubit_channel.ipynb`
 will demonstrate dephasing and two instruments with
 the same outcome probabilities but different conditional states.
 
@@ -259,6 +286,35 @@ weight alone supplies no evidence that the weights sum to one.
 
 ## E. Dynamics
 
+The [frame and generator conventions](hamiltonian_transformations.md)
+apply to both E3 and E4. The [algebraic Schrieffer–Wolff plan](algebraic_schrieffer_wolff.md)
+shares the frame expansion across both milestones. The following parts
+can already be used independently.
+
+- [x] Apply a numeric function to a finite Hermitian operator with an
+  explicit complete basis and reconstruct the operator as a `QExpr`.
+- [x] Change frames with an explicit derivative and expand a similarity
+  transformation in nested commutators.
+- [x] Expand a supplied generator by parameter degree, including its
+  time derivative and the noncommuting connection.
+- [x] Solve static Schrieffer–Wolff through fourth order using either
+  operator commutators or a complete finite eigenbasis of $H_0$. Both
+  paths share the expansion and verify the residual at each degree.
+  Retain sectors by conserved charges or finite block IDs.
+
+- [x] **Commutator closure.** Inspect [closed operator families](commutator_closure.md#public-inspection)
+  with `commutator_closure(S, A)`. Simplify commuting and single-gap
+  exponential pairs and evaluate symbolic frame changes without basis enumeration.
+- [x] **Terminating chains and rotations.** Evaluate finite commutator
+  series, Pauli rotations and exchange between two modes with the
+  [exact exponential action](commutator_closure.md#4-solve-only-supported-systems).
+- [x] **Recurrences and limits.** Search for exact dependence among
+  successive commutators and solve supported repeated and distinct roots.
+  Keep unresolved assumptions and exhausted searches symbolic.
+- [x] **Commuting moving generators.** Compute the [derivative correction](commutator_closure.md#where-the-generator-derivative-enters)
+  exactly when the generator commutes with its derivative.
+- [ ] **Operator differentiation.** Revisit exact noncommuting derivatives
+  when symbolic differentiation of `QExpr` can represent them.
 - [ ] **E1. Constant finite Hamiltonian.** Introduce operator functions
   on a supported spectral decomposition or finite matrix. Check the
   projectors, degeneracies and their resolution of the identity.
@@ -278,32 +334,65 @@ weight alone supplies no evidence that the weights sum to one.
   term. For differentiable unitary $W(t)$ and
   $|\phi\rangle=W^\dagger|\psi\rangle$ the transformed
   Hamiltonian is $W^\dagger H W-\mathrm{i}\hbar W^\dagger\dot W$.
-- [ ] **E4. Perturbation.** Track expansion parameter, order and discarded
-  terms. Implement ordered series and commutator expansions, then a
-  block transformation with a declared retained sector. Keep resonant
-  blocks when a denominator can vanish. Transform observables as well
-  as the Hamiltonian and compare against small matrix calculations.
+- [x] **E3. Rotating frames.** Rotate an operator with a finite
+  harmonic expansion exactly, then apply an explicit RWA cutoff.
+- [x] **E4. Perturbation.** Solve for harmonic drives and static
+  occupation-dependent gaps at selected single-mode levels following the
+  [acceptance checks](algebraic_schrieffer_wolff.md#delivery-and-acceptance).
 
 **Notebooks.** `qubit_evolution.ipynb` uses $H=\hbar\omega X/2$ and
 checks $P(1)=\sin^2(\omega t/2)$ from the initial `z(0)`.
-`driven_frame.ipynb` and `dispersive_pair.ipynb` revisit the V1
-[driven](../../V1/examples/driven_and_resonant.ipynb) and
-[static](../../V1/examples/schrieffer_wolff.ipynb) examples.
+[Changing Hamiltonian frames](../../examples/hamiltonian_frames.ipynb)
+evaluates a rotating frame at a specified time.
+[Generator frames](../../examples/generator_frames.ipynb) compares
+the Hamiltonian and observable in a time-dependent rotation.
+[Algebraic exchange](../../examples/algebraic_exchange.ipynb) removes
+a detuned exchange using oscillator commutators. [Retained exchange](../../examples/retained_exchange.ipynb)
+keeps the same transition by conserving total occupation.
+[Dispersive coupling of two qubits](../../examples/dispersive_pair.ipynb)
+checks the effective Hamiltonian and a transformed observable against
+direct conjugation. [Rotating frame and RWA](../../examples/rotating_frame_rwa.ipynb)
+shows the counter-rotating terms. [Driven SW](../../examples/driven_sw.ipynb)
+checks exact resonance and [Kerr shifts](../../examples/dispersive_kerr.ipynb)
+checks virtual levels beyond the requested occupations.
 
 ## F. Many-body systems
 
-Keep a lattice or collection of interacting modes inside one many-body
-algebra. Separate `QAlgebra` instances continue to describe independent
-commuting systems. A shared occupation label and an explicit mode order
-carry fermion parity inside the many-body algebra.
+Use one algebra for a collection of indistinguishable particles.
+`f = FermionModes(:f)` and `b = BosonModes(:b)` leave the site count
+unspecified. Either constructor also accepts a site count or a lattice
+as its second argument. A creation or annihilation operator changes
+particle number within the same algebra.
 
-- [ ] **F1. Modes.** Declare occupation tuples, vacuum, number operators
-  and raising and lowering actions. Use a finite set of fermion modes
-  and exact occupation rules on the finite-particle span for bosons.
-  Test the vacuum, Pauli exclusion, the sign from exchanging two
-  creations and the number eigenvalues. On all four states of two
-  fermionic modes check $\{c_i,c_j^\dagger\}=\delta_{ij}I$ and
-  $\{c_i,c_j\}=0$ for every pair of indices.
+Write occupations as pairs. In `f.fock(i => 1)` every other site is
+empty. In `b.fock(i => 1, j => 2; default=5)` every other site has
+occupation five. For an unspecified site set, a nonzero default
+describes a formal background with no assumed finite particle total.
+
+The set of sites can also remain unspecified. Indexed operators then
+obey the same commutator or anticommutator rules as those on a finite
+lattice. Keep a Kronecker delta when equality of site labels is unknown.
+Use increasing site order for the parity sign in a concrete occupation
+ket. Independent algebra instances still commute. Put every fermionic
+mode that must anticommute in the same algebra.
+
+The lattice describes sites and undirected bonds. The Hamiltonian
+chooses hopping coefficients and interactions on those bonds. A
+chain and a ring on the same sites can use the same operators and
+occupation states. A matrix calculation needs a finite label selection
+whenever the basis is open-ended.
+
+With `@variables i j`, the held sum `H = sum(f.c[i]' * f.c[j], (i, j))`
+binds both indices. It includes every ordered pair and the diagonal.
+`expand(H)` enumerates the pairs only when the sites are known and
+finite. To restrict the Hamiltonian to hopping between neighbors, sum
+both hopping directions over the undirected pairs in `bonds(L)`.
+
+- [x] **F1. Modes.** The [mode tests](../../test/quantum/canonical/many_body.jl)
+  check the vacuum, Pauli exclusion, exchange signs, exact bosonic
+  ladder coefficients, number eigenvalues and symbolic site sums.
+  They verify $\{c_i,c_j^\dagger\}=\delta_{ij}I$ and $\{c_i,c_j\}=0$
+  for every pair of sites on the full two-mode fermion basis.
 - [ ] **F2. Sectors and cutoffs.** Link occupation states to symmetric
   and antisymmetric tensor powers and their direct sum. Handle a finite
   occupation cutoff explicitly. For a truncated oscillator with highest
@@ -316,10 +405,12 @@ carry fermion parity inside the many-body algebra.
   action. Leave unsupported states unevaluated. Extend to full Fock space
   after the Hilbert direct sum and domain work in G.
 
-**Notebooks.** `two_fermion_modes.ipynb` compares both creation orders
-with explicit matrices. `oscillator_cutoff.ipynb` shows the boundary
-correction. Use [V1 occupation examples](../../V1/examples/occupation_and_multimode.ipynb)
-as examples to verify independently.
+[Two fermion modes](../../examples/two_fermion_modes.ipynb) compares
+creation orders and the matrices for all pairs and nearest neighbors.
+[Boson hopping](../../examples/boson_hopping.ipynb) follows one hop
+on a three-site chain. For F2, show the cutoff correction and check
+the [V1 occupation examples](../../V1/examples/occupation_and_multimode.ipynb)
+independently.
 
 ## G. Mathematical infrastructure
 
@@ -352,10 +443,11 @@ presentation separate from this sequence.
    comparison with core maps or an independently specified finite matrix.
    Run the full suite, check method ambiguities, run new notebooks in
    fresh kernels and inspect centered math. Update the notebook index.
-3. Retain the [warm benchmark](../../benchmark/joint_measurement.jl).
+3. Retain the [joint measurement](../../benchmark/joint_measurement.jl)
+   and [Bell reduction](../../benchmark/bell_reduction.jl) benchmarks.
    Measure instance construction separately from repeated execution.
-   Extend coverage to two bases, repeated overlap tables and partial
-   traces as those operations arrive. Track allocations, rule budgets,
+   Cover two bases, repeated overlap tables and partial traces.
+   Track allocations, rule budgets,
    term counts and cross-instance isolation.
 4. End with a coupled-device calculation. Build two charge Hamiltonians
    on explicit finite cutoffs, add a coupling, compare symbolic and

@@ -23,6 +23,7 @@ function exchange_identity_coefficient(correction)
 end
 
 function exchange_law(forward, swapped, rule, prepared, expected, scope, relations)
+    rule isa ParametricQuantumProduct && return nothing
     lhs, rhs, premises = quantum_rule_parts(rule)
     orientation = exchange_orientation(lhs, forward, swapped)
     orientation === nothing && return nothing
@@ -49,6 +50,10 @@ function exchange_law(forward, swapped, rule, prepared, expected, scope, relatio
     end
     correction = exchange_identity_coefficient(correction)
     replacement = difference && reversed ? ordered - correction : ordered + correction
+    if prepared isa PreparedQuantumRule && prepared.formal && quantum_identity_operand(correction)
+        constant = (sign=reversed ? -1 : 1, identity=correction)
+        return (; replacement, rule, premises, reason=:exchanged, constant)
+    end
     return (; replacement, rule, premises, reason=:exchanged)
 end
 
