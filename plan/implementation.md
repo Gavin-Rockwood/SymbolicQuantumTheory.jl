@@ -1,5 +1,14 @@
 # Implementation plan for SymbolicQuantumTheory.jl
 
+## Next task
+
+- [ ] **Group operators that share a scalar coefficient.** Start with the
+  [coupler Hamiltonian](../demos/two_qubit_one_coupler.ipynb). A single
+  qubit–coupler interaction should read as `g * (X + X' - P - P')` even
+  when the expression for `g` is long. See the [design and checks](quantum/roadmap.md#shared-scalar-coefficients).
+
+## Working conventions
+
 **Coding assignments.** Assign all
 coding tasks to Sol agents across every phase and the geometry branch.
 This includes test code, fixes and refactors. The coordinating agent
@@ -21,7 +30,7 @@ for ordinary states and operators. The [canonical runtime](../src/quantum/formal
 supplies local evidence for simplification and validation.
 [Many-body modes and lattices](quantum/roadmap.md#f-many-body-systems)
 now support sparse occupation states and held sums over site indices.
-The next step is to separate exact modes from finite occupation cutoffs.
+After coefficient grouping, separate exact modes from finite occupation cutoffs.
 Defer the proposed field theory tests in the
 [expression migration](quantum/expression_runtime.md#delivery-order).
 

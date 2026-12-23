@@ -56,7 +56,8 @@ end
 An immutable collection of local assumptions, symmetric equations and directed rules.
 
 `Relations(positive=(x, y))` adds both `Nonnegative()` and `Nonzero()` assumptions
-for each real scalar in the tuple.
+for each real scalar in the tuple. Broadcasting shares one set of facts
+across every element, as in `simplify.(expressions, facts; expand=true)`.
 """
 struct Relations
     assumptions::Tuple{Vararg{Assumption}}
@@ -76,6 +77,8 @@ struct Relations
                    unique_declarations(rules))
     end
 end
+
+Base.broadcastable(relations::Relations) = Ref(relations)
 
 function strictly_positive_assumptions(value)
     value isa Real && !(value isa Bool) && real_scalar_status(value) === Established ||

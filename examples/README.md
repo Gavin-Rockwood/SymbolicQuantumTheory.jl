@@ -95,6 +95,7 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 
 ## Hamiltonian transformations
 
+- [Reusable procedures](procedures.ipynb) applies one approximation to two transmon instances. Inspect the oscillator and coefficient definitions in each call’s history, then save and reload the [YAML recipe](transmon_procedure.yaml).
 - [Changing Hamiltonian frames](hamiltonian_frames.ipynb) includes the derivative of a rotating frame and checks a second-order commutator expansion.
 - [Commutator closure](commutator_closure.ipynb) derives a spin rotation, compares automatic and explicit frame derivatives, and applies displacement and squeezing to an oscillator.
 - [Supplying a generator](generator_frames.ipynb) compares the transformed Hamiltonian and observable for the same time-dependent rotation.

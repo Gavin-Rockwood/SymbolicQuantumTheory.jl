@@ -23,6 +23,7 @@ const SECTIONS = [
         "Transform expressions" => [
             "Rewrite and order operators" => "guide/rewriting.md",
             "Operator functions and Taylor series" => "guide/operator-functions.md",
+            "Reusable procedures and YAML" => "guide/procedures.md",
         ],
         "Hamiltonian transformations" => [
             "Change Hamiltonian frames" => "guide/frames.md",

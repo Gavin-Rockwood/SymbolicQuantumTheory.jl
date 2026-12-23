@@ -80,6 +80,18 @@ end
 @assert isequal(value, energy)
 H = HilbertSpace(:runtime_probe; dimension=2)
 mode = FockMode(:runtime_leaf)
+@variables ω
+name_frequency = @procedure (b,) begin
+    @step simplify facts
+    @step parameterize ω => b.N relations=facts
+end
+frequency_term = energy * mode.N
+restored = symbolic_sample("Procedure coefficient round trip") do
+    effective, history = name_frequency(frequency_term, mode)
+    @assert isequal(history[ω], energy)
+    substitute(effective, history)
+end
+@assert isequal(restored, frequency_term)
 leaves = symbolic_sample("Canonical leaf construction") do
     A = operator(:named_operator, H)
     (ket(:named_ket, H), bra(:named_bra, H), ket(basis_vector(H, 1)),

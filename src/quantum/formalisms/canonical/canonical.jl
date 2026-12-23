@@ -50,6 +50,7 @@ include("transformations/sums.jl")
 include("transformations/substitution.jl")
 include("transformations/selection.jl")
 include("transformations/set_zero.jl")
+include("transformations/parameterize.jl")
 
 include("states/state_families.jl")
 include("representations/tables.jl")

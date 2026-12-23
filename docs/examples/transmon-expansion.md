@@ -87,8 +87,8 @@ interaction = substitute(k * q1.charge * q2.charge, Dict(
     q1.charge => im * n0 * (q1.a' - q1.a),
     q2.charge => im * n02 * (q2.a' - q2.a)))
 coupling = simplify(expand(interaction), coupling_facts)
-exchange = coefficient(only(terms(coupling; proportional_to=q1.a' * q2.a)))
-pair = coefficient(only(terms(coupling; proportional_to=q1.a' * q2.a')))
+exchange = coefficient(coupling, q1.a' * q2.a; relations=coupling_facts)
+pair = coefficient(coupling, q1.a' * q2.a'; relations=coupling_facts)
 @assert iszero(simplify(exchange + pair, coupling_facts)) # hide
 @assert numerical(substitute(exchange, Dict(EC => 1, EC2 => 1, EJ => 32, EJ2 => 32, k => 1))) ≈ 1 # hide
 QExpr(exchange)
@@ -101,3 +101,5 @@ QExpr(pair)
 ```
 
 The two coefficients have equal magnitude and opposite signs. The [tunable coupler example](coupler.md) follows both types of coupling through virtual paths. See [local relations](../core/relations.md) for how the positivity facts are scoped.
+
+To repeat the quartic calculation on another transmon, [build a reusable procedure](../guide/procedures.md) that extracts the transition frequency and anharmonicity.

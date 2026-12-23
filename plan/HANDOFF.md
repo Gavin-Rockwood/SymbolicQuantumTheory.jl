@@ -2,7 +2,11 @@
 
 ## Start here
 
-**Current priority.** [Lattices and many-body systems](quantum/roadmap.md#f-many-body-systems)
+**First on the to-do list.** [Group shared scalar coefficients](quantum/roadmap.md#shared-scalar-coefficients)
+so that one coupling can multiply a sum of different operator products.
+Compare explicit grouping with preserving coefficients during expansion.
+
+**Then continue many-body work.** [Lattices and many-body systems](quantum/roadmap.md#f-many-body-systems)
 use a single canonical algebra for all modes of an indistinguishable
 species. Particle number belongs to the state. Geometry and even the
 number of sites may be left unspecified. The field theory sketches in

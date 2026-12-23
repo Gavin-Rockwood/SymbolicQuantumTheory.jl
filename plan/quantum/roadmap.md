@@ -19,7 +19,8 @@ coefficient collection and numerical evaluation without choosing a basis.
 
 ## Delivery order
 
-The current priority is [lattices and many-body systems](#f-many-body-systems).
+First address [shared scalar coefficients](#shared-scalar-coefficients).
+Then resume [lattices and many-body systems](#f-many-body-systems).
 Defer phases 4–5 of the [expression migration](expression_runtime.md#delivery-order)
 until the approach to field theory has been reconsidered. Many-body
 statistics can be implemented within canonical mechanics.
@@ -98,6 +99,41 @@ measures accuracy within the five-state model. It cannot estimate
 the error from omitting higher charges.
 
 ## C. Symbolic transformations
+
+### Shared scalar coefficients
+
+- [ ] **Highest priority.** Group different ordered operator products with
+  the same numeric or symbolic weight. For example, rewrite
+  `g*X + g*X' - g*P - g*P'` as `g*(X + X' - P - P')`. Existing
+  [`collect_coefficients`](../../src/quantum/formalisms/canonical/transformations/coefficients.jl)
+  combines weights on the same product, as in `g*A + h*A → (g+h)*A`.
+- [ ] Try `collect_like_coefficients(expr)` on already expanded expressions
+  and an opt-in [`expand`](../../src/quantum/formalisms/canonical/transformations/expansion.jl)
+  keyword to expand operator products while leaving common scalars outside.
+  Compare readability and allocations on the two-qubit coupler before
+  deciding the API. Keep the default expansion behavior.
+- [ ] Check signs, repeated groups, exact numbers, symbolic fractions,
+  typed zeros and different subsystem supports. Preserve noncommuting
+  factor order. Verify that expanding the grouped result recovers the
+  original terms and matrix elements without constructing formal maps.
+
+### Analytic recipes
+
+- [x] [Reusable procedures](../../examples/procedures.ipynb) return an
+  effective Hamiltonian and an independent replacement history on each call.
+  Pass algebra instances after the Hamiltonian to reuse the same steps
+  with different input systems. Retrieve locally created oscillators
+  through `history.algebras`.
+  The [coupler recipe](analytic_recipes.md) names all nine oscillator
+  parameters with `parameterize` and restores their circuit expressions.
+- [x] [Save a procedure](analytic_recipes.md#save-the-recipe-for-another-julia-session)
+  as an inspectable expression tree or [readable YAML](../../examples/transmon_procedure.yaml).
+  Load it with explicit bindings in a fresh Julia session. Check the
+  declaration before calling any registered functions.
+- [ ] Use the resulting definitions across SW and subsystem projection,
+  then compile them for repeated scalar evaluation.
+
+### Existing transformations
 
 - [x] **C1. Explicit transformations.** Extend existing
   [substitution and rewriting](../core/relations.md) to bound quantum

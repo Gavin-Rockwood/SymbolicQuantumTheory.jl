@@ -29,6 +29,8 @@ export FermionModes, BosonModes
 export QAlgebra, HilbertSpace, observable, commutator, HalfIntegers, ℤ, ℕ₀, ℂ
 export expand, factor_left, factor_right, anticommutator, power_series, set_zero, keep_only
 export order_operators
+export @procedure, ProcedureHistory, parameterize
+export procedure_tree, procedure_bindings, save_procedure, load_procedure
 export schrieffer_wolff, SchriefferWolffResult
 export transform, frame_transform, lie_transform
 export commutator_closure, CommutatorClosureResult
@@ -51,6 +53,7 @@ include("quantum/algebras/algebras.jl")
 include("quantum/algebras/display.jl")
 include("quantum/algorithms/algorithms.jl")
 include("quantum/formalisms/canonical/canonical.jl")
+include("quantum/procedures/procedures.jl")
 
 # Keep the package's default declaration vocabulary at the assembly boundary.
 default_quantum_algebra(::Type{QAlgebra}) =

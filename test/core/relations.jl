@@ -174,3 +174,17 @@ end
     end
     @test_throws ArgumentError Relations(; positive=EC)
 end
+
+@testset "Broadcasting a shared set of scalar facts" begin
+    @variables EC1 EC2 EJ1 EJ2
+    facts = Relations(positive=(EC1, EC2, EJ1, EJ2))
+    roots = [sqrt(EC1^2), sqrt(EC2^2)]
+    @test isequal(simplify.(roots, facts), [EC1, EC2])
+    @test isequal(simplify.(roots, Relations()), roots)
+
+    E_vac = 0
+    E_one = [sqrt(8EC1 * EJ1) - EC1, sqrt(8EC2 * EJ2) - EC2]
+    E_two = [2 * sqrt(8EC1 * EJ1) - 3EC1, 2 * sqrt(8EC2 * EJ2) - 3EC2]
+    α = simplify.(E_two - 2 * E_one .+ E_vac, facts; expand=true)
+    @test isequal(α, [-EC1, -EC2])
+end

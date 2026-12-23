@@ -89,11 +89,23 @@ without_linear = set_zero(H, Boson.a; exact=true)
 number_term = keep_only(H, Boson.a' * (@...))
 @assert without_linear == 3Boson.N + Boson.a^2 # hide
 @assert number_term == 3Boson.N # hide
-@assert coefficient(only(terms(H; proportional_to=Boson.N))) == 3 # hide
+@assert coefficient(H, Boson.N) == 3 # hide
 without_linear
 ```
 
 The number operator survives because its whole ordered body is $\hat a^\dagger\hat a$. The wildcard `@...` in `keep_only` selects the term beginning with $\hat a^\dagger$, with its original coefficient. The default `set_zero` also finds a matching factor inside a larger product. Use `collect_coefficients` when repeated ordered words should be combined, for example to turn `2Boson.N + 3Boson.N` into `5Boson.N`.
+
+To read one coefficient directly, pass the complete product to `coefficient`. It adds repeated contributions and returns zero for a missing product. The longer product below contributes only to its own coefficient.
+
+```@example guide-rewriting
+polynomial = 2left.N + 3left.N + 7left.N * right.N
+@assert coefficient(polynomial, right.N) == 0 # hide
+@assert coefficient(polynomial, right.N * left.N) == 7 # hide
+@assert coefficient(polynomial, left.N) == 5 # hide
+coefficient(polynomial, left.N)
+```
+
+To name several coefficients and keep their formulas, use `parameterize` in a [reusable procedure](procedures.md).
 
 ## Substitute a symbolic exponent
 

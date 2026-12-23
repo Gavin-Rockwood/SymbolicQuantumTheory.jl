@@ -1,0 +1,49 @@
+format: "sqt-procedure"
+version: 1
+name: "procedure"
+inputs:
+  - "q"
+bindings:
+  - "Boson"
+  - "EC"
+  - "EJ"
+  - "ω"
+  - "α"
+  - "facts"
+steps:
+  - let: "b"
+    value: "Boson(:b)"
+  - let: "ϕzpf"
+    value: "((2 * EC) / EJ) ^ (1 // 4)"
+  - let: "nzpf"
+    value: "1 / (2ϕzpf)"
+  - let: "to_boson"
+    value: "Dict(q.N => im * nzpf * ((b.a)' - b.a), q.Jp => cos(ϕzpf * ((b.a)' + b.a)))"
+  - let: "quartic"
+    value: "(b.a)' ^ 2 * b.a ^ 2"
+  - let: "to_keep"
+    value: "(b.N, quartic)"
+  - let: "parameters"
+    value: "(ω => b.N, α => quartic / 2)"
+  - step: "substitute"
+    args:
+      - "to_boson"
+  - step: "power_series"
+    kwargs:
+      at: "to_boson[q.Jp]"
+      order: "4"
+  - step: "simplify"
+    args:
+      - "facts"
+  - step: "expand"
+  - step: "simplify"
+    args:
+      - "facts"
+  - step: "keep_only"
+    args:
+      - "to_keep..."
+  - step: "parameterize"
+    args:
+      - "parameters..."
+    kwargs:
+      relations: "facts"

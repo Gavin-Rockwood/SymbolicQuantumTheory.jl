@@ -62,6 +62,7 @@ Start with a single system, then combine systems and choose how to calculate wit
 
 - [Rewriting operator expressions](rewriting.md) expands, factors, substitutes, selects and orders terms.
 - [Operator functions and Taylor series](operator-functions.md) compares exact eigenstate actions, numerical evaluation and series truncation.
+- [Reusable procedures and YAML](procedures.md) extracts a transmon's frequency and anharmonicity, then saves the calculation for another session.
 
 ### Hamiltonian transformations
 
