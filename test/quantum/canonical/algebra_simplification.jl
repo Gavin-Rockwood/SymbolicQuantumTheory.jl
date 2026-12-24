@@ -146,3 +146,25 @@ end
     @test_throws Union{ArgumentError,DimensionMismatch} QAlgebra{CanonicalQuantumMechanics}(H;
         commutators=([restricted, a'] => 1,))
 end
+
+@testset "Fixed commutators with operator families" begin
+    label = 3
+    @algebra FixedFamilyCommutators begin
+        @operator A(i)
+        @operator C(i)
+        @operator B
+        @commutators begin
+            [A(1), B] => 0
+            [A(label), B] => B
+            commutator(A(1), C(2)) => C(2)
+        end
+    end
+
+    fixed = FixedFamilyCommutators(:fixed_family_commutators)
+    zero_op = QExpr(zero(Operators(fixed.space)))
+    @test simplify(commutator(fixed.A(1), fixed.B)) == zero_op
+    @test simplify(commutator(fixed.A(3), fixed.B)) == fixed.B
+    @test simplify(commutator(fixed.A(1), fixed.C(2))) == fixed.C(2)
+    other = commutator(fixed.A(2), fixed.C(1))
+    @test simplify(other) == other
+end

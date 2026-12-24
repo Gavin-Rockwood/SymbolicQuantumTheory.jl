@@ -75,6 +75,9 @@ function quantum_structural_property(expr, property, relations)
             return false
         end
     end
+    if name === :unitary && expr.method === propagator
+        return propagator_unitary(expr, relations)
+    end
     if leaf !== nothing
         if name in (:normalized, :isometry) && canonical_role(leaf) isa KetRole
             label = canonical_label(leaf)

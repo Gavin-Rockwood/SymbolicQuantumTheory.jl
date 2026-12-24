@@ -190,8 +190,8 @@ script. Treat any functions supplied by the caller as trusted code.
 
 | Package | Responsibility |
 | --- | --- |
-| SymbolicQuantumTheory | Declare operator algebras, represent Hamiltonians as `QExpr`, manipulate Symbolics scalar expressions, extract definitions and apply analytic transformations. |
-| QuantumDevices | Identify components and recipe inputs, declare physical parameters and controls, choose approximations and retained states, compile numerical models, optimize and recover physical designs. |
+| SymbolicQuantumTheory | Declare algebras, transform `QExpr` Hamiltonians, extract scalar definitions and compile numerical operators from supplied local matrices. |
+| QuantumDevices | Identify components and recipe inputs, declare physical parameters and controls, choose approximations and retained states, bind the matrices and optimize physical designs. |
 | QuantumToolbox | Represent finite numerical operators and states and run numerical dynamics. |
 
 Keep a Hamiltonian as an ordinary `QExpr` and its parameters as Symbolics
@@ -350,9 +350,11 @@ in their original stages, sharing common subexpressions during evaluation.
 Test repeated evaluations against direct substitution and derivatives
 against finite differences away from singularities.
 
-QD can bind complete operator products to numerical operators in a chosen
-tensor order, cache them when the basis is fixed and update only the scalar
-weights. If a parameter changes the basis or a factor, QD needs the
+Use [SQT's compiler](../../examples/compile_operators.ipynb) with
+the chosen tensor order and a dictionary of local operators. Include
+complete projected products when the cutoff affects intermediate
+states. QD can reuse the callable while the basis and the supplied
+matrices stay fixed. If a parameter changes either, QD needs the
 dependency information from step 1 to invalidate the affected products.
 
 ## What QD could do with the result

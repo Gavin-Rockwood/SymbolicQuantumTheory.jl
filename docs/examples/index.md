@@ -18,7 +18,15 @@ Pick a question and follow the calculation from the first state to the result. E
 
 - [How does a local operator act on two transmons?](two-transmons.md) Build two devices from one declaration and move a unit of charge between them.
 - [How can two locally random measurements agree?](bell.md) Compute a correlation, flip one qubit, and trace out its partner.
+
+## Many-body systems and exchange
+
+- [When do two spin components commute?](indexed-spins.md) Declare one rule for an entire family of sites and see how the answer changes when you learn that two indices coincide.
 - [How do bosons hop along a lattice?](lattice-hopping.md) Follow one of four bosons to a neighboring site and see what changes when the chain closes into a ring.
+- [When should you project onto a particle sector?](occupation-sectors.md) Follow a hop through an intermediate state, then see what goes wrong if you drop that state too early.
+- [Which way does the exchange phase turn?](anyon-exchange.md) Build a pair of anyon operators from boson modes and compare the two orders of exchange.
+- [How do braid words simplify?](braid-words.md) Cancel inverse crossings, exchange disjoint pairs and check the three-crossing relation with small matrices.
+- [Why does the order of two braids matter?](fibonacci-braids.md) Build the two possible fusion states of three Fibonacci anyons and see how exchanging a different pair mixes them.
 
 ## Dynamics and effective Hamiltonians
 

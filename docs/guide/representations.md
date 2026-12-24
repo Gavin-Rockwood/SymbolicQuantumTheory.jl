@@ -103,3 +103,77 @@ In the [angular momentum basis](../examples/angular-momentum.md), $m$ depends on
 For an irregular selection, list complete labels instead. For example, `labels=[(0, 0), (1, -1), (1, 1)]` requests three states in that order. The diagonal of $\hat J_z$ in this selection is $0,-\hbar,+\hbar$.
 
 The [lattice hopping example](../examples/lattice-hopping.md#Follow-one-hop) uses the same tuple selection for occupation states in a many-body basis.
+
+## Reuse a numerical operator
+
+Suppose you have already chosen a basis and want to sweep the coupling
+$g$ in $H(g) = g X_1 Z_2$. The two small matrices stay fixed for the
+whole sweep. Give `compile` the system order and a dictionary mapping
+each local operator to its matrix. You can use matrices from
+`operator_matrix` or supply your own.
+
+With `(q1, q2)`, the first qubit varies slowest. The compiler places
+$X_1$ on the first factor and $Z_2$ on the second, so the matrix for
+$H(g)$ is $g(X \otimes Z)$. Swapping the order changes the matrix to
+$g(Z \otimes X)$. Both choices describe the same coupling.
+
+Use `free_parameters=(g,)` to choose the positional argument of the
+resulting function. For several parameters, the tuple gives the order
+in which to supply their values. You can also call the function with a
+dictionary keyed by the symbolic parameters. Compile again if you
+change the local matrices or the order of the systems.
+
+```@example guide-representations
+Symbolics.@variables g
+local_matrices = Dict(q1.X => operator_matrix(q1.X, q1.z),
+                      q2.Z => operator_matrix(q2.Z, q2.z))
+coupling = compile(g * joint, (q1, q2), local_matrices; parameters=(g,))
+@assert coupling(2) == 2 * in_order # hide
+@assert coupling(Dict(g => -1)) == -in_order # hide
+coupling(2)
+```
+
+### Choose the inputs to vary
+
+Suppose the detuning is known and the coupling changes during a pulse.
+Supply the detuning in the `parameters` dictionary. The compiler uses
+that value once to form the constant part of the matrix. You can now
+try several couplings without rebuilding the operator.
+
+| How you specify the inputs | What the callable expects |
+| --- | --- |
+| Only `parameters` | Every omitted variable and every entry marked `missing`, in name order |
+| `free_parameters=(g,)` | A new value of `g`, even if the dictionary has a reference value for it |
+| `free_parameters=()` | No arguments. Every variable requires a fixed value at compilation |
+
+When you choose the free inputs explicitly, the compiler checks that
+every other variable has a value. Inspect `plan.parameters` for the
+argument order. For a waveform, pass a dictionary and the time to
+`plan(p, t)`. Each entry can be a number or a function of time.
+Use `auto_time_dependence=false` to require numeric entries.
+
+If a solver takes a fixed matrix and a list of driven terms, use
+`compiled_terms(plan)`. Each pair contains a fixed matrix and a
+function of the parameters and time. The solver can reuse those
+matrices throughout the pulse. A parameter inside a matrix exponential
+generally prevents this separation. Evaluate that plan directly.
+
+### Keep paths through discarded states
+
+Return to the charge cutoff above. If you supply only `Charge.S => T`,
+the compiler forms the product of the two finite matrices for
+`Charge.S' * Charge.S`. To retain the path through charge three,
+supply the complete product as well, using
+`(Charge.S' * Charge.S) => whole_product`. This entry takes precedence
+when the complete local product matches. It does not change the
+matrix used for a single shift.
+
+```@example guide-representations
+shift_product = Charge.S' * Charge.S
+projected_factors = compile(shift_product, Charge, Dict(Charge.S => T))
+projected_product = compile(shift_product, Charge,
+                            Dict(Charge.S => T, shift_product => whole_product))
+@assert projected_factors() == T' * T # hide
+@assert projected_product() == whole_product # hide
+(projected_product()[end, end], projected_factors()[end, end])
+```

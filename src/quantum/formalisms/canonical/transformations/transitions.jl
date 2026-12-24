@@ -111,7 +111,7 @@ function transition_rules(ctx, kind)
                               for algebra in quantum_bindings(ctx.template.algebra)), ctx.relations.rules)
 end
 
-transition_candidate(value, rule::ParametricQuantumProduct, relations) =
+transition_candidate(value, rule::Union{ParametricQuantumProduct,IndexedQuantumRelation}, relations) =
     quantum_rule_candidate(value, rule, relations)
 
 function transition_candidate(value, rule, relations)

@@ -97,15 +97,20 @@ function bind_operator_patterns(patterns, terms, scope, relations=Relations())
     return bindings
 end
 
-function normalize_parameterized_rhs(expr::CanonicalExpr, relations)
+parameterized_scalar(value, relations) = value isa Number ? reduce_exact_scalar(value, relations) : value
+
+function normalize_parameterized_rhs(expr::CanonicalExpr, relations, normalize_scalar=parameterized_scalar)
     if expr.method === identity
         atom = only(expr.arguments)
-        atom isa Number || return expr
-        value = reduce_exact_scalar(atom, relations)
+        atom isa ScalarValue || return expr
+        value = normalize_scalar(atom, relations)
         return isequal(value, atom) ? expr : CanonicalExpr(identity, (value,), expr.algebra)
     end
-    arguments = map(term -> normalize_parameterized_rhs(term, relations), expr.arguments)
-    return arguments === expr.arguments ? expr : CanonicalExpr(expr.method, arguments, expr.algebra)
+    arguments = map(term -> normalize_parameterized_rhs(term, relations, normalize_scalar), expr.arguments)
+    arguments === expr.arguments && return expr
+    replacement = expr.method === (^) ? rebuild_canonical_power(arguments...) :
+                  CanonicalExpr(expr.method, arguments, expr.algebra)
+    return retain_joint_scope(replacement, expr.algebra)
 end
 
 function parameterized_rule_rhs(lhs, result, relations)
@@ -118,7 +123,7 @@ function parameterized_rule_rhs(lhs, result, relations)
     return retain_joint_scope(rhs, lhs.algebra)
 end
 
-function family_identity_match(left, right)
+function family_identity_match(left, right, relations=Relations())
     isequal(left, right) && return true
     left.method === identity && right.method === identity || return false
     a, b = only(left.arguments), only(right.arguments)
@@ -134,7 +139,8 @@ function family_identity_match(left, right)
     else
         return false
     end
-    return length(xs) == length(ys) && all(pair -> equal_family_parameter(pair...), zip(xs, ys))
+    return length(xs) == length(ys) &&
+           all(pair -> equal_family_parameter(pair..., relations), zip(xs, ys))
 end
 
 function equivalent_family_atoms(expr)
@@ -210,11 +216,15 @@ function parameterized_gram_factor(left, right, relations)
     family_operator = left.method === adjoint ? right : left
     operator_family_atom(family_operator, false) === nothing && return nothing
     if left.method === adjoint
-        isequal(only(left.arguments), right) || return nothing
+        operand = only(left.arguments)
+        operator_family_atom(operand, false) !== nothing &&
+            family_identity_match(operand, right, relations) || return nothing
         left = right
         required = Isometry
     elseif right.method === adjoint
-        isequal(left, only(right.arguments)) || return nothing
+        operand = only(right.arguments)
+        operator_family_atom(operand, false) !== nothing &&
+            family_identity_match(left, operand, relations) || return nothing
         required = Coisometry
     else
         required = Unitary
@@ -228,4 +238,253 @@ function parameterized_gram_factor(left, right, relations)
         family_identity_match(partner, right) || return nothing
     end
     return CanonicalExpr(canonical_identity(role.system; pairing=role.pairing, relations))
+end
+
+# Products store one pattern word. Brackets and equalities store two.
+struct IndexedQuantumRelation{F,G,D<:Tuple}
+    kind::Symbol
+    patterns::Tuple
+    build::F
+    guard::G
+    denominators::D
+    declaration::String
+end
+
+function indexed_relation_algebra(value, rule, scope)
+    systems = canonical_expression_systems(value)
+    length(systems) == 1 || return nothing
+    algebra = quantum_algebra_for(scope, only(systems))
+    algebra === nothing && return nothing
+    prepared = prepared_quantum_rules(algebra)
+    rules = rule.kind === :product ? prepared.products : prepared.commutators
+    return any(candidate -> candidate === rule, rules) ? algebra : nothing
+end
+
+function indexed_relation_denominators(checks, bindings, relations)
+    for check in checks
+        valid = try
+            degree = check.exponent === nothing ? nothing :
+                     indexed_relation_scalar(check.exponent(bindings), relations)
+            if degree !== nothing && degree isa Number &&
+               condition_status(Assumption(degree, Nonnegative()), relations) === Established
+                continue
+            end
+            if degree isa Real && is_concrete_scalar(degree) && isfinite(degree) && degree >= 0
+                continue
+            end
+            value = check.denominator(bindings)
+            # An operator power may remain held until its exponent is known.
+            if value isa CanonicalExpr && degree isa Number && !is_concrete_scalar(degree)
+                continue
+            end
+            value isa ScalarValue && isempty(domain_conditions(value, relations)) &&
+                indexed_relation_nonzero(indexed_relation_scalar(value, relations), relations)
+        catch error
+            error isa Union{MethodError,DomainError,DivideError,OverflowError} || rethrow()
+            false
+        end
+        valid || return false
+    end
+    return true
+end
+
+function indexed_relation_nonzero(value, relations)
+    if value isa Number && is_concrete_scalar(value)
+        return isfinite(value) && !iszero(value)
+    end
+    return condition_status(Assumption(value, Nonzero()), relations) === Established
+end
+
+function indexed_relation_build(rule, bindings)
+    try
+        return rule.build(bindings)
+    catch error
+        # Symbolic rational construction may be unavailable even with a
+        # proved denominator. Keep the original word in that case.
+        error isa Union{DomainError,DivideError,OverflowError} ||
+            (error isa MethodError && error.f === (//)) || rethrow()
+        return nothing
+    end
+end
+
+function indexed_relation_guard(guard, bindings, relations)
+    guard === nothing && return true
+    # Guards compare mathematical labels. Widen exact labels only during
+    # the comparison so an intermediate difference cannot wrap.
+    indices = map(index -> index isa Union{Integer,Rational} ? big(index) : index, bindings)
+    indexed_relation_denominators(guard.denominators, indices, relations) || return false
+    left, right = try
+        guard.left(indices), guard.right(indices)
+    catch error
+        error isa Union{MethodError,DomainError,DivideError,OverflowError} || rethrow()
+        return false
+    end
+    isempty(domain_conditions(left, relations)) && isempty(domain_conditions(right, relations)) ||
+        return false
+    comparison = guard.comparison
+    left, right = related_quantum_scalar(left, relations), related_quantum_scalar(right, relations)
+    if left isa Number && right isa Number && is_concrete_scalar(left) && is_concrete_scalar(right)
+        isfinite(left) && isfinite(right) || return false
+        comparison === :(==) && return left == right
+        comparison === :(!=) && return left != right
+        left isa Real && right isa Real || return false
+        comparison === :> && return left > right
+        comparison === :< && return left < right
+        comparison === :>= && return left >= right
+        comparison === :<= && return left <= right
+        return false
+    end
+    if comparison === :(==)
+        return equal_family_parameter(left, right, relations)
+    end
+    left isa Number && right isa Number || return false
+    property = if comparison === :(!=)
+        Nonzero()
+    elseif comparison in (:>, :<)
+        Positive()
+    elseif comparison in (:>=, :<=)
+        Nonnegative()
+    else
+        return false
+    end
+    compare(a, b) = indexed_difference_status(comparison in (:<, :<=) ? b - a : a - b,
+                                               property, relations)
+    status = compare(left, right)
+    status === Unresolved || return status === Established
+    empty_quantum_relations(relations) && return false
+
+    # A repeated binder can reverse the written argument of abs. Try its
+    # equivalent spelling before leaving the guard unresolved.
+    reflected_left = reflected_indexed_absolute(left)
+    reflected_right = reflected_indexed_absolute(right)
+    established = false
+    for (a, b) in ((reflected_left, right), (left, reflected_right), (reflected_left, reflected_right))
+        (a === nothing || b === nothing) && continue
+        status = compare(a, b)
+        status === Contradicted && return false
+        established |= status === Established
+    end
+    return established
+end
+
+function indexed_difference_status(difference, property, relations)
+    difference = reduce_exact_scalar(difference, relations)
+    status = condition_status(Assumption(difference, property), relations)
+    # Scalar Relations(positive=...) records nonnegativity and nonzero.
+    if status === Unresolved && property == Positive() &&
+       condition_status(Assumption(difference, Nonnegative()), relations) === Established &&
+       condition_status(Assumption(difference, Nonzero()), relations) === Established
+        return Established
+    end
+    return status
+end
+
+function reflected_indexed_absolute(value)
+    value isa Symbolics.Num || return nothing
+    raw = Symbolics.value(value)
+    SymbolicUtils.iscall(raw) && SymbolicUtils.operation(raw) === abs || return nothing
+    reflected = abs(basis_reduce(-Symbolics.wrap(only(SymbolicUtils.arguments(raw)))))
+    return isequal(reflected, value) ? nothing : reflected
+end
+
+indexed_relation_factors(expr) = expr.method === (*) ? expr.arguments : (expr,)
+
+function indexed_relation_matches_word(bindings, patterns, terms, scope, relations)
+    length(patterns) == length(terms) || return false
+    return all(zip(patterns, terms)) do (pattern, term)
+        bind_operator_pattern(bindings, pattern, term, scope, relations) !== nothing
+    end
+end
+
+function indexed_relation_bindings(rule, head, tail, algebra, relations)
+    left, right = rule.patterns
+    source = indexed_relation_factors(head)
+    target = indexed_relation_factors(tail)
+    if rule.kind === :equality
+        bindings = bind_operator_patterns(left, source, algebra, relations)
+        bindings === nothing && return nothing
+        indexed_relation_matches_word(bindings, right, target, algebra, relations) || return nothing
+        return bindings
+    end
+    bindings = bind_operator_patterns((left..., right...), source, algebra, relations)
+    bindings === nothing && return nothing
+    split = length(left)
+    same_rewrite_order(target, (source[split+1:end]..., source[1:split]...)) || return nothing
+    return bindings
+end
+
+# Registered indexed rules only act on established, unrestricted paths.
+# Explicit formal adjoints still need their ordinary boundedness evidence.
+function indexed_relation_domain(expr, relations; formal=false)
+    if expr.method === identity
+        value = only(expr.arguments)
+        return indexed_relation_finite(value) && isempty(domain_conditions(value, relations))
+    elseif expr.method === adjoint
+        return (formal && operator_family_atom(expr, true) !== nothing) || total_quantum_path_syntax(expr, relations)
+    elseif expr.method === (^)
+        base, exponent = expr.arguments
+        exponent.method === identity || return false
+        value = only(exponent.arguments)
+        isempty(domain_conditions(value, relations)) || return false
+        degree = scalar_raw(indexed_relation_scalar(value, relations))
+        return degree isa Integer && !(degree isa Bool) && degree >= 0 &&
+               indexed_relation_domain(base, relations; formal)
+    end
+    return expr.method in ((+), (*), (-)) && all(term -> indexed_relation_domain(term, relations; formal), expr.arguments)
+end
+
+indexed_relation_finite(value) = true
+indexed_relation_finite(value::Number) = !is_concrete_scalar(value) || isfinite(value)
+indexed_relation_finite(value::Union{Point,ScalarQuotient}) =
+    all(indexed_relation_finite, value.arguments)
+
+function indexed_scalar_result(value, scalar, relations)
+    boundaries = quantum_endpoint_data(value).inputs
+    is_additive_zero(scalar) && return operator_function_zero(boundaries, value.algebra)
+    unit = operator_function_identity(boundaries, value.algebra)
+    is_scalar_unit(scalar) && return unit
+    return retain_joint_scope(weighted_quantum_word(scalar, (unit,)), value.algebra)
+end
+
+function indexed_relation_scalar(value, relations)
+    value = related_quantum_scalar(value, relations)
+    if value isa Number
+        return reduce_exact_scalar(value, relations)
+    elseif value isa Point && value.method in ((+), (-), (*))
+        arguments = map(argument -> indexed_relation_scalar(argument, relations), value.arguments)
+        value.method === (+) && return foldl((a, b) -> add_quantum_scalars(a, b, relations), arguments)
+        value.method === (-) && return negate_quantum_scalar(only(arguments), relations)
+        return foldl((a, b) -> multiply_quantum_scalars(a, b, relations), arguments)
+    elseif value isa Point && value.method === evaluate
+        operation, arguments = value.arguments
+        if operation.method in (addition, additive_inverse, multiplication, scalar_multiplication)
+            arguments = map(argument -> indexed_relation_scalar(argument, relations), arguments)
+            operation.method === addition && return add_quantum_scalars(arguments..., relations)
+            operation.method === additive_inverse && return negate_quantum_scalar(only(arguments), relations)
+            return multiply_quantum_scalars(arguments..., relations)
+        end
+    elseif value isa Point && value.method === indexed_tensor_coefficient
+        factors = map(argument -> indexed_relation_scalar(argument, relations), value.arguments)
+        return something(indexed_coefficients(factors, ComplexField(), relations), 1)
+    end
+    return value
+end
+
+function indexed_relation_rhs(value, result, relations)
+    replacement = as_quantum_expression(result)
+    if scalar_weight_syntax(replacement)
+        indexed_relation_domain(replacement, relations) || return nothing
+        replacement = normalize_parameterized_rhs(replacement, relations, indexed_relation_scalar)
+        weight = quantum_scalar_value(replacement, relations)
+        indexed_relation_finite(weight) && isempty(domain_conditions(weight, relations)) || return nothing
+        return indexed_scalar_result(value, weight, relations)
+    end
+    same_joint_endpoints(value, replacement) ||
+        throw(DimensionMismatch("indexed quantum rules must preserve endpoints"))
+    full_quantum_operator_domain(replacement) && indexed_relation_domain(replacement, relations) ||
+        return nothing
+    replacement = normalize_parameterized_rhs(replacement, relations, indexed_relation_scalar)
+    indexed_relation_domain(replacement, relations) || return nothing
+    quantum_zero_syntax(replacement) && return indexed_scalar_result(value, 0, relations)
+    return retain_joint_scope(replacement, value.algebra)
 end

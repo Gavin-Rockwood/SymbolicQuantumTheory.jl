@@ -53,14 +53,6 @@ function collect_family_domains!(matches, expr, scope, indices)
     return matches
 end
 
-function family_sum_domains(expr, indices)
-    matches = collect_family_domains!(Dict{Symbolics.Num,Pair}(), expr, expr.algebra, indices)
-    isempty(matches) && return nothing
-    all(index -> haskey(matches, index), indices) ||
-        throw(ArgumentError("specify a domain for every index outside the state family"))
-    return map(index -> last(matches[index]), indices)
-end
-
 # Only a one-to-one enumeration of the declared labels constitutes a
 # resolution. In particular, equal cardinality does not justify a shift.
 function complete_sum_axis(expected, actual)

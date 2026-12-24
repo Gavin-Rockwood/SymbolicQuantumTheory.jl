@@ -1,25 +1,37 @@
+const ModeCount = Union{Nothing,Int,Symbolics.Num}
+
 struct ModeSiteCheck
-    count::Union{Nothing,Int}
+    count::ModeCount
 end
+
+function mode_site_domain(check::ModeSiteCheck)
+    count = check.count
+    count === nothing && return UnspecifiedModeSites()
+    count isa Int && return Base.OneTo(count)
+    return SymbolicModeSites(count)
+end
+
+operator_index_domains(check::ModeSiteCheck) = (mode_site_domain(check),)
 
 function (check::ModeSiteCheck)(indices)
     length(indices) == 1 || throw(ArgumentError("a mode operator takes one site index"))
     label = only(indices)
     index = scalar_raw(label)
+    check.count isa Symbolics.Num && validate_operator_index(label, FamilyRange(1, 1, check.count))
     if label isa Symbolics.Num && index isa SymbolicUtils.BasicSymbolic
         belongs(label, RealField()) || throw(ArgumentError("a symbolic mode site must be real"))
         return indices
     end
     index isa Integer && !(index isa Bool) ||
         throw(ArgumentError("a mode site must be an integer or a symbolic site"))
-    upper = check.count === nothing ? typemax(Int) : check.count
+    upper = check.count isa Int ? check.count : typemax(Int)
     1 <= index <= upper || throw(ArgumentError("mode site $index is out of range"))
     return (Int(index),)
 end
 
 struct OccupationCheck
-    count::Union{Nothing,Int}
-    fermion::Bool
+    count::ModeCount
+    cap::Union{Nothing,Int}
 end
 
 struct OccupationProfile
@@ -34,18 +46,18 @@ Base.hash(profile::OccupationProfile, seed::UInt) =
     hash(Set(profile.assignments), hash(profile.default, seed))
 
 valid_occupation(check, n) =
-    n isa Integer && !(n isa Bool) && n >= 0 && (!check.fermion || n <= 1)
+    n isa Integer && !(n isa Bool) && n >= 0 && (check.cap === nothing || n <= check.cap)
 
 function check_occupation(check, n)
-    valid_occupation(check, n) || throw(ArgumentError(check.fermion ?
-        "fermion occupations must be integers equal to zero or one" :
-        "boson occupations must be nonnegative integers"))
+    valid_occupation(check, n) || throw(ArgumentError(check.cap === nothing ?
+        "occupations must be nonnegative integers" :
+        "occupations must be integers between zero and $(check.cap)"))
     check_defining_data(n)
     return n
 end
 
 function (check::OccupationCheck)(labels...)
-    check.count === nothing || length(labels) == check.count ||
+    !(check.count isa Int) || length(labels) == check.count ||
         throw(ArgumentError("expected $(check.count) occupation labels"))
     foreach(n -> check_occupation(check, n), labels)
     return nothing
@@ -65,7 +77,7 @@ validate_declared_ket_indices(::OccupationCheck, labels) =
 
 function declared_family_labels(check::OccupationCheck, labels)
     length(labels) == 1 && only(labels) isa OccupationProfile && return labels
-    check.count === nothing || return labels
+    check.count isa Int && return labels
     assignments = Tuple(i => n for (i, n) in pairs(labels) if !iszero(n))
     return (OccupationProfile(0, assignments),)
 end
@@ -84,7 +96,7 @@ function occupation_profile(assignments, default, family::DeclaredBasisFamily{Oc
             throw(ArgumentError("a site cannot have more than one occupation assignment"))
     end
     active = Tuple(entry for entry in validated if !isequal(last(entry), default))
-    if check.count !== nothing && all(entry -> first(entry) isa Int, active)
+    if check.count isa Int && all(entry -> first(entry) isa Int, active)
         occupations = Dict(active)
         return family(ntuple(i -> get(occupations, i, default), check.count)...)
     end
@@ -125,18 +137,27 @@ function declared_basis_labels_overlap(family::DeclaredBasisFamily{OccupationChe
     return Int(isequal(x, y))
 end
 
-mode_declaration(::Val{:fermion}) = :FermionModes
-mode_declaration(::Val{:boson}) = :BosonModes
-mode_ladder_name(::Val{:fermion}) = :c
-mode_ladder_name(::Val{:boson}) = :a
+struct ModeConfiguration{A}
+    declaration::Symbol
+    ladder::Symbol
+    angle::A
+    cap::Union{Nothing,Int}
+    count::ModeCount
+end
 
-function occupation_family(space, kind, count)
-    fermion = kind isa Val{:fermion}
-    axis = fermion ? (:value, (:range, 0, 1, 1, false, false)) :
-                     (:value, (:integers, true))
-    schema = count === nothing ? ((:occupation, :finite_support),) : ntuple(_ -> axis, count)
-    reference = BasisFamilyReference((:SymbolicQuantumTheory,), mode_declaration(kind), :fock, schema)
-    return DeclaredBasisFamily(OccupationCheck(count, fermion), reference, space)
+function occupation_family(space, configuration::ModeConfiguration)
+    count, cap = configuration.count, configuration.cap
+    axis = cap === nothing ? (:value, (:integers, true)) :
+           (:value, (:range, 0, 1, cap, false, false))
+    schema = if count isa Int
+        ntuple(_ -> axis, count)
+    elseif count === nothing
+        ((:occupation, :finite_support),)
+    else
+        ((:occupation, basis_domain_key(FamilyRange(1, 1, count))),)
+    end
+    reference = BasisFamilyReference((:SymbolicQuantumTheory,), configuration.declaration, :fock, schema)
+    return DeclaredBasisFamily(OccupationCheck(count, cap), reference, space)
 end
 
 function mode_occupation(labels, site)
@@ -169,62 +190,88 @@ function mode_number_action(family, bindings, labels)
     return iszero(n) ? zero_occupation_state(family) : n * family(labels...)
 end
 
-function sparse_occupation_action(kind, family, raising, site, profile)
-    iszero(profile.default) && isempty(profile.assignments) || begin
-        !raising && length(profile.assignments) == 1 && iszero(profile.default) || return nothing
-        index, n = only(profile.assignments)
-        weight = delta(site, index)
-        is_additive_zero(weight) && return zero_occupation_state(family)
-        shifted = n - one(n)
-        state = occupation_profile((index => shifted,), 0, family)
-        amplitude = kind isa Val{:fermion} ? 1 : exact_scalar_call(sqrt, n)
-        coefficient = multiply_quantum_scalars(weight, amplitude, Relations())
-        return is_scalar_unit(coefficient) ? state : coefficient * state
-    end
-    return raising ? occupation_profile((site => 1,), 0, family) : zero_occupation_state(family)
+function mode_top_action(family, bindings, labels)
+    n = mode_profile_index(occupation_data(labels), bindings.site)
+    n === nothing && return nothing
+    return n == family.check_labels.cap ? family(labels...) : zero_occupation_state(family)
 end
 
-function mode_ladder_action(kind::Val{:fermion}, family, raising, bindings, labels)
-    site = mode_site(bindings)
-    if site === nothing || (length(labels) == 1 && only(labels) isa OccupationProfile)
-        profile = occupation_data(labels)
-        n = mode_profile_index(profile, bindings.site)
-        n !== nothing && iszero(n) != raising && return zero_occupation_state(family)
-        if site !== nothing && iszero(profile.default) &&
-           all(entry -> first(entry) isa Int, profile.assignments)
-            odd_prefix = isodd(count(entry -> first(entry) < site, profile.assignments))
-            updated = filter(entry -> first(entry) != site, profile.assignments)
-            state = occupation_profile((updated..., site => (1-n)), 0, family)
-            return odd_prefix ? -state : state
-        end
-        return sparse_occupation_action(kind, family, raising, bindings.site, profile)
-    end
-    n = mode_occupation(labels, site)
-    iszero(n) == raising || return zero_occupation_state(family)
-    parity = isodd(count(!iszero, labels[1:site-1]))
-    state = mode_occupation_state(family, labels, site, 1-n)
-    return parity ? -state : state
+# A single occupied site only contributes when a lowering operator selects
+# that site. In this case it has no occupied predecessors.
+function singleton_mode_lowering(family, site, profile)
+    length(profile.assignments) == 1 && iszero(profile.default) || return nothing
+    index, n = only(profile.assignments)
+    weight = delta(site, index)
+    is_additive_zero(weight) && return zero_occupation_state(family)
+    state = occupation_profile((index => (n - one(n)),), 0, family)
+    amplitude = exact_scalar_call(sqrt, n)
+    coefficient = multiply_quantum_scalars(weight, amplitude, Relations())
+    return is_scalar_unit(coefficient) ? state : coefficient * state
 end
 
-function mode_ladder_action(kind::Val{:boson}, family, raising, bindings, labels)
-    site = mode_site(bindings)
-    if site === nothing || (length(labels) == 1 && only(labels) isa OccupationProfile)
-        profile = occupation_data(labels)
-        n = mode_profile_index(profile, bindings.site)
-        n === nothing && return sparse_occupation_action(kind, family, raising, bindings.site, profile)
-        !raising && iszero(n) && return zero_occupation_state(family)
-        shifted = raising ? Base.Checked.checked_add(n, one(n)) : n - one(n)
-        active = filter(entry -> !is_scalar_unit(delta(first(entry), bindings.site)), profile.assignments)
-        state = occupation_profile((active..., bindings.site => shifted), profile.default, family)
-        amplitude = exact_scalar_call(sqrt, raising ? shifted : n)
-        return isone(amplitude) ? state : amplitude * state
+# Use a wider integer when accumulating a prefix, including a default
+# background that can fill many sites without materializing any of them.
+wide_occupation(n::Integer) = Int128(n)
+wide_occupation(n::Union{Int128,UInt128}) = big(n)
+
+function mode_prefix(profile::OccupationProfile, site)
+    default = wide_occupation(profile.default)
+    literal = scalar_raw(site)
+    if !iszero(default) && !(literal isa Integer)
+        return nothing
     end
-    n = mode_occupation(labels, site)
-    !raising && iszero(n) && return zero_occupation_state(family)
+    prefix = iszero(default) ? default : (wide_occupation(literal) - 1) * default
+    for (position, occupation) in profile.assignments
+        is_scalar_unit(delta(position, site)) && continue
+        # Concrete site indices fit in Int. Widen before subtracting.
+        left = scalar_raw(position)
+        difference = left isa Integer && literal isa Integer ?
+                     wide_occupation(left) - wide_occupation(literal) :
+                     scalar_raw(position - site)
+        difference isa Real && isfinite(difference) || return nothing
+        difference < 0 && (prefix += wide_occupation(occupation) - default)
+    end
+    return prefix
+end
+
+function mode_ladder_weight(angle, raising, n, prefix)
+    phase = mode_phase(angle, raising ? prefix : -prefix)
+    amplitude = exact_scalar_call(sqrt, n)
+    return multiply_quantum_scalars(phase, amplitude, Relations())
+end
+
+function mode_ladder_action(angle, family, raising, bindings, labels)
+    cap = family.check_labels.cap
+    cap == 0 && return zero_occupation_state(family)
+    site = mode_site(bindings)
+    site_label = bindings.site
+    profile = site === nothing || (length(labels) == 1 && only(labels) isa OccupationProfile) ?
+              occupation_data(labels) : nothing
+    n = profile === nothing ? mode_occupation(labels, site) : mode_profile_index(profile, site_label)
+    if n === nothing
+        return raising ? nothing : singleton_mode_lowering(family, site_label, profile)
+    end
+    (raising ? n == cap : iszero(n)) && return zero_occupation_state(family)
     shifted = raising ? Base.Checked.checked_add(n, one(n)) : n - one(n)
-    amplitude = exact_scalar_call(sqrt, raising ? shifted : n)
-    state = mode_occupation_state(family, labels, site, shifted)
-    return isone(amplitude) ? state : amplitude * state
+
+    prefix = if iszero_mode_angle(angle)
+        0
+    elseif profile === nothing
+        sum(i -> wide_occupation(labels[i]), 1:min(site - 1, length(labels)); init=Int128(0))
+    else
+        mode_prefix(profile, site_label)
+    end
+    prefix === nothing && return nothing
+    if profile === nothing
+        state = mode_occupation_state(family, labels, site, shifted)
+    else
+        active = filter(entry -> !is_scalar_unit(delta(first(entry), site_label)), profile.assignments)
+        state = occupation_profile((active..., site_label => shifted), profile.default, family)
+    end
+    weight = mode_ladder_weight(angle, raising, raising ? shifted : n, prefix)
+    is_scalar_unit(weight) && return state
+    isequal(weight, -1) && return -state
+    return weight * state
 end
 
 # Contract a written annihilation–creation pair on the vacuum directly,
@@ -260,67 +307,116 @@ function quantum_rule_candidate(value, action::IndexedVacuumPairAction, relation
     return parameterized_rule_rhs(value, result, relations)
 end
 
-struct ModeConfiguration{K}
-    kind::K
-    count::Union{Int,Nothing}
-end
-
 function build_modes(space, factory, captures)
-    kind, count = captures.modes.kind, captures.modes.count
-    family = occupation_family(space, kind, count)
-    ladder_name = mode_ladder_name(kind)
-    declaration = mode_declaration(kind)
+    configuration = captures.modes
+    (; declaration, angle, cap, count) = configuration
+    ladder_name = configuration.ladder
+    family = occupation_family(space, configuration)
     namespace = (:SymbolicQuantumTheory,)
     check = ModeSiteCheck(count)
-    bounds = kind isa Val{:fermion} ? (Bounded(1),) : ()
+    bounds = cap === nothing ? () : (Bounded(cap),)
     ladder = DeclaredOperatorFamily(namespace, declaration, ladder_name, (:site,), space, ();
                                     check_indices=check, extra_properties=bounds)
     number = DeclaredOperatorFamily(namespace, declaration, :N, (:site,), space, ();
                                     check_indices=check)
     down = ParametricBasisAction(OperatorFamilyPattern(ladder_name, (:site,), false),
-        (bindings, labels...) -> mode_ladder_action(kind, family, false, bindings, labels))
+        (bindings, labels...) -> mode_ladder_action(angle, family, false, bindings, labels))
     up = ParametricBasisAction(OperatorFamilyPattern(ladder_name, (:site,), true),
-        (bindings, labels...) -> mode_ladder_action(kind, family, true, bindings, labels))
+        (bindings, labels...) -> mode_ladder_action(angle, family, true, bindings, labels))
     occupation = ParametricBasisAction(OperatorFamilyPattern(:N, (:site,), false),
         (bindings, labels...) -> mode_number_action(family, bindings, labels))
     number_adjoint = ParametricQuantumAdjoint(OperatorFamilyPattern(:N, (:site,), false),
                                               bindings -> number(bindings.site))
     operators = NamedTuple{(ladder_name, :N)}((ladder, number))
+    local_actions = (down, up, occupation)
+    top = if cap === nothing
+        nothing
+    else
+        projector = DeclaredOperatorFamily(namespace, declaration, :Pmax, (:site,), space,
+                                           (:hermitian,); check_indices=check)
+        operators = merge(operators, (; Pmax=projector))
+        project = ParametricBasisAction(OperatorFamilyPattern(:Pmax, (:site,), false),
+            (bindings, labels...) -> mode_top_action(family, bindings, labels))
+        local_actions = (local_actions..., project)
+        projector
+    end
     vacuum = occupation_profile((), 0, family)
-    actions = basis_rules(space, family, (down, up, occupation))
+    actions = basis_rules(space, family, local_actions)
+    if cap != 0
+        actions = (IndexedVacuumPairAction(ladder.reference, family, space), actions...)
+    end
     return QAlgebra(space; families=(; fock=family), operator_families=operators,
-                    derived=(; vacuum), actions=(IndexedVacuumPairAction(ladder.reference, family, space), actions...),
-                    adjoints=(number_adjoint,), commutators=mode_indexed_relations(kind, ladder), factory)
+                    derived=(; vacuum), actions, adjoints=(number_adjoint,),
+                    commutators=mode_indexed_relations(angle, cap, ladder, top), factory)
 end
 
 function checked_mode_count(count)
-    count isa Integer && !(count isa Bool) && 1 <= count <= typemax(Int) ||
-        throw(ArgumentError("the mode count must be a positive integer"))
-    return Int(count)
+    literal = scalar_raw(count)
+    if count isa Symbolics.Num && literal isa SymbolicUtils.BasicSymbolic && belongs(count, RealField())
+        return count
+    end
+    literal isa Integer && !(literal isa Bool) && 1 <= literal <= typemax(Int) ||
+        throw(ArgumentError("the mode count must be a positive integer or a formal real upper bound"))
+    return Int(literal)
 end
 
-function mode_space(name, kind, count)
-    if kind isa Val{:fermion} && count !== nothing
-        if count < 8sizeof(Int)-1
-            return HilbertSpace(name; dimension=1 << count)
+function mode_space(name, cap, count)
+    cap == 0 && return HilbertSpace(name; dimension=1)
+    if cap !== nothing && count isa Int
+        side = widen(cap) + 1
+        dimension = 1
+        for _ in 1:count
+            dimension <= typemax(Int) ÷ side ||
+                return HilbertSpace(name; properties=(FiniteDimensional(ComplexField()),))
+            dimension *= Int(side)
         end
-        return HilbertSpace(name; properties=(FiniteDimensional(ComplexField()),))
+        return HilbertSpace(name; dimension)
     end
     return HilbertSpace(name)
 end
 
-function occupation_modes(name, kind, count)
-    factory = QuantumDeclarationFactory(build_modes, (; modes=ModeConfiguration(kind, count)), name)
-    return build_quantum_declaration(CanonicalQuantumMechanics, factory, mode_space(name, kind, count))
+function occupation_modes(name, declaration, ladder, angle, cap, count)
+    configuration = ModeConfiguration(declaration, ladder, angle, cap, count)
+    factory = QuantumDeclarationFactory(build_modes, (; modes=configuration), name)
+    return build_quantum_declaration(CanonicalQuantumMechanics, factory, mode_space(name, cap, count))
+end
+
+function checked_mode_cap(cap)
+    cap === nothing && return nothing
+    literal = scalar_raw(cap)
+    literal isa Integer && !(literal isa Bool) && 0 <= literal <= typemax(Int) ||
+        throw(ArgumentError("max_occupation must be a nonnegative integer or nothing"))
+    return Int(literal)
+end
+
+"""
+    multiparticle(θ[, L]; max_occupation=nothing, name=:multiparticle)
+
+Declare ordered occupation modes on one Hilbert space. The real exchange
+angle `θ` multiplies a lowering action by `exp(-im * θ * prefix)`, where
+`prefix` is the total occupation of sites before the acted-on site. Raising
+uses the conjugate phase.
+
+Use `system.a[i]`, `system.a[i]'`, `system.N[i]`, and
+`system.fock(site => occupation, ...)`. A finite `max_occupation` is an
+inclusive per-site cap and adds the projector `system.Pmax[i]`. Omitting it
+allows every nonnegative occupation independently of the angle. Omit `L`
+for unspecified sites or supply a positive integer or symbolic upper bound.
+"""
+function multiparticle(angle, count=nothing; max_occupation=nothing, name::Symbol=:multiparticle)
+    sites = count === nothing ? nothing : checked_mode_count(count)
+    return occupation_modes(name, :MultiparticleModes, :a, checked_mode_angle(angle),
+                            checked_mode_cap(max_occupation), sites)
 end
 
 """
     FermionModes(name::Symbol[, modes])
 
-Declare ordered fermion modes on one system. Supply a positive site count
-or a lattice to set the sites, or omit it to allow any positive integer
-site. Access annihilation, creation, and number operators as `f.c[i]`,
-`f.c[i]'`, and `f.N[i]`.
+Declare ordered fermion modes on one system. Supply a positive integer
+site count or a lattice to set the sites. A symbolic upper bound keeps
+the one-based site range formal. Omit the count to allow any positive
+integer site. Access annihilation, creation, and number operators as
+`f.c[i]`, `f.c[i]'`, and `f.N[i]`.
 
 Specify occupations with `site => occupation` pairs, such as
 `f.fock(1 => 1, 3 => 1)`. Each occupation is zero or one. Unassigned sites
@@ -335,14 +431,15 @@ f = FermionModes(:f, 3)
 total_number = sum(f.N[i], i)
 ```
 """
-FermionModes(name::Symbol) = occupation_modes(name, Val(:fermion), nothing)
-FermionModes(name::Symbol, count) = occupation_modes(name, Val(:fermion), checked_mode_count(count))
+FermionModes(name::Symbol) = occupation_modes(name, :FermionModes, :c, π, 1, nothing)
+FermionModes(name::Symbol, count) = occupation_modes(name, :FermionModes, :c, π, 1, checked_mode_count(count))
 
 """
     BosonModes(name::Symbol[, modes])
 
 Declare boson modes on one system with nonnegative integer occupations.
-Supply a positive site count or a lattice to set the sites, or omit it
+Supply a positive integer site count or a lattice to set the sites. A
+symbolic upper bound keeps the one-based site range formal. Omit the count
 to allow any positive integer site. Access annihilation, creation, and
 number operators as `b.a[i]`, `b.a[i]'`, and `b.N[i]`.
 
@@ -359,8 +456,8 @@ b = BosonModes(:b)
 total_number = sum(b.N[i], i)  # Formal sum over the unspecified site set
 ```
 """
-BosonModes(name::Symbol) = occupation_modes(name, Val(:boson), nothing)
-BosonModes(name::Symbol, count) = occupation_modes(name, Val(:boson), checked_mode_count(count))
+BosonModes(name::Symbol) = occupation_modes(name, :BosonModes, :a, 0, nothing, nothing)
+BosonModes(name::Symbol, count) = occupation_modes(name, :BosonModes, :a, 0, nothing, checked_mode_count(count))
 
 FermionModes(name::Symbol, lattice::Lattice) = FermionModes(name, length(lattice))
 BosonModes(name::Symbol, lattice::Lattice) = BosonModes(name, length(lattice))
@@ -371,5 +468,5 @@ function declared_mode_ladder(expr)
     reference = label.reference
     return reference.namespace === (:SymbolicQuantumTheory,) &&
            ((reference.declaration === :FermionModes && reference.name === :c) ||
-            (reference.declaration === :BosonModes && reference.name === :a))
+            (reference.declaration in (:BosonModes, :MultiparticleModes) && reference.name === :a))
 end

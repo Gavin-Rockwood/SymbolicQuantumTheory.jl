@@ -74,7 +74,7 @@ function declared_formal_expansion_word(expr, scope, relations; allow_scalar_gua
                    belongs(value, ComplexField(), relations) &&
                    (allow_scalar_guards || isempty(domain_conditions(value, relations)))
         end
-        return total_operator_syntax(expr, relations)
+        return established_scalar_phase(value, relations) || total_operator_syntax(expr, relations)
     end
     if method === adjoint
         if any(algebra -> declared_symbolic_operator(expr, algebra), quantum_bindings(scope))
@@ -104,7 +104,7 @@ function formal_operator_endomorphism(expr, scope, relations)
     expr.method === identity && return false
     any(quantum_bindings(scope)) do algebra
         has_symbolic_basis_actions(algebra) ||
-            any(rule -> rule.formal, prepared_quantum_rules(algebra).commutators) ||
+            any(rule -> !(rule isa IndexedQuantumRelation) && rule.formal, prepared_quantum_rules(algebra).commutators) ||
             any(term -> term.method === adjoint, getfield(algebra, :_rules).order)
     end || return false
     contains_operator_adjoint_syntax(expr) || return false

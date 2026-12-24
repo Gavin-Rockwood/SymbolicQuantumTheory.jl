@@ -81,6 +81,18 @@ end
 comparable(::CanonicalExpr, scalar::Point) = belongs(scalar, ComplexField())
 comparable(::CanonicalExpr, scalar::Union{Number,ScalarQuotient}) = belongs(scalar, ComplexField())
 
+function checked_commutator(entry::IndexedQuantumRelation)
+    entry.kind in (:commutator, :anticommutator, :equality) ||
+        throw(ArgumentError("an indexed commutator entry must be a bracket or equality"))
+    return entry
+end
+
+function prepare_fixed_quantum_rule(entry::IndexedQuantumRelation, kind, space; retain=true)
+    (kind === :product) == (entry.kind === :product) ||
+        throw(ArgumentError("indexed quantum relation is in the wrong rule table"))
+    return (retain ? entry : nothing, nothing)
+end
+
 function checked_commutator(entry)
     lhs, rhs, premises = quantum_rule_parts(entry)
     if lhs isa Union{Tuple,AbstractVector}

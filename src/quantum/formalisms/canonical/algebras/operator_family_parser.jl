@@ -8,9 +8,18 @@ function read_operator_family_specification(section)
     has_flags = any(entry -> entry isa QuoteNode, entries)
     family || has_flags || return nothing
     name = family ? first(declaration.args) : declaration
-    parameters = family ? Tuple(declaration.args[2:end]) : ()
-    name isa Symbol && (!family || !isempty(parameters)) && all(x -> x isa Symbol, parameters) &&
-        allunique(parameters) ||
+    bindings = family ? Tuple(declaration.args[2:end]) : ()
+    slots = map(bindings) do binding
+        binding isa Symbol && return (binding, nothing)
+        binding isa Expr && binding.head === :call && length(binding.args) == 3 &&
+            first(binding.args) in (:∈, :in) && binding.args[2] isa Symbol ||
+            throw(ArgumentError("each operator family argument needs a name or a name ∈ domain"))
+        parameter, domain = binding.args[2:3]
+        return parameter, Some(family_range_expression(domain, ()))
+    end
+    parameters = map(first, slots)
+    domains = map(last, slots)
+    name isa Symbol && (!family || !isempty(parameters)) && allunique(parameters) ||
         throw(ArgumentError("write @operator D(α, ...) with distinct scalar argument names"))
     flags = map(entries[2:end]) do flag
         flag isa QuoteNode && flag.value in (:hermitian, :unitary) ||
@@ -18,7 +27,9 @@ function read_operator_family_specification(section)
         return flag.value
     end
     allunique(flags) || throw(ArgumentError("operator property flags must be distinct"))
-    return (; name, parameters, flags)
+    any(domain -> domain !== nothing && family_mentions_label(something(domain), parameters), domains) &&
+        throw(ArgumentError("operator index domains must be independent of family arguments"))
+    return (; name, parameters, domains, flags)
 end
 
 function operator_family_application(expression)

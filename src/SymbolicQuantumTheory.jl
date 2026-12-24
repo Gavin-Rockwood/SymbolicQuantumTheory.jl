@@ -25,7 +25,8 @@ export algebraic_dual, continuous_dual, riesz, inverse_riesz, precomposition
 export DenseIn, dense_domain, expand_adjoint, simplify_operator
 export Isometry, Coisometry, SelfAdjoint, Idempotent, Unitary, OrthogonalProjection, Positive
 export QuantumFormalism, CanonicalQuantumMechanics, QExpr, equation
-export FermionModes, BosonModes
+export FermionModes, BosonModes, multiparticle, BraidOperators
+export sector, occupation_labels, particle_number, particle_change
 export QAlgebra, HilbertSpace, observable, commutator, HalfIntegers, ℤ, ℕ₀, ℂ
 export expand, factor_left, factor_right, anticommutator, power_series, set_zero, keep_only
 export order_operators
@@ -37,10 +38,14 @@ export transform, frame_transform, lie_transform
 export commutator_closure, CommutatorClosureResult
 export rotating_frame, rwa
 export rename_index, resolution, delta, free_indices, IndexMembership
+export integral, index_range
+export factor_integrals, evaluate_integrals
+export propagator, magnus, dyson
 export Kets, Bras, Operators, ket, bra, operator, basis_vector, Normalized
 export StateFamily, EigenFamily, eigenket, eigenvalue, with_family
 export with_overlaps, basis_change, change_basis, overlap_matrix
 export operator_matrix, Spec, tr, ptrace, density, density_conditions
+export compile, compiled_terms
 export purity, entropy, spectral_function
 export interpret, generate_map, quantum_role, ket_vector
 export diagram, tikz, structure_diagram, mermaid

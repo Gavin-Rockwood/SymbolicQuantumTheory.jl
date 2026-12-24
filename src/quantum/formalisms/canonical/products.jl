@@ -192,6 +192,7 @@ end
 
 """Interpret a canonical expression and evaluate a complete scalar path at one."""
 function interpret(expr::CanonicalExpr, relations::Relations=Relations())
+    contains_held_binding(expr) && throw(ArgumentError("cannot interpret a held product, integral or propagator"))
     if requires_joint_path(expr)
         map = generate_map(expr, relations)
         isempty(domain(expr)) && isempty(codomain(expr)) || return map
@@ -211,6 +212,8 @@ map on scalars. Use `interpret` to evaluate that map at one. Joint paths use
 keyed tensor maps over their physical systems.
 """
 function generate_map(expr::CanonicalExpr, relations::Relations=Relations())
+    contains_held_binding(expr) &&
+        throw(ArgumentError("cannot generate a map for a held product, integral or propagator"))
     contains_operator_function(expr) &&
         throw(ArgumentError("cannot generate a map for an unresolved canonical operator function"))
     requires_joint_path(expr) && return generate_joint_map(expr, relations)

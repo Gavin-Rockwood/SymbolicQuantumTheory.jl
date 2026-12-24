@@ -10,6 +10,7 @@ end
 # for restricted maps. Only propagate through standard full-space syntax.
 function structural_adjoint_path(expr::CanonicalExpr)
     method = expr.method
+    is_held_binding(method) && return structural_adjoint_path(only(expr.arguments).body)
     if method === identity
         value = only(expr.arguments)
         if value isa CanonicalLeaf
@@ -32,9 +33,13 @@ function rebuild_structural_adjoint(method, arguments, scope)
 end
 
 function structural_adjoint(expr::CanonicalExpr)
-    declared = formal_adjoint(expr, expr.algebra)
+    declared = quantum_adjoint_partner(expr)
     declared === nothing || return declared
     method = expr.method
+    if is_held_binding(method)
+        body = only(expr.arguments).body
+        return adjoint_bound_expression(expr, method === propagator ? body : structural_adjoint(body))
+    end
     if method === identity
         value = only(expr.arguments)
         if conjugatable_scalar(value)
@@ -61,6 +66,10 @@ function structural_adjoint(expr::CanonicalExpr)
 end
 
 function auto_quantum_adjoint(expr::CanonicalExpr)
+    if is_held_binding(expr.method)
+        body = only(expr.arguments).body
+        return adjoint_bound_expression(expr, expr.method === propagator ? body : adjoint(body))
+    end
     structural_adjoint_path(expr) && return structural_adjoint(expr)
     return lazy_quantum_adjoint(expr)
 end

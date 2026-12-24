@@ -303,7 +303,7 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
     derived, adjoints = Pair{Symbol,Any}[], Pair{Symbol,Symbol}[]
     parameterized_adjoints, identities = Any[], Any[]
     overlaps = Tuple{Symbol,Symbol,Any}[]
-    products, actions, commutators, traces = Any[], Any[], Any[], Any[]
+    products, actions, commutators, traces, relations = Any[], Any[], Any[], Any[], Any[]
     order = nothing
     for section in sections
         if is_operator_declaration(section)
@@ -370,6 +370,8 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
                 actions
             elseif kind === Symbol("@commutators")
                 commutators
+            elseif kind === Symbol("@relations")
+                relations
             else
                 throw(ArgumentError("unknown declaration section $kind"))
             end
@@ -474,7 +476,22 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
         lowered === rule && algebra_input_names!(captures, rule, exclusions)
         return lowered
     end
-    for expression in (actions..., commutators..., traces...)
+    indexed_captures = Symbol[]
+    seen_relations = Set{Tuple}()
+    directions = Set{Tuple}()
+    commutators = map(commutators) do rule
+        lowered = indexed_bracket_rule(rule, operator_families, exclusions,
+                                       indexed_captures, seen_relations)
+        lowered === rule && algebra_input_names!(captures, rule, exclusions)
+        return lowered
+    end
+    for declaration in relations
+        kind, lowered = indexed_word_rule(declaration, operator_families, exclusions,
+                                          indexed_captures, seen_relations, directions)
+        push!(kind === :product ? products : commutators, lowered)
+    end
+    append!(captures, indexed_captures)
+    for expression in (actions..., traces...)
         algebra_input_names!(captures, expression, exclusions)
     end
     seen_adjoints = Set{Symbol}()
@@ -615,9 +632,22 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
         constructor = GlobalRef(@__MODULE__, :DeclaredOperatorFamily)
         namespace = QuoteNode(Base.fullname(caller))
         binding = family.name
+        check = if any(!isnothing, family.domains)
+            domains = map(family.domains) do domain
+                domain === nothing && return nothing
+                expression = something(domain)
+                algebra_input_names!(captures, expression, exclusions)
+                validate = GlobalRef(@__MODULE__, :checked_operator_index_domain)
+                return :($validate($expression))
+            end
+            :($(GlobalRef(@__MODULE__, :OperatorIndexCheck))($(Expr(:tuple, domains...))))
+        else
+            GlobalRef(Base, :identity)
+        end
         push!(operator_definitions,
               :(local $binding = $constructor($namespace, $(QuoteNode(name)), $(QuoteNode(binding)),
-                                              $(QuoteNode(family.parameters)), $space, $(QuoteNode(Tuple(family.flags))))))
+                                              $(QuoteNode(family.parameters)), $space, $(QuoteNode(Tuple(family.flags)));
+                                              check_indices=$check)))
     end
     overlap_only_inputs = Set(setdiff(direct_overlap_inputs, captures))
     captures = unique((captures..., direct_overlap_inputs...))
@@ -651,6 +681,10 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
     defaults = gensym(:defaults)
     specification = gensym(:declaration)
     default_inputs = map(captures) do input
+        if input in indexed_captures
+            checked = GlobalRef(@__MODULE__, :checked_indexed_relation_capture)
+            return :($checked(() -> $input, $(QuoteNode(input))))
+        end
         input in overlap_only_inputs || return input
         return :($(GlobalRef(@__MODULE__, :freeze_overlap_capture))($input))
     end

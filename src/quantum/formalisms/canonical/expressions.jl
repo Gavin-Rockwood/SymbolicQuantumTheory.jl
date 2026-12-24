@@ -1,6 +1,7 @@
 @inline canonical_expression_systems(expr::CanonicalExpr) = expr._metadata::Tuple
 
 function expression_metadata(::Type{CanonicalQuantumMechanics}, method, arguments)
+    is_held_binding(method) && return canonical_expression_systems(only(arguments).body)
     if method === identity
         value = only(arguments)
         value isa CanonicalLeaf || return ()
@@ -59,10 +60,14 @@ function quantum_rebuild(method, arguments)
     method === (+) && return foldl(+, arguments)
     method === (^) && return rebuild_canonical_power(arguments...)
     is_taylor_operator_function(method) && return operator_function_node(method, only(arguments))
+    is_held_binding(method) && return bound_expression(method, only(arguments))
     return CanonicalExpr(method, Tuple(arguments))
 end
 
 # Recognize a written zero without simplifying or deciding its domain.
+quantum_literal_scalar(expr::CanonicalExpr) =
+    expr.method === identity && length(expr.arguments) == 1 && only(expr.arguments) isa Number
+
 function quantum_zero_syntax(expr::CanonicalExpr)
     method = expr.method
     method === identity && return is_additive_zero(only(expr.arguments))
@@ -76,6 +81,12 @@ function contains_operator_function(expr::CanonicalExpr)
     method === identity && return false
     is_operator_function(method) && return true
     return any(arg -> arg isa CanonicalExpr && contains_operator_function(arg), expr.arguments)
+end
+
+function contains_held_binding(expr::CanonicalExpr)
+    is_held_binding(expr.method) && return true
+    expr.method === identity && return false
+    return any(arg -> arg isa CanonicalExpr && contains_held_binding(arg), expr.arguments)
 end
 
 ordered_identity(boundary, relations) =

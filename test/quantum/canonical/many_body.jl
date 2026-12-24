@@ -181,3 +181,35 @@ end
     @test_throws ArgumentError sum(f.c[i]' * b.a[j], (i, j))
     @test !isempty(expand(sum(f.c[i]' * b.a[j], (i, j), (1:2, 1:2))).arguments)
 end
+
+@testset "Symbolic mode counts are formal upper bounds" begin
+    @variables L i
+    f = FermionModes(:symbolic_site_fermions, L)
+    b = BosonModes(:symbolic_site_bosons, L)
+    @test !satisfies(f.space, FiniteDimensional(ComplexField()))
+    @test !satisfies(b.space, FiniteDimensional(ComplexField()))
+    @test simplify(f.c(3)' * f.vacuum) == f.fock(3 => 1)
+    @test simplify(b.a(2) * b.fock(2 => 4)) == 2 * b.fock(2 => 3)
+
+    for modes in (f, b)
+        @test modes.N[L] == modes.N(L)
+        @test_throws ArgumentError modes.N[L+1]
+        @test_throws ArgumentError modes.fock(L+1 => 1)
+        @test_throws ArgumentError modes.N[0]
+        @test_throws ArgumentError modes.N[3//2]
+        @test_throws ArgumentError operator_matrix(modes.N[1], modes.fock)
+        @test operator_matrix(modes.N[1], modes.fock; labels=[(0,0), (1,0)]) == [0 0; 0 1]
+
+        number = sum(modes.N[i], i)
+        @test free_indices(number) == Set((L,))
+        @test expand(number) === number
+        @test expand(substitute(number, Dict(L => 2))) == modes.N[1] + modes.N[2]
+        @test_throws ArgumentError substitute(number, Dict(L => 0))
+        @test_throws ArgumentError substitute(number, Dict(L => -1))
+        @test_throws ArgumentError substitute(number, Dict(L => 3//2))
+        @test expand(number) === number
+    end
+
+    @test_throws ArgumentError FermionModes(:invalid_count, 0)
+    @test_throws ArgumentError BosonModes(:invalid_count, 3//2)
+end

@@ -73,9 +73,31 @@ function reasonable_expression_size(expr::CanonicalExpr, remaining)
            all(arg -> arg isa CanonicalExpr && reasonable_expression_size(arg, remaining), expr.arguments)
 end
 
+function canonical_operator_domain_preview(domain, latex)
+    if domain isa FamilyRange
+        lower = quantum_algebra_text(domain.lower)
+        upper = quantum_algebra_text(domain.upper)
+        written = isone(domain.step) ? "$lower:$upper" : "$lower:$(domain.step):$upper"
+        return quantum_algebra_text(written, latex)
+    elseif domain isa Union{Symbol,AbstractRange}
+        return quantum_algebra_text(domain, latex)
+    elseif domain isa Tuple
+        shown = quantum_algebra_preview(value -> quantum_algebra_text(value, latex), domain, latex)
+        return latex ? raw"\{" * shown * raw"\}" : "{" * shown * "}"
+    end
+    return canonical_domain_preview(domain, latex)
+end
+
 function canonical_operator_family_preview(name, family, latex)
     label = canonical_operator_summary_label(name, latex)
-    parameters = join((quantum_algebra_label(index, latex) for index in family.parameters), ", ")
+    domains = family.check_indices isa OperatorIndexCheck ? family.check_indices.domains :
+              map(_ -> nothing, family.parameters)
+    parameters = join(map(family.parameters, domains) do index, domain
+        parameter = quantum_algebra_label(index, latex)
+        domain === nothing && return parameter
+        separator = latex ? raw"\in " : " ∈ "
+        return parameter * separator * canonical_operator_domain_preview(domain, latex)
+    end, ", ")
     traits = String[]
     any(property -> property.predicate === :self_adjoint, family.properties) && push!(traits, "Hermitian")
     any(property -> property.predicate === :unitary, family.properties) && push!(traits, "Unitary")
@@ -93,7 +115,28 @@ function canonical_pattern_preview(pattern, latex)
     return label * "(" * parameters * ")" * suffix
 end
 
+function canonical_indexed_relation_preview(rule, latex)
+    word(patterns) = join((canonical_pattern_preview(pattern, latex) for pattern in patterns),
+                          latex ? raw"\," : " * ")
+    separator = latex ? raw"\to " : " → "
+    left = if rule.kind === :product
+        word(rule.patterns)
+    else
+        a, b = map(word, rule.patterns)
+        if rule.kind === :commutator
+            "[$a, $b]"
+        elseif rule.kind === :anticommutator
+            latex ? raw"\{" * "$a, $b" * raw"\}" : "{$a, $b}"
+        else
+            word(first(rule.patterns))
+        end
+    end
+    rule.kind === :equality && (separator = " = ")
+    return left * separator * quantum_algebra_text(rule.declaration, latex)
+end
+
 function canonical_summary_rule(rule, category, latex)
+    rule isa IndexedQuantumRelation && return canonical_indexed_relation_preview(rule, latex)
     if rule isa Union{Pair,RewriteRule}
         lhs, rhs, premises = quantum_rule_parts(rule)
         if category === :commutators
@@ -181,10 +224,19 @@ function quantum_algebra_display_rows(value::QAlgebra{CanonicalQuantumMechanics}
                    "($operator) = " * canonical_summary_preview(rhs, latex) * condition
         end)
     end
-    for category in (:products, :commutators)
-        entries = getproperty(value, category)
-        body = quantum_algebra_preview(rule -> canonical_summary_rule(rule, category, latex), entries, latex)
-        isempty(body) || push!(rows, titlecase(string(category)) => body)
+    for (category, title) in ((:products, "Products"), (:commutator, "Commutators"),
+                              (:anticommutator, "Anticommutators"), (:equality, "Relations"))
+        entries = if category === :products
+            value.products
+        else
+            Iterators.filter(value.commutators) do rule
+                rule isa IndexedQuantumRelation ? rule.kind === category : category === :commutator
+            end
+        end
+        summary_category = category === :commutator ? :commutators : category
+        body = quantum_algebra_preview(rule -> canonical_summary_rule(rule, summary_category, latex),
+                                       entries, latex)
+        isempty(body) || push!(rows, title => body)
     end
     canonical_action_display_rows!(rows, value.actions, families, latex)
 

@@ -61,7 +61,14 @@ const SECTIONS = [
         "Composite systems" => [
             "Two transmons" => "examples/two-transmons.md",
             "Bell correlations" => "examples/bell.md",
+        ],
+        "Many-body systems and exchange" => [
+            "Local spin commutators" => "examples/indexed-spins.md",
             "Bosons hopping along a lattice" => "examples/lattice-hopping.md",
+            "Occupation sectors and cutoffs" => "examples/occupation-sectors.md",
+            "Anyon exchange on a chain" => "examples/anyon-exchange.md",
+            "Simplifying braid words" => "examples/braid-words.md",
+            "Fibonacci braids" => "examples/fibonacci-braids.md",
         ],
         "Dynamics and effective Hamiltonians" => [
             "A driven qubit in a rotating frame" => "examples/rwa.md",

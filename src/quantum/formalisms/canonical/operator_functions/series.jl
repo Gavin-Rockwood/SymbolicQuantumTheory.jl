@@ -24,7 +24,8 @@ operator_function_identity(argument::CanonicalExpr) =
 
 function operator_function_zero(boundaries, scope)
     first_boundary = first(boundaries)
-    first_zero = CanonicalExpr(canonical_zero(Operators(first_boundary.space; pairing=first_boundary.pairing)))
+    space = canonical_operator_space(first_boundary.space, first_boundary.pairing)
+    first_zero = CanonicalExpr(canonical_zero(space))
     identity_factors = map(boundary -> ordered_identity(boundary, Relations()), Base.tail(boundaries))
     return retain_joint_scope(unchecked_quantum_product(first_zero, identity_factors...), scope)
 end

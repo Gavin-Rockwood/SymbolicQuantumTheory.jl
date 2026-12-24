@@ -1,18 +1,7 @@
-function sum_display_data(sum)
-    body = symbolic_sum_probe(sum.summand, sum.indices)
-    domains = map(eachindex(sum.domains)) do index
-        domain = sum.domains[index]
-        return domain isa Function ? symbolic_sum_probe(domain, sum.indices[1:index-1]) : domain
-    end
-    occupied = Set{Symbol}()
-    map_sum_scalars((body, Tuple(domains)), nothing) do scalar
-        for variable in Symbolics.get_variables(scalar)
-            any(index -> isequal(Symbolics.value(index), variable), sum.indices) && continue
-            push!(occupied, Symbolics.getname(variable))
-        end
-        return scalar
-    end
-    names = map(sum.names) do name
+function bound_display_names(io, names, free)
+    occupied = Set{Symbol}(get(io, :bound_display_names, ()))
+    union!(occupied, (Symbolics.getname(Symbolics.value(variable)) for variable in free))
+    return map(names) do name
         candidate = name
         counter = 1
         while candidate in occupied
@@ -22,6 +11,20 @@ function sum_display_data(sum)
         push!(occupied, candidate)
         return candidate
     end
+end
+
+bound_display_context(io, names) =
+    IOContext(io, :bound_display_names => (get(io, :bound_display_names, ())..., names...))
+
+function sum_display_data(io, sum)
+    body = symbolic_sum_probe(sum.summand, sum.indices)
+    domains = map(eachindex(sum.domains)) do index
+        domain = sum.domains[index]
+        return domain isa Function ? symbolic_sum_probe(domain, sum.indices[1:index-1]) : domain
+    end
+    free = collect_free_indices!(Set{Symbolics.Num}(), (body, domains), true)
+    setdiff!(free, sum.indices)
+    names = bound_display_names(io, sum.names, free)
     replacements = Dict(index => Symbolics.variable(name) for (index, name) in zip(sum.indices, names))
     return names, map(domain -> substitute_sum_scalars(domain, replacements), Tuple(domains)),
            substitute_sum_scalars(body, replacements)
@@ -33,6 +36,15 @@ end
 
 show_sum_domain(io, domain::IntegerLattice, name) = print(io, domain.nonnegative ? raw"\mathbb{N}_0" : raw"\mathbb{Z}")
 show_sum_domain(io, domain::Symbol, name) = print(io, latex_label(domain))
+
+function show_sum_domain(io, domain::Tuple, name)
+    print(io, raw"\{")
+    for (index, label) in pairs(domain)
+        index == 1 || print(io, ',')
+        show_latex_atom(io, label)
+    end
+    print(io, raw"\}")
+end
 
 function show_sum_domain(io, domain::HalfIntegers, name)
     print(io, raw"\tfrac12\mathbb{Z}_{\geq ")
@@ -79,10 +91,10 @@ function show_sum_domain_plain(io, domain::FamilyRange)
 end
 
 function show_bound_sum_plain(io::IO, sum::BoundQuantumSum)
-    names, domains, body = sum_display_data(sum)
+    names, domains, body = sum_display_data(io, sum)
     print(io, "sum(")
     if body isa Union{CanonicalExpr,ScalarValue}
-        show(io, body)
+        show(bound_display_context(io, names), body)
     else
         print(io, "f(", join(names, ", "), ')')
     end
@@ -104,13 +116,13 @@ function show_sum_indices_latex(io, names, domains)
 end
 
 function show_bound_sum_latex(io::IO, sum::BoundQuantumSum)
-    names, domains, body = sum_display_data(sum)
+    names, domains, body = sum_display_data(io, sum)
     show_sum_indices_latex(io, names, domains)
     print(io, raw"\,")
     if body isa CanonicalExpr
-        show_quantum_latex(io, body)
+        show_quantum_latex(bound_display_context(io, names), body)
     elseif body isa ScalarValue
-        show_latex_atom(io, body)
+        show_latex_atom(bound_display_context(io, names), body)
     else
         print(io, raw"f\left(", join(map(latex_label, names), ','), raw"\right)")
     end

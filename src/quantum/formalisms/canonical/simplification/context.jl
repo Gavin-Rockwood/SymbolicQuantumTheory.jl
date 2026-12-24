@@ -49,6 +49,7 @@ end
 joint_domain_conditions(expr, relations, ::Nothing) = resolve_joint_domain_conditions(expr, relations, nothing)
 
 function resolve_joint_domain_conditions(expr, relations, cache)
+    expr.method === propagator && return propagator_conditions(expr, relations, cache)
     if expr.method === identity
         return domain_conditions(only(expr.arguments), relations)
     end

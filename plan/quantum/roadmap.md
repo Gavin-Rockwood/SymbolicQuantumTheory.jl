@@ -30,7 +30,10 @@ trace calculations. [Stage 5](simplifier_implementation.md#stage-5-verification)
 removed the superseded walkers and verified the public API, notebook
 examples and cost of the shared algorithm.
 
-The next many-body feature is [particle sectors and occupation cutoffs](#f-many-body-systems).
+The next many-body feature is [fusion states](many_body.md#a-representation-on-fusion-states).
+The [core presentation design](../core/algebra/presentations.md#a-group-its-operators-and-their-linear-combinations)
+separates a group word from its images in different representations.
+Occupation models and braid representations share the indexed relation machinery.
 Defer phases 4–5 of the [expression migration](expression_runtime.md#delivery-order)
 until the approach to field theory has been reconsidered. Many-body
 statistics can be implemented within canonical mechanics.
@@ -46,7 +49,7 @@ lists the prerequisites for the first useful result in each row.
 | C. Symbolic transformations | Expand an ordered product, collect coefficients and explain a chosen rewrite | Existing relations and flat expressions. Basis sums additionally need A |
 | D. Mixed states | Trace out either qubit of a Bell pair and recover the maximally mixed state | A–B, linearity and finite sums from C |
 | E. Dynamics | Construct and verify time evolution of a two-level system | B–C. Density evolution also needs D |
-| F. Many-body systems | Distinguish two fermion modes from two independent qubits | A–C and parity rules. Direct sums enter at F2 |
+| F. Many-body systems | Distinguish two fermion modes from two independent qubits | A–C and parity rules. Sector realization uses direct sums. Indexed relations work on ordinary Hilbert spaces. |
 | G. Core mathematics | Supply the structures needed by each branch, including a separate geometry track | See the dependency table below |
 
 The suggested sequence is A through F. Work on C can start alongside
@@ -419,7 +422,8 @@ checks virtual levels beyond the requested occupations.
 Use one algebra for a collection of indistinguishable particles.
 `f = FermionModes(:f)` and `b = BosonModes(:b)` leave the site count
 unspecified. Either constructor also accepts a site count or a lattice
-as its second argument. A creation or annihilation operator changes
+as its second argument. A symbolic count `L` contributes the bound
+`1:L` to inferred sums. A creation or annihilation operator changes
 particle number within the same algebra.
 
 Write occupations as pairs. In `f.fock(i => 1)` every other site is
@@ -451,12 +455,36 @@ both hopping directions over the undirected pairs in `bonds(L)`.
   ladder coefficients, number eigenvalues and symbolic site sums.
   They verify $\{c_i,c_j^\dagger\}=\delta_{ij}I$ and $\{c_i,c_j\}=0$
   for every pair of sites on the full two-mode fermion basis.
-- [ ] **F2. Sectors and cutoffs.** Link occupation states to symmetric
-  and antisymmetric tensor powers and their direct sum. Handle a finite
-  occupation cutoff explicitly. For a truncated oscillator with highest
-  label $N$, verify
-  $[a,a^\dagger]=I-(N+1)|N\rangle\langle N|$. Keep the exact bosonic
-  relation on its intended invariant domain.
+- [x] **F2a. [Indexed algebras](many_body.md#general-indexed-operators).**
+  The [indexed relation tests](../../test/quantum/canonical/indexed_relations.jl)
+  cover local spin commutators, conditional replacements and the braid
+  relation on three strands. The [spin example](../../examples/indexed_spins.ipynb)
+  resolves a symbolic delta with a local equation.
+- [x] **F2b. [Index domains](many_body.md#index-domains-and-held-sums).**
+  The [hopping sum](../../examples/indexed_sums.ipynb) binds site and spin
+  separately. A symbolic size can be specialized before expansion.
+  A named unspecified set stays formal.
+- [x] **F2c. [Occupation models](many_body.md#multiparticle-wrapper).**
+  The [shared constructor](../../examples/multiparticle.ipynb) separates
+  exchange between sites from the occupation ladder at a site. The
+  [local commutator](../../test/quantum/canonical/mode_exchange.jl)
+  includes the top-occupation projector at a finite cap.
+- [x] **F2d. [Sectors](many_body.md#occupation-representations-and-sectors).**
+  The [matrix tests](../../test/quantum/canonical/sector_matrices.jl)
+  distinguish fixed-total selections, total cutoffs and local caps.
+  The [particle queries](../../test/quantum/canonical/particles.jl)
+  inspect states, operators and held sums on one mode system.
+  Realize the usual exact boson and fermion representations via the
+  symmetric and antisymmetric powers in G.
+- [x] **F2e. [Braid words](many_body.md#abstract-braid-relations).**
+  The [braid example](../../docs/examples/braid-words.md) compares two
+  representations of the same generators and tests the local relations.
+- [ ] **F2f. [Fusion states](many_body.md#a-representation-on-fusion-states).**
+  Check the action of the generators on the two channels of three
+  Fibonacci anyons.
+- [ ] **F2g. [Lattice geometry](many_body.md#lattice-geometry-comes-later).**
+  Defer spatial embeddings and paths until the algebra examples are
+  established. Keep existing sites and bonds available independently.
 - [ ] **F3. Ordering and Wick expansion.** Reuse C's transformations with
   statistics-aware signs. Specify the reference vacuum or Gaussian state
   and its contractions. Check a four-operator expectation against direct
@@ -466,9 +494,11 @@ both hopping directions over the undirected pairs in `bonds(L)`.
 [Two fermion modes](../../examples/two_fermion_modes.ipynb) compares
 creation orders and the matrices for all pairs and nearest neighbors.
 [Boson hopping](../../examples/boson_hopping.ipynb) follows one hop
-on a three-site chain. For F2, show the cutoff correction and check
-the [V1 occupation examples](../../V1/examples/occupation_and_multimode.ipynb)
-independently.
+on a three-site chain. The [teaching sequence](many_body.md#teaching-sequence)
+continues with projection, Abelian exchange and Fibonacci braids using
+the current API. The [V1 occupation examples](../../V1/examples/occupation_and_multimode.ipynb)
+track changes of individual mode occupations. An exchange can change
+both of those occupations while preserving the total in F2d.
 
 ## G. Mathematical infrastructure
 

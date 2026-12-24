@@ -93,8 +93,12 @@ Base.:-(expr::QExpr{F}) where {F} = QExpr{F}(-, (expr,))
 Base.:-(a::QExpr{F}, b::QExpr{F}) where {F} = a + (-b)
 formal_adjoint(expr, algebra) = nothing
 
+# Keep inference out of the heterogeneous declaration lookup for both adjoint paths.
+quantum_adjoint_partner(expr::QExpr) =
+    Base.inferencebarrier(formal_adjoint)(expr, expr.algebra)
+
 function lazy_quantum_adjoint(expr::QExpr{F}) where {F}
-    declared = formal_adjoint(expr, expr.algebra)
+    declared = quantum_adjoint_partner(expr)
     return declared === nothing ? QExpr{F}(adjoint, (expr,)) : declared
 end
 

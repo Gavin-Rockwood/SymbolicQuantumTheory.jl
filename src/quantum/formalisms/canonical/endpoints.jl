@@ -106,6 +106,8 @@ function local_quantum_paths(expr::CanonicalExpr)
         return local_quantum_paths(only(expr.arguments))
     elseif is_operator_function(method)
         return local_quantum_paths(operator_function_operand(expr))
+    elseif is_held_binding(method)
+        return local_quantum_paths(only(expr.arguments).body)
     elseif method === adjoint
         paths = local_quantum_paths(only(expr.arguments))
         any(is_exposed_path, paths) || return ()

@@ -7,6 +7,22 @@ struct BoundQuantumSum{F}
     indices::Tuple{Vararg{Symbolics.Num}}
 end
 
+struct ExpressionSumSummand{E,I} <: Function
+    expression::E
+    indices::I
+end
+
+(summand::ExpressionSumSummand)(labels...) =
+    substitute_sum_scalars(summand.expression, Dict(zip(summand.indices, labels)))
+
+struct SubstitutedSumSummand{F,R} <: Function
+    source::F
+    replacements::R
+end
+
+(summand::SubstitutedSumSummand)(labels...) =
+    substitute_sum_call(summand.source, labels, summand.replacements, substitute_sum_scalars)
+
 struct SubstitutedSumVector{D,R}
     source::D
     replacements::R
@@ -47,9 +63,7 @@ function sum(expr::Union{CanonicalExpr,ScalarValue}, indices::Tuple{Vararg{Symbo
     all(index -> SymbolicUtils.issym(Symbolics.value(index)), indices) ||
         throw(ArgumentError("sum indices must be atomic symbolic variables"))
     names = map(index -> Symbolics.getname(Symbolics.value(index)), indices)
-    return sum(names, domains) do labels...
-        substitute_sum_scalars(expr, Dict(zip(indices, labels)))
-    end
+    return sum(ExpressionSumSummand(expr, indices), names, domains)
 end
 
 sum_finite_axis(domain) = nothing
@@ -162,6 +176,13 @@ function map_sum_scalars(f, value::OperatorFamilyLabel, scope)
     return indices === operator_family_indices(value) ? value : OperatorFamilyLabel(value.reference, indices)
 end
 
+function declared_label_family(algebra, label::OperatorFamilyLabel)
+    algebra === nothing && return nothing
+    families = get(getfield(algebra, :_members), :operator_families, (;))
+    family = get(families, operator_family_name(label), nothing)
+    return family isa DeclaredOperatorFamily && isequal(family.reference, label.reference) ? family : nothing
+end
+
 function map_sum_scalars(f, value::CanonicalExpr, scope)
     inherited = merge_quantum_algebra(scope, value.algebra)
     arguments = map_sum_scalars(f, value.arguments, inherited)
@@ -169,7 +190,7 @@ function map_sum_scalars(f, value::CanonicalExpr, scope)
     if value.method === identity && only(arguments) isa CanonicalExpr
         return retain_joint_scope(only(arguments), inherited)
     end
-    if value.method === (^) || value.method === (*)
+    if value.method === (^) || value.method === (*) || is_held_binding(value.method)
         return retain_joint_scope(quantum_rebuild(value.method, arguments), value.algebra)
     end
     return CanonicalExpr(value.method, arguments, value.algebra)
@@ -179,9 +200,12 @@ function map_sum_scalars(f, value::Point, scope)
     arguments = map_sum_scalars(f, value.arguments, scope)
     arguments === value.arguments && return value
     value.method === delta && return delta(arguments...)
+    value.method === conj && return conjugated_scalar(only(arguments))
     is_trace_scalar(value) && return trace_scalar(only(arguments))
-    return Point(value.method, arguments, value.space, value.properties)
+    return rebuild_sum_point(value.method, value, arguments)
 end
+
+rebuild_sum_point(method, value, arguments) = Point(method, arguments, value.space, value.properties)
 
 function map_sum_scalars(f, value::CanonicalLeaf, scope)
     arguments = map_sum_scalars(f, value.arguments, scope)
@@ -198,9 +222,8 @@ function map_sum_scalars(f, value::CanonicalLeaf, scope)
         elseif label isa OperatorFamilyLabel
             role = canonical_role(value.space)
             binding = role isa OperatorRole ? quantum_algebra_for(scope, role.system) : nothing
-            families = binding === nothing ? (;) : get(getfield(binding, :_members), :operator_families, (;))
-            family = get(families, operator_family_name(label), nothing)
-            family isa DeclaredOperatorFamily && isequal(family.reference, label.reference) ||
+            family = declared_label_family(binding, label)
+            family !== nothing ||
                 throw(ArgumentError("substituting an operator-family parameter requires its declaration"))
             return only(family(operator_family_indices(label)...).arguments)
         elseif label isa Tuple && canonical_role(value.space) isa KetRole
@@ -223,14 +246,20 @@ function rebuild_sum_basis_leaf(value::Map, family, indices, arguments)
     return rebuild_sum_leaf(value, arguments)
 end
 
-function substitute_sum_scalars(value, replacements; scope=nothing)
-    return map_sum_scalars(value, scope) do scalar
-        haskey(replacements, scalar) && return replacements[scalar]
-        changed = Symbolics.substitute(scalar, replacements)
-        literal = Symbolics.value(changed)
-        return literal isa Number ? literal : changed
-    end
+struct SumScalarSubstitution{R}
+    replacements::R
 end
+
+function (substitution::SumScalarSubstitution)(scalar)
+    (; replacements) = substitution
+    haskey(replacements, scalar) && return replacements[scalar]
+    changed = Symbolics.substitute(scalar, replacements)
+    literal = Symbolics.value(changed)
+    return literal isa Number ? literal : changed
+end
+
+substitute_sum_scalars(value, replacements; scope=nothing) =
+    map_sum_scalars(SumScalarSubstitution(replacements), value, scope)
 
 substitute_sum_domain(domain, replacements) = substitute_sum_scalars(domain, replacements)
 substitute_sum_domain(domain::Union{AbstractVector,SubstitutedSumVector}, replacements) =
@@ -280,7 +309,7 @@ end
 
 function substitute_sum(sum, frozen)
     domains = map(domain -> substitute_sum_domain(domain, frozen), sum.domains)
-    summand = (labels...) -> substitute_sum_call(sum.summand, labels, frozen, substitute_sum_scalars)
+    summand = SubstitutedSumSummand(sum.summand, frozen)
     return BoundQuantumSum(summand, sum.names, domains, sum.indices)
 end
 

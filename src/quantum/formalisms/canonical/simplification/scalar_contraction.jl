@@ -340,7 +340,7 @@ function declared_contraction_adjoint(expr, cache, relations)
            isequal(data.target_pairing, role.pairing)
 end
 
-contraction_inverse_rule(::ParametricQuantumProduct, relations) = false
+contraction_inverse_rule(::Union{ParametricQuantumProduct,IndexedQuantumRelation}, relations) = false
 
 function contraction_inverse_rule(rule, relations)
     lhs, rhs, premises = quantum_rule_parts(rule)
@@ -647,7 +647,7 @@ function direct_trace_rules(scope, word, cache, relations)
     return all(quantum_bindings(scope)) do algebra
         contraction_rules_only((), algebra.actions, algebra.commutators, algebra.adjoints) || return false
         return all(algebra.products) do rule
-            rule isa ParametricQuantumProduct && return false
+            rule isa Union{ParametricQuantumProduct,IndexedQuantumRelation} && return false
             lhs, _, _ = quantum_rule_parts(rule)
             lhs isa CanonicalExpr && lhs.method === (*) &&
                 all(factor -> contraction_atom(factor, cache, relations) isa OperatorRole, lhs.arguments)

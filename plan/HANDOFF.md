@@ -2,9 +2,36 @@
 
 ## Start here
 
-**Next many-body work.** [Particle sectors and occupation cutoffs](quantum/roadmap.md#f-many-body-systems)
-are next on the roadmap. Preserve the distinction between the exact
-mode algebra and the matrix obtained by selecting a finite set of states.
+**Current research.** [Live sequence predictions for QuantumDevices](quantum/qd_sequences.md)
+is the proposed first application of [analytical dynamics](quantum/qd_dynamics.md).
+The [first notebook](../examples/held_dynamics.ipynb) checks gate ordering
+and nested time integrals. The [propagator notebook](../examples/propagators.ipynb)
+checks Dyson and Magnus [expansions](quantum/held_dynamics.md#expansions).
+The [pulse example](../examples/pulse_coefficients.ipynb) separates
+fixed operators from scalar pulse integrals and evaluates polynomial
+envelopes. The [compiler example](../examples/compile_operators.ipynb)
+uses ordered systems and local matrices to build a reusable numerical
+operator in SQT. QD integration is pending. Next, compare repeated gate sequences under parameter drift
+and measure the cost of updating the predictions. Defer leakage.
+
+**Mathematical background (paused).** The [core draft](core/algebra/presentations.md#a-group-its-operators-and-their-linear-combinations)
+separates a presented group, a representation and the induced operator
+algebra. Start with the two swap assignments in the [braid article](../docs/examples/braid-words.md).
+They satisfy the same braid relations but disagree on the square of a
+generator. Keep representation-specific laws local and prepare quantum
+rules at declaration time. Revisit the core design before implementation.
+
+**Next many-body work.** [F2e, braid words](quantum/many_body.md#abstract-braid-relations)
+uses the indexed operator machinery. The [notebook](../examples/braid_words.ipynb)
+shows which exchanges commute. [F2f](quantum/many_body.md#a-representation-on-fusion-states)
+will give those operators an action on a fusion basis. Lattice geometry
+stays in F2g.
+
+**Occupation sectors.** The [sector notebook](../examples/occupation_sectors.ipynb)
+and [cutoff example](../docs/examples/occupation-sectors.md) use
+`operator_matrix(A, target, source)`. A sector selects coordinates on
+its parent system. Keep paths through intermediate totals when taking
+the block of a product. A local cap changes the ladder actions.
 
 **Canonical simplifier.** [Stages 0–5](quantum/simplifier_implementation.md#stage-5-verification)
 are complete. Both public overloads use one scheduler. Traces share
@@ -21,8 +48,7 @@ theory. Start with the [two-mode example](../examples/perturbation.ipynb).
 The [review](quantum/perturbation_review.md) includes small
 counterexamples for sector discovery and branch accuracy.
 
-**Next many-body feature.** Continue with [F2, particle sectors and occupation cutoffs](quantum/roadmap.md#f-many-body-systems).
-The existing lattices and many-body systems
+**Existing many-body features.** [Modes and lattices](quantum/roadmap.md#f-many-body-systems)
 use a single canonical algebra for all modes of an indistinguishable
 species. Particle number belongs to the state. Geometry and even the
 number of sites may be left unspecified. The field theory sketches in

@@ -313,3 +313,5 @@ end
     @test_throws ArgumentError resolution(orthonormal)
     @test resolution(orthonormal; labels=0:1, trace=true).kind === :projector
 end
+
+include("indexed_sums.jl")

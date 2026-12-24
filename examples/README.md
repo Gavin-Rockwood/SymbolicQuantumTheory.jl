@@ -84,6 +84,11 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 
 ## Many-body systems
 
+- [Simplifying braid words](braid_words.ipynb) checks inverse cancellation, distant exchange and the three-crossing relation.
+- [Occupation sectors](occupation_sectors.ipynb) follows boson hopping through a vacuum sector using rectangular blocks.
+- [Exchange phases and occupation caps](multiparticle.ipynb) checks the conjugate phases of lowering and raising, then tests what happens at the occupation limit.
+- [Local spin commutators](indexed_spins.ipynb) compares the same-site and distinct-site results and resolves a symbolic site equality.
+- [Indexed operator sums](indexed_sums.ipynb) binds site and spin labels, then substitutes a finite count and expands the resulting terms.
 - [Two fermion modes](two_fermion_modes.ipynb) checks the sign from reversing creation order and constructs a hopping Hamiltonian from lattice bonds.
 - [Bosons hopping on three sites](boson_hopping.ipynb) uses sparse occupations and verifies the occupation factors in a selected hopping matrix.
 
@@ -95,6 +100,10 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 
 ## Hamiltonian transformations
 
+- [Ordered products and held integrals](held_dynamics.ipynb) compares two gate orders on a qubit and binds the times in a nested operator integral.
+- [Qubit propagators and ordered approximations](propagators.ipynb) builds Dyson and Magnus corrections and checks how reversing two pulses changes the Magnus commutator.
+- [Reusable qubit pulse coefficients](pulse_coefficients.ipynb) integrates a two-axis drive once and evaluates the resulting gate as the amplitude and duration vary.
+- [Compiling a two-qubit Hamiltonian](compile_operators.ipynb) reuses one numerical plan across parameter values and checks how system order changes the matrix.
 - [Reusable procedures](procedures.ipynb) applies one approximation to two transmon instances. Inspect the oscillator and coefficient definitions in each call’s history, then save and reload the [YAML recipe](transmon_procedure.yaml).
 - [Changing Hamiltonian frames](hamiltonian_frames.ipynb) includes the derivative of a rotating frame and checks a second-order commutator expansion.
 - [Commutator closure](commutator_closure.ipynb) derives a spin rotation, compares automatic and explicit frame derivatives, and applies displacement and squeezing to an oscillator.

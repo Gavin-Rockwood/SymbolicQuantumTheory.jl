@@ -57,6 +57,49 @@ ordered
 
 Use `@order a' a` in the declaration if you want `simplify` to use that order by default. Exchanging operators requires a known law. Each resulting term can use the other applicable rules in that same call.
 
+## Use a guarded relation
+
+Label each exchange by the position of the left member of its pair. For example, $B_1$ exchanges positions 1 and 2, and $B_4$ exchanges positions 4 and 5. These pairs share no position, so the two exchanges commute. The same argument would fail for $B_1$ and $B_2$.
+
+Inside `@relations`, write `@when` followed by a comparison and the rule it controls. The first rule below declares an equality between the two possible orders. The second uses an arrow to combine a left and a right marker into one operator when their positions are consecutive.
+
+```@example guide-rewriting
+@algebra IndexedWords begin
+    @operator B(i)
+    @operator L(i)
+    @operator R(i)
+    @operator PairMarker(i,j)
+    @relations begin
+        @when (abs(i-j) > 1) B(i)*B(j) == B(j)*B(i)
+        @when (j == i+1) L(i)*R(j) => PairMarker(i,j)
+    end
+end
+nothing # hide
+```
+
+Compare the two orders by simplifying their difference. At positions $1$ and $4$ the guard holds, so the difference vanishes. With symbolic labels and no separation fact, the difference stays symbolic. The arrow replaces a matching product directly.
+
+```@example guide-rewriting
+@variables i j
+distant = simplify(IndexedWords.B(1)*IndexedWords.B(4) -
+                   IndexedWords.B(4)*IndexedWords.B(1))
+pending = simplify(IndexedWords.B(i)*IndexedWords.B(j) -
+                   IndexedWords.B(j)*IndexedWords.B(i))
+paired = simplify(IndexedWords.L(1)*IndexedWords.R(2))
+zero_op = simplify(0 * operator(identitymap(IndexedWords.space))) # hide
+@assert distant == zero_op && pending != zero_op # hide
+@assert paired == IndexedWords.PairMarker(1,2) # hide
+(; distant, pending, paired)
+```
+
+Use `==` inside the declaration when either side is a useful way to write the same operator. Both sides must use the same index names. A single product keeps its written order unless you ask to [order it](#Order-with-a-commutator). Outside the declaration Julia's `==` still compares expression structure.
+
+Use `=>` when you want `simplify` to replace a product of two or more indexed operators, including a matching segment of a longer product. Repeating an index name requires that both slots agree. The guard can compare arithmetic expressions with `==`, `!=`, `<`, `<=`, `>` or `>=`. For an example where the right side carries a symbolic weight, see [local spin commutators](../examples/indexed-spins.md).
+
+Each `@when` takes one comparison. If a guard or replacement divides by an index, the rule also needs evidence that the denominator is nonzero. For example, a rule with weight `1/i` can apply at `i = 2`. At zero or with an unconstrained symbolic `i`, the original product stays in place. This check happens before a factor such as `0 * (1/i)` can hide the division.
+
+Use `1/i` for a symbolic quotient. Julia's rational constructor `1//i` works with concrete integer labels. If Symbolics cannot construct the rational, the product stays unevaluated even when the label is known to be nonzero.
+
 ## Simplify beside a held function
 
 A function of an operator can stay symbolic while other terms simplify. Here two applications of the Hermitian unitary `Boson.X` give the identity.

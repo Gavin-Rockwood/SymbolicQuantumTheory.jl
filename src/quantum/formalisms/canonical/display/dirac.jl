@@ -208,7 +208,9 @@ struct QuantumLatexContext
 end
 
 function collect_general_state_systems!(systems, expr::CanonicalExpr)
-    if expr.method === identity
+    if is_held_binding(expr.method)
+        collect_general_state_systems!(systems, only(expr.arguments).body)
+    elseif expr.method === identity
         value = only(expr.arguments)
         if value isa CanonicalLeaf
             role = canonical_role(value)
@@ -259,9 +261,6 @@ function matching_dirac_pair(left, right, bra, ket)
     return isequal(p.system, q.system) && isequal(p.pairing, q.pairing)
 end
 
-quantum_literal_scalar(expr::CanonicalExpr) =
-    expr.method === identity && length(expr.arguments) == 1 && only(expr.arguments) isa Number
-
 plain_symbolic_sum(expr::CanonicalExpr) =
     quantum_literal_scalar(expr) && only(expr.arguments) isa Symbolics.Num &&
     latex_scalar_sum(only(expr.arguments))
@@ -293,7 +292,8 @@ function contains_display_operator_power(expr::CanonicalExpr)
 end
 
 quantum_power_needs_parentheses(operand) =
-    operand.method in (adjoint, -, *, ^) || is_operator_function(operand.method)
+    operand.method in (adjoint, -, *, ^) || is_operator_function(operand.method) ||
+    is_held_binding(operand.method)
 
 function show_quantum_power(io, operand, degree, context)
     grouped = quantum_power_needs_parentheses(operand)
@@ -370,7 +370,10 @@ function show_quantum_product(io::IO, operands, context; positive=false)
             if count > 1
                 show_quantum_power(io, operand, count, context)
             else
+                grouped = is_held_binding(operand.method)
+                grouped && print(io, raw"\left(")
                 show_quantum_latex(io, operand, context)
+                grouped && print(io, raw"\right)")
             end
             position += count
         end
@@ -442,6 +445,8 @@ function show_quantum_latex(io::IO, expr::CanonicalExpr, context::QuantumLatexCo
         end
     elseif expr.method === (^)
         show_quantum_power(io, expr.arguments..., context)
+    elseif is_held_binding(expr.method)
+        show_bound_expression_latex(io, expr.method, only(expr.arguments), context)
     elseif is_operator_function(expr.method)
         print(io, '\\', nameof(expr.method), raw"\left(")
         show_quantum_latex(io, only(expr.arguments), context; group_sum=false)
@@ -557,6 +562,8 @@ function show_labelled_quantum(io::IO, expr::CanonicalExpr, scope, all_systems; 
         value isa Complex && print(io, ')')
     elseif expr.method === (^)
         show_plain_quantum_power(io, expr.arguments..., scope, all_systems)
+    elseif is_held_binding(expr.method)
+        show_bound_expression_plain(io, expr.method, only(expr.arguments), scope, all_systems)
     elseif is_operator_function(expr.method)
         print(io, nameof(expr.method), '(')
         show_labelled_quantum(io, only(expr.arguments), scope, all_systems; group_sum=false)
@@ -616,8 +623,8 @@ end
 function Base.show(io::IO, expr::CanonicalExpr)
     quantum_literal_scalar(expr) && return show(io, normalize_quantum_scalar(only(expr.arguments)))
     all_systems = requires_joint_path(expr)
-    if all_systems || has_named_display_system(expr) || contains_operator_function(expr) ||
-       contains_display_operator_power(expr)
+    if all_systems || is_held_binding(expr.method) || has_named_display_system(expr) ||
+       contains_operator_function(expr) || contains_display_operator_power(expr)
         return show_labelled_quantum(io, expr, expr.algebra, all_systems)
     end
     atom = dirac_atom(expr)

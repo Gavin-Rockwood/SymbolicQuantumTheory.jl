@@ -289,6 +289,125 @@ if isdefined(SQT, :FermionModes)
     @assert background_number == 5 * bosons.fock(2 => 3; default=5)
 end
 
+@algebra RuntimeLocalSpin begin
+    @operator Sx(i)
+    @operator Sy(i)
+    @operator Sz(i)
+    @commutators begin
+        [Sx(i), Sy(j)] => im * delta(i,j) * Sz(i)
+    end
+end
+
+@algebra RuntimeGuardedWords begin
+    @operator B(i)
+    @relations begin
+        @when (j == i+1) B(i)*B(j)*B(i) == B(j)*B(i)*B(j)
+    end
+end
+
+@variables spin_i spin_j
+same_site = Relations(equations=(Equation(spin_j,spin_i),))
+nearby_sites = Relations(equations=(Equation(spin_j,spin_i+1),))
+spin_result = symbolic_sample("Declared indexed spin commutator") do
+    simplify(commutator(RuntimeLocalSpin.Sx(spin_i), RuntimeLocalSpin.Sy(spin_j)), same_site)
+end
+@assert spin_result == im * RuntimeLocalSpin.Sz(spin_i)
+
+pending_spin = symbolic_sample("Declared indexed spin with pending delta") do
+    simplify(commutator(RuntimeLocalSpin.Sx(spin_i), RuntimeLocalSpin.Sy(spin_j)))
+end
+@assert pending_spin == im * delta(spin_i,spin_j) * RuntimeLocalSpin.Sz(spin_i)
+
+guarded_word = RuntimeGuardedWords.B(spin_i)*RuntimeGuardedWords.B(spin_j)*RuntimeGuardedWords.B(spin_i) -
+               RuntimeGuardedWords.B(spin_j)*RuntimeGuardedWords.B(spin_i)*RuntimeGuardedWords.B(spin_j)
+guarded_result = symbolic_sample("Declared indexed guarded equality") do
+    simplify(guarded_word, nearby_sites)
+end
+@assert guarded_result == simplify(0 * operator(identitymap(RuntimeGuardedWords.space)))
+
+@variables site_count site spin
+@algebra RuntimeSpinSum begin
+    @operator S(i ∈ 1:site_count, σ ∈ (-1, 1))
+end
+
+spin_sites = RuntimeSpinSum(:runtime_spin_sum)
+finite_spin_sum = symbolic_sample("Inferred site and spin sum") do
+    held = sum(spin_sites.S[site, spin], (site, spin))
+    @assert free_indices(held) == Set((site_count,))
+    @assert expand(held) === held
+    return expand(substitute(held, Dict(site_count => 2)))
+end
+@assert finite_spin_sum == spin_sites.S(1, -1) + spin_sites.S(1, 1) +
+                           spin_sites.S(2, -1) + spin_sites.S(2, 1)
+
+ordered_modes = multiparticle(π/2, 2; name=:runtime_ordered_modes)
+single = ordered_modes.fock(1 => 1)
+pair = ordered_modes.fock(1 => 1, 2 => 1)
+lowered, raised = symbolic_sample("Multiparticle ordered ladder phases") do
+    (simplify(ordered_modes.a[2] * pair), simplify(ordered_modes.a[2]' * single))
+end
+@assert lowered == -im * single && raised == im * pair
+
+capped_modes = multiparticle(π/2, 2; max_occupation=1, name=:runtime_capped_modes)
+at_limit = capped_modes.fock(1 => 1, 2 => 1)
+selected, blocked = symbolic_sample("Multiparticle occupation cap") do
+    (simplify(capped_modes.Pmax[2] * at_limit), simplify(capped_modes.a[2]' * at_limit))
+end
+@assert selected == at_limit && blocked == simplify(0 * at_limit)
+
+@variables statistical_angle
+symbolic_modes = multiparticle(statistical_angle, 2; name=:runtime_symbolic_modes)
+symbolic_source, symbolic_target = symbolic_modes.fock(1 => 1, 2 => 1), symbolic_modes.fock(1 => 1)
+symbolic_phase = symbolic_sample("Multiparticle symbolic ladder phase") do
+    simplify(symbolic_target' * symbolic_modes.a[2] * symbolic_source)
+end
+@assert simplify(substitute(QExpr(symbolic_phase), statistical_angle => π/2)) === -im
+
+double_occupation = symbolic_modes.fock(1 => 1, 2 => 2)
+composed_action = symbolic_sample("Multiparticle composed symbolic ladder actions") do
+    simplify(symbolic_modes.a[2]' * symbolic_modes.a[2] * double_occupation)
+end
+@assert composed_action == 2 * double_occupation
+
+sector_modes = BosonModes(:runtime_sector_modes, 2)
+sector_hop = sector_modes.a[1]' * sector_modes.a[2]
+sector_occupied = sector_modes.fock(2 => 1)
+sector_blocks = symbolic_sample("Occupation-sector matrix blocks") do
+    sector_vacuum, sector_single = sector(sector_modes, 0), sector(sector_modes, 1)
+    (length(sector_single), particle_number(sector_occupied), particle_change(sector_hop),
+     operator_matrix(sector_hop, sector_single),
+     operator_matrix(sector_modes.a[2], sector_vacuum, sector_single),
+     operator_matrix(sector_modes.a[1]', sector_single, sector_vacuum))
+end
+single_count, total, change, whole_hop, vacuum_row, vacuum_column = sector_blocks
+@assert (single_count, total, change) == (2, 1, 0)
+@assert whole_hop == [0 1; 0 0] && whole_hop == vacuum_column * vacuum_row
+
+sector_bracket = symbolic_sample("Exact commutator in an occupation cutoff") do
+    sector_cutoff = sector(sector_modes, 0:2)
+    operator_matrix(commutator(sector_modes.a[1], sector_modes.a[1]'), sector_cutoff)
+end
+@assert all(sector_bracket[i,j] == (i == j) for i in 1:6, j in 1:6)
+
+braids = BraidOperators(:runtime_braids, 4)
+cancelled_braid, distant_braid, adjacent_braid = symbolic_sample("Abstract braid word reductions") do
+    (simplify(braids.B[2]' * braids.B[2]),
+     simplify(braids.B[3]' * braids.B[1]),
+     simplify(braids.B[2] * braids.B[1] * braids.B[2]))
+end
+@assert cancelled_braid == braids.B[2]^0
+@assert distant_braid == braids.B[1] * braids.B[3]'
+@assert adjacent_braid == braids.B[1] * braids.B[2] * braids.B[1]
+
+@variables crossing unrelated_crossing
+ordered_crossings = braids.B[crossing + 2]' * braids.B[crossing]
+unresolved_crossings = braids.B[unrelated_crossing]' * braids.B[crossing]
+ordered_word, held_word = symbolic_sample("Abstract braid words with symbolic crossing indices") do
+    (simplify(ordered_crossings), simplify(unresolved_crossings))
+end
+@assert ordered_word == braids.B[crossing] * braids.B[crossing + 2]'
+@assert held_word == unresolved_crossings
+
 if "--require-zero" in ARGS
     @assert isempty(nonzero_paths) "Backend calls in: $(join(nonzero_paths, ", "))"
 end

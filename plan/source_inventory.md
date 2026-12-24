@@ -27,8 +27,8 @@ registers the Mermaid MIME type. It lives outside `src`.
 | `src/quantum/algorithms/` | 7 | Shared commutator closure, verified recurrences, exact exponential action and perturbation recurrences |
 | `src/quantum/procedures/` | 4 | Procedure definitions, parameter history, storage and loading |
 | `src/quantum/formalisms/canonical/` | 10 | Canonical entry point, atoms, expression metadata, roles, paths, local scalar and domain checks, interpretation, realization and measurements |
-| `src/quantum/formalisms/canonical/algebras/` | 9 | Canonical parser, constructors, operator families, joint bindings, identities, rule preparation and action lowering |
-| `src/quantum/formalisms/canonical/many_body/` | 4 | Boson and fermion modes, sparse occupations, indexed relations and symbolic site sums |
+| `src/quantum/formalisms/canonical/algebras/` | 10 | Canonical parser, constructors, operator families, indexed relations, joint bindings, identities, rule preparation and action lowering |
+| `src/quantum/formalisms/canonical/many_body/` | 8 | Occupation models, exchange phases, braid words, sparse occupations, indexed relations, symbolic site sums, particle counts and sector selections |
 | `src/quantum/formalisms/canonical/states/` | 13 | Label identity, Kronecker deltas, domains, state families, indexed eigenstates, spectral sums, finite selections, overlaps, resolutions, density operators and statistics |
 | `src/quantum/formalisms/canonical/representations/` | 7 | Table construction, coordinate changes, matrix label order, operator matrices, symbolic diagonal sums, traces and subsystem reductions |
 | `src/quantum/formalisms/canonical/simplification/` | 12 | Public entry points, shared context, scheduler, validation, rule matching, basis actions, local and joint reduction, component traversal, contraction and assembly |
@@ -36,14 +36,14 @@ registers the Mermaid MIME type. It lives outside `src`.
 | `src/quantum/formalisms/canonical/transformations/` | 25 | Transformation checks, expansion, selection, coefficients, parameter extraction, substitution, ordering, bound sums, frames, harmonics, rotating-wave approximation, perturbation and Schrieffer–Wolff calculations |
 | `src/quantum/formalisms/canonical/display/` | 7 | Dirac notation, multiline equations, scalar factors, algebra summaries, diagram adapters and bound sum rendering |
 
-Counts exclude subdirectories. Of 160 source files, nine load directly
+Counts exclude subdirectories. Of 165 source files, nine load directly
 from the module entry point. [Core](../src/core/core.jl) loads 40 files
 and [shared display](../src/display/display.jl) loads nine.
 [Shared algorithms](../src/quantum/algorithms/algorithms.jl) and
 [procedures](../src/quantum/procedures/procedures.jl) have their own
 entry points. [Canonical mechanics](../src/quantum/formalisms/canonical/canonical.jl)
-loads 76 files directly. Its algebra, display and perturbation entry
-points load the remaining 16 files in that formalism.
+loads 80 files directly. Its algebra, display and perturbation entry
+points load the remaining 17 files in that formalism.
 
 [Core algebra summaries](../src/display/algebras.jl) provide the shared
 layout. [Quantum summaries](../src/quantum/algebras/display.jl) show the
@@ -52,8 +52,8 @@ adds operator properties, family signatures and rule previews.
 
 ## Public API by task
 
-Each of the 200 exported names appears once below, including constructors,
-properties, constants and macros. Shared functions have methods in
+The table groups constructors, properties, constants and macros by task.
+Shared functions have methods in
 several files. The links identify useful starting points.
 
 | Task | Public names |
@@ -78,6 +78,7 @@ several files. The links identify useful starting points.
 | [Construct states and operators](../src/quantum/formalisms/canonical/spaces.jl) | `Kets`, `Bras`, `Operators`, `ket`, `bra`, `operator`, `basis_vector`, `Normalized` |
 | [Specify label domains](../src/quantum/formalisms/canonical/states/domains.jl) and [state families](../src/quantum/formalisms/canonical/states/state_families.jl) | `HalfIntegers`, `ℤ`, `ℕ₀`, `ℂ`, `StateFamily`, `EigenFamily`, `eigenket`, `with_family` |
 | [Declare operator families](../src/quantum/formalisms/canonical/algebras/operator_families.jl) and [match their rules](../src/quantum/formalisms/canonical/algebras/parameterized_rules.jl) | `@operator D(α) :unitary`, `@action`, `@products`, `@adjoints`, `@identity` inside `@algebra` |
+| [Declare indexed relations](../src/quantum/formalisms/canonical/algebras/indexed_relation_parser.jl) | `@commutators`, `@relations` and `@when` inside `@algebra` |
 | [Interpret paths](../src/quantum/formalisms/canonical/products.jl) and [generate joint maps](../src/quantum/formalisms/canonical/realization.jl) | `interpret`, `generate_map`, `quantum_role`, `ket_vector` |
 | [Form commutators and anticommutators](../src/quantum/algebras/algebras.jl) | `commutator`, `anticommutator` |
 | [Inspect the operators generated by repeated commutation](../src/quantum/algorithms/commutator_closure.jl) | `commutator_closure`, `CommutatorClosureResult` |
@@ -85,7 +86,9 @@ several files. The links identify useful starting points.
 | [Select subexpressions and summands](../src/quantum/formalisms/canonical/transformations/selection.jl) and [keep or remove matches](../src/quantum/formalisms/canonical/transformations/set_zero.jl) | `find`, `@...`, `terms`, `coefficient`, `set_zero`, `keep_only` |
 | [Expand products](../src/quantum/formalisms/canonical/transformations/expansion.jl), [factor sums](../src/quantum/formalisms/canonical/transformations/coefficients.jl) and [order operators](../src/quantum/formalisms/canonical/transformations/ordering.jl) | `expand`, `factor_left`, `factor_right`, `order_operators` |
 | [Inspect symbolic indices](../src/quantum/formalisms/canonical/transformations/sums.jl), [contract deltas](../src/quantum/formalisms/canonical/states/delta.jl) and [resolve a basis](../src/quantum/formalisms/canonical/states/resolutions.jl) | `free_indices`, `IndexMembership`, `delta`, `rename_index`, `resolution` |
-| [Declare indexed modes](../src/quantum/formalisms/canonical/many_body/modes.jl) and [sum over their sites](../src/quantum/formalisms/canonical/many_body/sums.jl) | `FermionModes`, `BosonModes` |
+| [Declare indexed modes](../src/quantum/formalisms/canonical/many_body/modes.jl) and [infer sum domains](../src/quantum/formalisms/canonical/many_body/sums.jl) | `multiparticle`, `FermionModes`, `BosonModes`, `sum(A, (i, σ))` for families such as `@operator c(i ∈ 1:L, σ ∈ (-1, 1))` |
+| [Infer particle totals and changes](../src/quantum/formalisms/canonical/many_body/particles.jl) and [select matrix blocks](../src/quantum/formalisms/canonical/many_body/sectors.jl) | `particle_number(ψ)`, `particle_change(A)`, `sector(b, 2)`, `sector(b, 0:2)`, `length(s)`, `occupation_labels(s)` |
+| [Declare unitary braid generators](../src/quantum/formalisms/canonical/many_body/braids.jl) | `chain = BraidOperators(:chain, n)`, `chain.B[i]`, `chain.B[i]'` |
 | [Relate bases](../src/quantum/formalisms/canonical/states/overlaps.jl), [change coordinates](../src/quantum/formalisms/canonical/representations/basis_change.jl) and [compute matrices](../src/quantum/formalisms/canonical/representations/operator_matrices.jl) | `with_overlaps`, `basis_change`, `change_basis`, `overlap_matrix`, `operator_matrix` |
 | [Compute pure-state measurements](../src/quantum/formalisms/canonical/measurements.jl) | `measurement`, `expectation`, `squared_norm`, `unit_phase`, `UnitModulus`, `AtMost` |
 | [Trace a map](../src/core/algebra/trace.jl) or [quantum operator](../src/quantum/formalisms/canonical/representations/trace.jl), [form a diagonal sum](../src/quantum/formalisms/canonical/representations/trace_sum.jl) and [check density operators](../src/quantum/formalisms/canonical/states/density.jl) | `Spec`, `tr`, `density`, `density_conditions` |

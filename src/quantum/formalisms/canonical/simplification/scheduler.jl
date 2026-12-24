@@ -224,6 +224,13 @@ function simplification_before_children(expr, ctx, cache, visit)
     result = quantum_scalar_relation(expr, relations)
     change = simplification_proposal(ctx, expr, :scoped_scalar, result)
     change === nothing || return change
+    if is_held_binding(expr.method)
+        return simplification_proposal(ctx, expr, :bound_expression,
+                                       simplify_bound_expression(expr, relations))
+    end
+    change = simplification_proposal(ctx, expr, :propagator_pair,
+                                     reduce_propagator_pair(expr, relations))
+    change === nothing || return change
     # A complete atomic application uses the existing declaration's
     # path proof without first decomposing the same word for contraction.
     if algebra === nothing || !atomic_ket_application(expr)
@@ -360,7 +367,8 @@ function reduce_expression(expr, ctx)
         if cache === nothing && requires_joint_path(current)
             cache = joint_simplification_cache(values, counters)
         end
-        held = current.method === identity || is_operator_function(current.method)
+        held = current.method === identity || is_operator_function(current.method) ||
+               is_held_binding(current.method)
         terminal = false
         if visit.child == 0
             counters === nothing || (counters.visited_nodes += 1)

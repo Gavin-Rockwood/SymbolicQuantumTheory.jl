@@ -1,22 +1,25 @@
 import Symbolics: expand
 
-function expansion_term_count(expr, limit)
+function expansion_term_count(expr, limit, found_product=nothing)
     if expr.method === (+)
         total = 0
         for term in expr.arguments
-            total += expansion_term_count(term, limit - total)
+            total += expansion_term_count(term, limit - total, found_product)
         end
         return total
     elseif expr.method === (*)
         total = 1
         for factor in expr.arguments
-            total *= expansion_term_count(factor, div(limit, total))
+            total *= expansion_term_count(factor, div(limit, total), found_product)
         end
         return total
     elseif expr.method === (-)
-        return expansion_term_count(only(expr.arguments), limit)
+        return expansion_term_count(only(expr.arguments), limit, found_product)
     end
     limit > 0 || throw(ArgumentError("the quantum expansion exceeds max_terms"))
+    if found_product !== nothing && !found_product[]
+        found_product[] = contains_bound_product(expr)
+    end
     return 1
 end
 
@@ -74,11 +77,36 @@ if the distributive expansion would exceed `max_terms` summands. Leave the
 expression unchanged if the expansion would change its roles or pending
 domain conditions. Set `group_coefficients=true` to apply
 [`collect_like_coefficients`](@ref) to the expanded operator sum.
+
+Materialize held products over finite domains in their written order, with
+at most `max_terms` factor instances. Unknown domains and continuous
+integrals stay held.
 """
 function expand(expr::CanonicalExpr, relations::Relations=Relations();
                 max_terms::Integer=4096, group_coefficients::Bool=false)
+    if expr.method === prod
+        max_terms >= 0 || throw(ArgumentError("max_terms must be nonnegative"))
+        result = materialize_bound_product(expr, Ref(max_terms), relations)
+        if result !== expr && quantum_role(result, relations) === :scalar
+            reduced = result.method === (*) ?
+                      quantum_product_coefficients(result, relations; preserve_guards=true) : result
+            scalar = evaluate_joint_scalar_expression(reduced, relations)
+            scalar isa ScalarValue && return reduce_exact_scalar(scalar, relations)
+        end
+        return group_coefficients ? collect_like_coefficients(result, relations) : result
+    end
     max_terms > 0 || throw(ArgumentError("max_terms must be positive"))
-    expansion_term_count(expr, max_terms)
+    found_product = Ref(false)
+    expansion_term_count(expr, max_terms, found_product)
+    if found_product[]
+        materialized = materialize_bound_products(expr, Ref(max_terms), relations)
+        if materialized !== expr
+            expansion_term_count(materialized, max_terms)
+            same_joint_endpoints(expr, materialized) ||
+                throw(DimensionMismatch("expanding a held product changes the expression's endpoints"))
+            expr = materialized
+        end
+    end
     result = ordered_transformation(expr, relations, checked_expansion) do
         ordered_sum(expanded_quantum_terms(expr, false, relations), expr.algebra)
     end

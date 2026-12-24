@@ -1,14 +1,83 @@
-# Linear special case of map algebras
+# Presentations, representations and actions
 
 **Scope.** The [core design](map_algebras.md) starts with maps,
 composition rules and evaluations on points. The following sketch is
 an optional extension for abstract linear presentations. A bundle
 projection, section or transition map can use the core directly.
 
-This design sketch considers what the proposed
-[`@algebra` interface](../../quantum/algebras_and_families.md) should build.
-The first test is whether two systems can use the same algebra and
-simplify the same expression differently for good mathematical reasons.
+The existing [`@algebra` interface](../../quantum/algebras_and_families.md)
+declares operators and rules. The proposed extension describes the
+abstract objects behind those declarations. Its first test is whether
+two systems can use the same algebra and simplify the same expression
+differently for good mathematical reasons.
+
+## A group, its operators and their linear combinations
+
+**Agreed design, pending core implementation.** The [braid example](../../../docs/examples/braid-words.md)
+already runs with ordinary indexed operator rules. To describe what those
+operators represent, start with one abstract group presented by generators
+and equations. Keep its elements independent of the choice of Hilbert space.
+
+| Mathematical object | Example | What determines its laws |
+| --- | --- | --- |
+| Group element | $\sigma_i\in B_n$ | The braid presentation and the group axioms |
+| Unitary representation | $\rho:B_n\to U(H)$ | The images of generators, subject to unitarity and the defining relations |
+| Represented operator | $B_i=\rho(\sigma_i)$ | The chosen action on $H$ |
+| Element of the group algebra | $x=2\sigma_1-\sigma_2^{-1}\in\mathbb C[B_n]$ | Linear combinations of group elements with multiplication extended bilinearly |
+| Operator in the image algebra | $\rho_*(x)=2B_1-B_2^\dagger$ | The linear extension of the same representation |
+
+The group inverse and the operator adjoint agree under a unitary
+representation. The involution on the group algebra also conjugates
+the coefficients. A sum of represented operators belongs to the
+generated operator algebra and can fail to be unitary. No norm closure
+is required for these finite sums.
+
+### One test for the scope of a law
+
+Let $P_i$ exchange coordinates $i$ and $i+1$ on $\mathbb C^n$. Both
+$\sigma_i\mapsto P_i$ and $\sigma_i\mapsto \mathrm i P_i$ satisfy
+the braid relations. Each side of a braid relation picks up the same
+power of $\mathrm i$. Yet the same abstract word $\sigma_i^2$ has
+images $I$ and $-I$. A reduction proved in one representation must
+stay there. Even the Hilbert space and basis are identical in this test.
+
+### Smallest useful extension
+
+1. Give a presentation a carrier with [group structure](structures.md),
+   generators, and defining equations. Keep the direction chosen for
+   rewriting separate from those equations.
+2. Record an assignment of generator images to maps on a chosen space.
+   Check the defining relations independently of the rules being tested.
+   Distinguish declarations, proved laws, unresolved cases and counterexamples.
+3. Expose the action $(g,v)\mapsto \rho(g)v$ and the linear extension
+   on request. The existing [map algebra](map_algebras.md) can continue
+   to describe composition and evaluation, including maps between different
+   spaces.
+4. Let the quantum declaration reference this information and prepare its
+   local rules once. Ordinary expression arithmetic should use the existing
+   compiled rules. Inspecting the representation or explicitly realizing
+   a map can access the formal objects.
+
+### Acceptance checks for the first implementation
+
+| Stage | Build | Independent check |
+| --- | --- | --- |
+| Presented groups | Support identity, multiplication and inverse on group words. Store defining equations separately from directed reductions. | On three strands verify the braid relation in both orientations. Preserve the square of a generator. The group operations must work without a Hilbert space. |
+| Representations and actions | Associate generator images to one presentation and a chosen target. Retain the scope and evidence for each law. | Reuse the same word with both swap assignments above. A third assignment with only the first generator negated is still unitary but violates the adjacent braid relation. Return a witness for the failed equation. |
+| Linear extension | Form finite formal linear combinations, extend products bilinearly and the involution conjugate-linearly. | Check that a represented linear combination matches the combination of its images. Compare its action on a ket through both paths. |
+| Quantum integration | Prepare indexed rules at declaration time. Preserve the provenance of operators and provide explicit inspection. | Use the same [braid notebook](../../../examples/braid_words.ipynb) before and after integration. Ensure simplification and action have zero backend calls. |
+
+Keep the dependency one way. Core owns the objects and laws and must
+load without quantum code. The canonical formalism chooses Hilbert
+spaces and supplies the notation. Existing `Algebra` objects can carry
+rules for general maps, even when those maps have several sources and
+targets and no common group presentation.
+
+For oscillator ladders the analogous starting point is a presented
+associative algebra with an involution, acting on a common invariant
+domain. Finite linear combinations of occupation kets supply such a
+domain in the ordinary Fock representation. Treating every ladder as
+a bounded operator on the entire Hilbert space would lose this distinction.
 
 ## One product, two spins
 

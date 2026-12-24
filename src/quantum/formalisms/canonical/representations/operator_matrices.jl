@@ -26,7 +26,8 @@ end
 Return the matrix with target states along the rows and source states along
 the columns. Supply `labels` for a shared ordered selection or `rows` and
 `cols` for independent orders. Each omitted order requires a complete finite
-basis. A tuple of ranges or vectors, such as `labels=(0:1, -2:2)`, selects
+basis or a sector selection (whose order is supplied by `occupation_labels`).
+A tuple of ranges or vectors, such as `labels=(0:1, -2:2)`, selects
 the Cartesian product of the axes with the first varying slowest. Use a
 vector of tuples to select specific multi-index or joint labels in system
 order. Each entry uses the full expression `A`, and unresolved matrix
@@ -44,6 +45,9 @@ function operator_matrix(A::CanonicalExpr, target, source=target;
     check_operator_matrix_endpoints(A, output.boundaries, input.boundaries)
     scope = merge_quantum_algebra(matrix_selection_scope(target), matrix_selection_scope(source))
     merge_quantum_algebra(A.algebra, scope)
+    if sector_zero_block(A, target, source, relations)
+        return zeros(Int, length(output.states), length(input.states))
+    end
     return quantum_matrix_elements(output.states, input.states) do bra, ket
         simplify(unchecked_quantum_product(bra, A, ket), relations)
     end

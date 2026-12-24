@@ -210,3 +210,52 @@ end
 
 quantum_rule_candidate(value, action::BoundParametricBasisAction, relations) =
     quantum_rule_candidate(value, action, relations, nothing)
+
+function quantum_rule_width(rule::IndexedQuantumRelation, method)
+    if rule.kind === :product
+        return method === (*) ? length(rule.patterns) : 0
+    end
+    return method === (+) ? 2 : 0
+end
+
+function quantum_rule_candidate(value, rule::IndexedQuantumRelation, relations)
+    quantum_rule_width(rule, value.method) == length(value.arguments) || return nothing
+    algebra = indexed_relation_algebra(value, rule, value.algebra)
+    algebra === nothing && return nothing
+    if rule.kind === :product
+        bindings = bind_operator_patterns(rule.patterns, value.arguments, algebra, relations)
+        bindings === nothing && return nothing
+        indexed_relation_guard(rule.guard, bindings, relations) || return nothing
+        indexed_relation_denominators(rule.denominators, bindings, relations) || return nothing
+        indexed_relation_domain(value, relations; formal=true) || return nothing
+        result = indexed_relation_build(rule, bindings)
+        result === nothing && return nothing
+        return indexed_relation_rhs(value, result, relations)
+    end
+
+    first_word, second_word = value.arguments
+    if rule.kind !== :anticommutator
+        if second_word.method === (-)
+            second_word = only(second_word.arguments)
+        elseif first_word.method === (-)
+            first_word, second_word = second_word, only(first_word.arguments)
+        else
+            return nothing
+        end
+    end
+    for reverse_order in (false, true)
+        head, tail = reverse_order ? (second_word, first_word) : (first_word, second_word)
+        bindings = indexed_relation_bindings(rule, head, tail, algebra, relations)
+        bindings === nothing && continue
+        indexed_relation_guard(rule.guard, bindings, relations) || continue
+        indexed_relation_denominators(rule.denominators, bindings, relations) || continue
+        indexed_relation_domain(value, relations; formal=true) || return nothing
+        result = rule.kind === :equality ? 0 : indexed_relation_build(rule, bindings)
+        result === nothing && continue
+        if reverse_order && rule.kind === :commutator
+            result = -1 * as_quantum_expression(result)
+        end
+        return indexed_relation_rhs(value, result, relations)
+    end
+    return nothing
+end

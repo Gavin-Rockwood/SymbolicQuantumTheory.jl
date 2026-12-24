@@ -72,3 +72,48 @@ outside
 Changing the label in the final overlap to one gives one. The complete formal sum represents all charges and the finite sum keeps only the chosen range. Related examples show [finite operator matrices](representations.md) and [what an intermediate cutoff changes](../examples/charge-cutoff.md).
 
 For sums that infer their domains from indexed mode operators, see [Bind the site indices](many-body.md#Bind-the-site-indices).
+
+## Sum over sites and spin labels
+
+Declare each operator argument with its own domain. Here `i` selects a site between one and the symbolic upper bound `L`. The second argument selects one of two spin labels. The product below transfers a particle of spin `σ` from site `j` to site `i`.
+
+```@example guide-sums
+@variables L i j σ
+@algebra SpinSites begin
+    @operator c(i ∈ 1:L, σ ∈ (-1,1))
+end
+
+transfer = sum(SpinSites.c(i,σ)' * SpinSites.c(j,σ), (i,σ))
+@assert free_indices(transfer) == Set((j,L)) # hide
+@assert expand(transfer) === transfer # hide
+transfer
+```
+
+The sum binds the destination and spin labels. The source and upper bound remain free. Choose two sites and fix the source at site one, then explicitly expand the four contributions. Two of those terms have the same source and destination.
+
+```@example guide-sums
+finite_transfer = expand(substitute(transfer, Dict(L => 2, j => 1)))
+expected = Set(SpinSites.c(site,spin)' * SpinSites.c(1,spin)
+               for site in 1:2 for spin in (-1,1))
+@assert Set(terms(finite_transfer)) == expected # hide
+finite_transfer
+```
+
+The domain comes from the argument position. Using `c(i,i)` would ask one variable to range over both sites and spin labels. In that case, supply the range explicitly or use two variables. A shifted argument such as `c(i+1,σ)` also needs an explicit range for `i` if it appears only in that form. An ordinary parameter such as `α` in `@operator D(α)` has no inferred range.
+
+Use a named domain such as `:sites` when the site set is unspecified. To enumerate a finite selection from it, give `sum` an explicit range. A symbolic site count on a built-in mode algebra supplies a formal upper bound that you can later replace with a positive integer.
+
+```@example guide-sums
+@algebra NamedSites begin
+    @operator X(i ∈ :sites)
+end
+formal_sites = sum(NamedSites.X(i), i)
+@assert expand(formal_sites) === formal_sites # hide
+@assert expand(sum(NamedSites.X(i), i, 1:2)) == NamedSites.X(1) + NamedSites.X(2) # hide
+
+modes = FermionModes(:counted_modes, L)
+number = sum(modes.N[i], i)
+@assert free_indices(number) == Set((L,)) # hide
+@assert expand(substitute(number, Dict(L => 2))) == modes.N[1] + modes.N[2] # hide
+(; formal_sites, number)
+```

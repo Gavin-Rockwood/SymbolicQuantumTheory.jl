@@ -37,6 +37,26 @@ function unit_modulus(value, relations)
     return permitted(value, UnitModulus(), relations)
 end
 
+function established_scalar_phase(value, relations)
+    value isa Point && isequal(value.space, ComplexField()) || return false
+    phase = value.method === conj ? only(value.arguments) : value
+    return unit_modulus(phase, relations) && isempty(domain_conditions(value, relations))
+end
+
+# Keep an exact numeric amplitude separate from its scalar phase so the
+# phase can pass a linear operator and cancel with its conjugate later.
+function split_quantum_phase(value, relations)
+    value isa Point && isequal(value.space, ComplexField()) || return nothing
+    established_scalar_phase(value, relations) && return (1, value)
+    value.method === (*) || return nothing
+    first, second, field = scale_components(value)
+    isequal(field, ComplexField()) || return nothing
+    amplitude, phase = second isa Number ? (second, first) : (first, second)
+    amplitude isa Number && isempty(domain_conditions(amplitude, relations)) &&
+        established_scalar_phase(phase, relations) || return nothing
+    return (amplitude, phase)
+end
+
 function cancel_quantum_phases!(factors, relations)
     index = 1
     while index < length(factors)
@@ -61,18 +81,30 @@ end
 function quantum_product_coefficients(expr, relations; preserve_guards=false)
     coefficient = 1
     factors = CanonicalExpr[]
+    phases = nothing
     for term in expr.arguments
         number = known_quantum_coefficient(term, relations)
         preserve_guards && number !== nothing && !isempty(domain_conditions(number, relations)) && return expr
         if number === nothing
-            push!(factors, term)
-        else
-            coefficient = contraction_arithmetic(*, coefficient, number)
-            coefficient === nothing && return expr
+            scalar = term.method === identity ? only(term.arguments) : nothing
+            split = split_quantum_phase(scalar, relations)
+            if split === nothing
+                push!(factors, term)
+                continue
+            end
+            number, phase = split
+            phases === nothing && (phases = CanonicalExpr[])
+            push!(phases, CanonicalExpr(phase))
         end
+        coefficient = contraction_arithmetic(*, coefficient, number)
+        coefficient === nothing && return expr
+    end
+    if phases !== nothing
+        append!(phases, factors)
+        factors = phases
     end
     cancel_quantum_phases!(factors, relations)
-    if length(factors) == length(expr.arguments) && all(term -> term.method !== (*), factors)
+    if phases === nothing && length(factors) == length(expr.arguments) && all(term -> term.method !== (*), factors)
         return expr
     end
     coefficient = reduce_exact_scalar(coefficient, relations)
@@ -329,6 +361,7 @@ function declared_symbolic_operator(expr, algebra)
     order = getfield(algebra, :_rules).order
     any(term -> term.method === adjoint && same_quantum_rule_form(term, expr), order) && return true
     return any(rules.commutators) do rule
+        rule isa IndexedQuantumRelation && return false
         rule.formal || return false
         if rule isa IndexedModeRelation
             return mode_ladder_label(expr, rule, algebra) !== nothing

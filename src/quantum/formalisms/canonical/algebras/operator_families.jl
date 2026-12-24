@@ -34,6 +34,69 @@ Base.isequal(a::OperatorFamilyLabel, b::OperatorFamilyLabel) =
 Base.:(==)(a::OperatorFamilyLabel, b::OperatorFamilyLabel) = isequal(a, b)
 Base.hash(label::OperatorFamilyLabel, seed::UInt) = hash(label.reference, hash(label.indices, seed))
 
+function finite_real_operator_index(value)
+    value isa Real && !(value isa Bool) || return false
+    literal = Symbolics.value(value)
+    return literal isa Real ? isfinite(literal) : belongs(value, RealField())
+end
+
+function checked_operator_index_domain(domain)
+    if domain isa FamilyRange
+        stride = Symbolics.value(domain.step)
+        family_label_is_real(domain.lower) && family_label_is_real(domain.upper) &&
+            finite_real_operator_index(domain.lower) && finite_real_operator_index(domain.upper) &&
+            stride isa Union{Integer,Rational} && !(stride isa Bool) && !iszero(stride) ||
+            throw(ArgumentError("operator index ranges require real endpoints and an exact nonzero step"))
+    elseif domain isa AbstractRange
+        eltype(domain) <: Union{Integer,Rational} && !(eltype(domain) <: Bool) &&
+            !iszero(step(domain)) ||
+            throw(ArgumentError("operator index ranges require integer or rational labels and a nonzero step"))
+    elseif domain isa Tuple
+        all(value -> finite_real_operator_index(value) && is_concrete_scalar(value), domain) &&
+            allunique(value -> iszero(value) ? 0 : value, domain) ||
+            throw(ArgumentError("operator index tuples must contain distinct finite real labels"))
+    elseif domain isa HalfIntegers
+        family_label_is_real(domain.lower) && finite_real_operator_index(domain.lower) ||
+            throw(ArgumentError("half-integer operator index domains require a finite real lower bound"))
+    elseif !(domain isa Union{IntegerLattice,Symbol})
+        throw(ArgumentError("unsupported operator index domain"))
+    end
+    return domain
+end
+
+function validate_operator_index(index, domain)
+    domain === nothing && return index
+    finite_real_operator_index(index) ||
+        throw(ArgumentError("operator indices must be finite or symbolic real labels"))
+    allowed = if domain isa Symbol
+        true
+    elseif domain isa Tuple
+        !isempty(domain) && (!is_concrete_scalar(index) || any(label -> label == index, domain))
+    elseif domain isa FamilyRange
+        span = Symbolics.value(domain.upper - domain.lower)
+        nonempty = !(span isa Real) || iszero(span) || sign(span) == sign(Symbolics.value(domain.step))
+        nonempty && family_domain_accepts(domain, index)
+    elseif domain isa IntegerLattice && !is_concrete_scalar(index)
+        true
+    elseif domain isa AbstractRange && isempty(domain)
+        false
+    else
+        family_domain_accepts(domain, index)
+    end
+    allowed || throw(ArgumentError("operator index $index is outside its declared domain"))
+    return index
+end
+
+struct OperatorIndexCheck
+    domains::Tuple
+end
+
+function (check::OperatorIndexCheck)(indices)
+    length(indices) == length(check.domains) ||
+        throw(ArgumentError("operator family requires $(length(check.domains)) arguments"))
+    return map(validate_operator_index, indices, check.domains)
+end
+
 struct DeclaredOperatorFamily{F} <: Function
     reference::OperatorFamilyReference
     parameters::Tuple{Vararg{Symbol}}
@@ -62,3 +125,6 @@ function (family::DeclaredOperatorFamily)(indices...)
     space = family.operators
     return CanonicalExpr(prepared_canonical_atom(identity, (label,), space, family.signature, family.properties))
 end
+
+Base.getindex(family::BoundQuantumFamily{<:DeclaredOperatorFamily{OperatorIndexCheck}}, indices...) =
+    family(indices...)

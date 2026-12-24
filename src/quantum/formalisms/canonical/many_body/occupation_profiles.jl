@@ -24,8 +24,8 @@ latex_label(profile::OccupationProfile) = sprint(show_latex_atom, profile)
 function is_mode_operator_label(label::OperatorFamilyLabel)
     reference = label.reference
     return reference.namespace === (:SymbolicQuantumTheory,) && reference.arity == 1 &&
-           ((reference.declaration === :FermionModes && reference.name in (:c, :N)) ||
-            (reference.declaration === :BosonModes && reference.name in (:a, :N)))
+           ((reference.declaration === :FermionModes && reference.name in (:c, :N, :Pmax)) ||
+            (reference.declaration in (:BosonModes, :MultiparticleModes) && reference.name in (:a, :N, :Pmax)))
 end
 
 function show_latex_mode_operator(io, label, system=nothing)

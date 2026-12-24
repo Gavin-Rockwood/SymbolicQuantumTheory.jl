@@ -12,6 +12,7 @@ runtime_leaf_permitted(leaf, property, relations) =
     assumes(relations, leaf, property) || permitted(runtime_leaf(leaf), property, relations)
 
 function quantum_linear_path(expr, relations)
+    is_held_binding(expr.method) && return quantum_linear_path(only(expr.arguments).body, relations)
     if expr.method === identity
         atom = only(expr.arguments)
         return atom isa CanonicalLeaf ? islinear(atom, ComplexField(), relations) :

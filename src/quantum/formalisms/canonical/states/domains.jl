@@ -70,6 +70,23 @@ end
 
 FamilyRange(lower, step, upper) = FamilyRange(lower, step, upper, false, false)
 
+"""
+    index_range(lower, [step], upper)
+
+Describe a discrete range with symbolic or concrete endpoints for a held
+sum or product. The step must be a known nonzero integer or rational.
+"""
+index_range(lower, upper) = index_range(lower, 1, upper)
+
+function index_range(lower, step, upper)
+    all(family_label_is_real, (lower, upper)) ||
+        throw(ArgumentError("index range endpoints must be real symbolic labels, integers or rationals"))
+    stride = Symbolics.value(step)
+    stride isa Union{Integer,Rational} && !(stride isa Bool) && !iszero(stride) ||
+        throw(ArgumentError("an index range needs a known nonzero integer or rational step"))
+    return FamilyRange(lower, stride, upper)
+end
+
 function family_label_is_real(value)
     return ((value isa Integer && !(value isa Bool)) || value isa Rational) ||
            (value isa Symbolics.Num && belongs(value, RealField()))

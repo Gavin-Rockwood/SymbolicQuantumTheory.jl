@@ -1,5 +1,8 @@
 # Implementation plan for SymbolicQuantumTheory.jl
 
+Prioritize [effective gate processes for live sequence prediction](quantum/qd_sequences.md).
+The [QD dynamics review](quantum/qd_dynamics.md) gives the underlying methods.
+
 ## Canonical simplifier
 
 - [x] **Canonical simplifier, stages 0–2.** The shared context and rule
@@ -15,10 +18,26 @@
 
 ## Next many-body feature
 
-- [ ] **Many-body sectors and occupation cutoffs.** Start with the
-  [F2 checks](quantum/roadmap.md#f-many-body-systems). Verify the
-  commutator on the highest retained oscillator state and keep exact
-  mode algebra independent of any matrix truncation.
+- [x] **F2a. Indexed relations on one Hilbert space.** The
+  [scoped rules](quantum/many_body.md#declarations-and-evaluation) handle
+  [local spin commutators](../docs/examples/indexed-spins.md) and
+  [guarded operator words](../docs/guide/rewriting.md#Use-a-guarded-relation).
+- [x] **F2b. Index domains.** The [hopping example](../examples/indexed_sums.ipynb)
+  uses separate site and spin labels in one held sum.
+- [x] **F2c. Occupation models.** The [multiparticle example](../examples/multiparticle.ipynb)
+  varies the exchange phase and local cap independently.
+- [x] **F2d. Sector selections.** The [sector notebook](../examples/occupation_sectors.ipynb)
+  shows how [fixed totals and rectangular blocks](quantum/many_body.md#occupation-representations-and-sectors)
+  preserve intermediate states. The [cutoff calculation](../docs/examples/occupation-sectors.md#See-the-cutoff-in-a-commutator)
+  distinguishes a total cutoff from a local cap.
+- [x] **F2e. Braid words.** The [notebook](../examples/braid_words.ipynb)
+  checks inverse cancellation, distant crossings and adjacent triples.
+- [ ] **Core presentations and actions (paused).** Revisit the [draft design](core/algebra/presentations.md#acceptance-checks-for-the-first-implementation)
+  for a group, two representations and their linear extensions.
+- [ ] **F2f. Fusion states.** Give braid operators an action on
+  [fusion channels](quantum/many_body.md#a-representation-on-fusion-states).
+- [ ] **F2g. Lattice geometry.** Follow the [delivery order](quantum/many_body.md#delivery-order).
+  Keep spatial data out of the rules for indexed operators.
 
 ## Working conventions
 
@@ -158,10 +177,12 @@ the [generator](../examples/generator_frames.ipynb),
 [Kerr shifts](../examples/dispersive_kerr.ipynb) examples.
 The [two-qubit tunable coupler study](../examples/flux_tunable_transmon.ipynb)
 checks the exchange cancellation against a multilevel calculation.
-The [package guide](../docs/index.md) has 38 worked articles across the
+The [package guide](../docs/index.md) has 44 articles across the
 Usage Guide, Core and Examples. [Boson and fermion modes](../docs/guide/many-body.md)
 introduces site sums. [Lattice hopping](../docs/examples/lattice-hopping.md)
-compares an open chain with a ring. Each article runs independently. The
+compares an open chain with a ring. [Four further examples](../docs/examples/index.md#many-body-systems-and-exchange)
+cover sector projections, anyon phases, braid words and Fibonacci braids.
+Each article runs independently. The
 [VitePress build](../docs/make.jl) uses an isolated Julia project and npm. See the
 [local preview instructions](../docs/README.md#build-and-preview-locally).
 The map algebra, spin-½, angular momentum, oscillator and charge

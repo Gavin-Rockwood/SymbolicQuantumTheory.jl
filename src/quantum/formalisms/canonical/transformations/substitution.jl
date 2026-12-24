@@ -101,6 +101,25 @@ function substituted_zero_ket(expr, scalars, scope)
     return retain_joint_scope(quantum_rebuild(*, zeros), scope)
 end
 
+function substitute_bound_expression(expr, pairs, scalars, scope, segments)
+    data = only(expr.arguments)
+    domain = isempty(scalars) ? data.domain : substitute_sum_domain(data.domain, scalars)
+    body, index = freshen_bound_index(data.body, data.index, data.name, map(last, pairs))
+    if haskey(scalars, data.index)
+        scalars = Dict(key => value for (key, value) in scalars if !isequal(key, data.index))
+        pairs = filter(pair -> !isequal(first(pair), CanonicalExpr(data.index)), pairs)
+    end
+    replaced, changed = substitute_canonical_tree(body, pairs, scalars, scope, segments)
+    if !changed && domain === data.domain && isequal(index, data.index)
+        return expr, false
+    end
+    if expr.method === prod && !same_joint_endpoints(data.body, replaced)
+        throw(DimensionMismatch("substitution changes a held product's support"))
+    end
+    updated = BoundExpression(replaced, index, data.name, domain, data.reversed)
+    return bound_expression(expr.method, updated), true
+end
+
 function substitute_canonical_tree(expr::CanonicalExpr, pairs, scalars, inherited, segments)
     inherited = merge_quantum_algebra(inherited, expr.algebra)
     scope = substitution_scope(inherited, canonical_expression_systems(expr))
@@ -111,6 +130,9 @@ function substitute_canonical_tree(expr::CanonicalExpr, pairs, scalars, inherite
     end
 
     method = expr.method
+    if is_held_binding(method)
+        return substitute_bound_expression(expr, pairs, scalars, scope, segments)
+    end
     if method === identity
         atom = only(expr.arguments)
         replaced = isempty(scalars) ? atom : substitute_sum_scalars(atom, scalars; scope)

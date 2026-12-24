@@ -1,16 +1,22 @@
 # Documentation rebuild
 
-The [VitePress site](../docs/README.md) has a homepage, four [header links](../docs/pages.jl) and 38 worked articles. A reader should be able to finish any calculation on the site without opening Jupyter.
+The [VitePress site](../docs/README.md) has a homepage, four [header links](../docs/pages.jl) and 44 articles. A reader should be able to finish any calculation on the site without opening Jupyter.
 
 ## Feature update
 
 Once readers have built a Hamiltonian, how can they decide which terms to retain and check the approximation? Begin with the choice of frame. Then use the same convention to explain how Schrieffer–Wolff (SW) chooses a frame perturbatively.
 
-The [page inventory](../docs/pages.jl) now has thirteen Usage Guide articles, ten Core articles and fifteen Examples. The [migration inventory](#migration-inventory) accounts for all 58 notebooks. The four phases below describe the earlier transformation and circuit articles.
+The [page inventory](../docs/pages.jl) now has fourteen Usage Guide articles, ten Core articles and nineteen Examples. The [migration inventory](#migration-inventory) accounts for the 58 notebooks in the earlier rebuild. The four phases below describe the earlier transformation and circuit articles.
 
 | Reading path | Guide | Worked example |
 | --- | --- | --- |
+| Indexed operator families | [Guarded relations](../docs/guide/rewriting.md#Use-a-guarded-relation) | [Local spin commutators](../docs/examples/indexed-spins.md) |
 | Occupations and symbolic site sums | [Boson and fermion modes](../docs/guide/many-body.md) | [Hopping on a chain and a ring](../docs/examples/lattice-hopping.md) |
+| Independent operator indices | [Sites and spin](../docs/guide/sums.md#Sum-over-sites-and-spin-labels) | Sum over destinations and spin, then fix a size and expand four terms. |
+| Exchange and occupation | [Exchange angle and occupation cap](../docs/guide/many-body.md#Choose-an-exchange-angle-and-occupation-cap) | [Compare the multiparticle ladder with a diagonal phase matrix](../docs/examples/anyon-exchange.md) |
+| Particle totals and rectangular blocks | [Selecting states for a matrix](../docs/guide/many-body.md#Select-particle-occupations-for-a-matrix) | [Keep the intermediate vacuum and compare three commutators](../docs/examples/occupation-sectors.md) |
+| Braid words and representations | [Guarded relations](../docs/guide/rewriting.md#Use-a-guarded-relation) | [Compare the same braid word in two representations](../docs/examples/braid-words.md) |
+| Exchange beyond occupation labels | [Choosing model data](../docs/guide/many-body.md#Choose-the-information-your-model-needs) | [Fibonacci braids](../docs/examples/fibonacci-braids.md) |
 | Exact frame to frequency selection | [Frames](../docs/guide/frames.md) and [rotating frames](../docs/guide/rotating.md) | [Driven qubit](../docs/examples/rwa.md) |
 | Solve for a generator | [Effective Hamiltonians](../docs/guide/effective.md) | [Dispersive pair](../docs/examples/dispersive.md), [retained exchange](../docs/examples/exchange.md), [driven SW](../docs/examples/driven.md) and [Kerr shifts](../docs/examples/kerr.md) |
 | Exact functions and local rules | [Operator functions](../docs/guide/operator-functions.md) and [algebras](../docs/guide/quantum.md) | [Displacement](../docs/examples/displacement.md) |
