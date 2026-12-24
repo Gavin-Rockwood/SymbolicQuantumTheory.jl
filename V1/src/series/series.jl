@@ -1,8 +1,0 @@
-include("context.jl")
-include("coefficients.jl")
-include("rules/elementary.jl")
-include("rules/exponential.jl")
-include("rules/derivative_fallback.jl")
-include("conjugation.jl")
-include("power_series.jl")
-include("ordered_coefficients.jl")
