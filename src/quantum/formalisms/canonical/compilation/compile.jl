@@ -8,13 +8,19 @@ struct CompiledMatrixOperation{F,A}
     arguments::A
 end
 
-struct MatrixCompilationPlan{P,K,S,D,I,E}
+struct MatrixCompilationPlan{P,K,S,D,I,E,V}
     parameters::P
     keys::K
     spaces::S
     dimensions::D
     inputs::I
     expression::E
+    evaluation::V
+end
+
+function MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression)
+    evaluation = prepare_compilation_evaluation(expression)
+    return MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression, evaluation)
 end
 
 const CompilationLiteral = Union{Number,AbstractMatrix}
@@ -35,30 +41,6 @@ function evaluate_compilation(node::CompiledMatrixOperation, values)
     return result isa Number ? checked_compilation_scalar(result) : result
 end
 
-function evaluate_matrix_plan(plan::MatrixCompilationPlan, values::Tuple)
-    length(values) == length(plan.parameters) ||
-        throw(ArgumentError("expected $(length(plan.parameters)) positional parameter values"))
-    all(value -> value isa Real && is_concrete_scalar(value) && isfinite(value), values) ||
-        throw(ArgumentError("parameter values must be finite concrete real numbers"))
-    return Matrix(evaluate_compilation(plan.expression, values))
-end
-
-(plan::MatrixCompilationPlan)(values...) = evaluate_matrix_plan(plan, values)
-
-function (plan::MatrixCompilationPlan)(values::AbstractDict)
-    return evaluate_matrix_plan(plan, runtime_variables(plan.inputs, values))
-end
-
-function (plan::MatrixCompilationPlan)(values::AbstractDict, time::Real)
-    compilation_is_static(plan.expression) && return Matrix(evaluate_compilation(plan.expression, ()))
-    return evaluate_matrix_plan(plan, runtime_variables(plan.inputs, values, time))
-end
-
-function (plan::MatrixCompilationPlan)(::Nothing, time::Real)
-    compilation_is_static(plan.expression) || throw(ArgumentError("the compiled plan requires parameter values"))
-    return Matrix(evaluate_compilation(plan.expression, ()))
-end
-
 compilation_parameter(value) = value isa Symbolics.Num && SymbolicUtils.issym(Symbolics.value(value)) &&
     Symbolics.symtype(Symbolics.value(value)) <: Real
 compilation_parameter_name(value) = Symbolics.getname(Symbolics.value(value))
@@ -75,7 +57,7 @@ function compilation_scalar_syntax(value::SymbolicUtils.BasicSymbolic)
     SymbolicUtils.issym(raw) && return Symbolics.symtype(raw) <: Real
     SymbolicUtils.iscall(raw) || return false
     operation = SymbolicUtils.operation(raw)
-    operation in ((+), (-), (*), (/), (^), sqrt, sin, cos, tan, exp, real, imag, conj) || return false
+    operation in ((+), (-), (*), (/), (^), sqrt, sin, cos, sinpi, cospi, tan, exp, real, imag, conj) || return false
     return all(compilation_scalar_syntax, SymbolicUtils.arguments(raw))
 end
 
@@ -106,7 +88,7 @@ function lower_compilation_scalar(expr, context)
         coefficient = substitute_compilation_coefficient(value, context.inputs.fixed)
         factor, residual = split_compilation_scalar(coefficient)
         (residual === nothing || iszero(factor)) && return factor
-        evaluator = compile_scalar_coefficient(residual, context)
+        evaluator = lower_residual_scalar_coefficient(residual, context)
         return isone(factor) ? evaluator : compilation_call(*, (factor, evaluator))
     end
     method = expr.method === adjoint ? conj : expr.method
@@ -248,10 +230,41 @@ function lower_compilation(expr, context)
     throw(ArgumentError("unsupported operator operation in matrix compilation"))
 end
 
+function compilation_summand_count(expr)
+    expr.method === (+) && return sum(compilation_summand_count, expr.arguments)
+    expr.method === (-) && return compilation_summand_count(only(expr.arguments))
+    return 1
+end
+
+function compilation_distributes(expr)
+    method = expr.method
+    method in ((+), (-), (*)) || return false
+    method === (*) && any(term -> compilation_summand_count(term) > 1, expr.arguments) && return true
+    return any(compilation_distributes, expr.arguments)
+end
+
+function expand_compilation_operands(expr, relations, max_terms)
+    expr.method === identity && return expr
+    visit = expr.method in ((+), (-), (*)) ? expand_compilation_operands : expand_compilation_expression
+    children = map(child -> visit(child, relations, max_terms), expr.arguments)
+    return children === expr.arguments ? expr : CanonicalExpr(expr.method, children, expr.algebra)
+end
+
+function expand_compilation_expression(expr, relations, max_terms)
+    current = expand_compilation_operands(expr, relations, max_terms)
+    compilation_distributes(current) || return current
+    count = expansion_term_count(current, max_terms)
+    count == compilation_summand_count(current) && return current
+    expanded = expand(current, relations; max_terms)
+    compilation_distributes(expanded) &&
+        throw(ArgumentError("could not distribute the matrix expression while preserving its domains"))
+    return expanded
+end
+
 """
     compile(expr::CanonicalExpr, spaces, operators; parameters=nothing,
             free_parameters=nothing, auto_time_dependence=true, scalar=1,
-            energy_shift=0, herm_check=0)
+            energy_shift=0, herm_check=0, max_terms=4096)
 
 Compile a canonical expression to a callable numerical matrix plan. `spaces`
 sets tensor order, with its first space varying slowest. `operators` maps
@@ -259,12 +272,16 @@ local operators and complete scalar-free local words to square matrices.
 For products on independent spaces, use an exact supplied complete local
 word before falling back to its separate factors. Preserve the order of
 factors on each space. The plan snapshots the matrices and returns a fresh
-matrix on each call.
+matrix on each call. Products of sums distribute before complete-word
+lookup, including inside operator functions. `max_terms` bounds the
+number of summands in a distributive expansion.
 
 Call the plan with finite real values in `plan.parameters` order, or pass a
 dictionary keyed by `plan.keys`. Passing `parameters` as a dictionary fixes
 unselected inputs at their reference values. Select runtime inputs with
 `free_parameters` by Symbolics identity or unambiguous full name.
+If no selection is supplied, symbols with absent or `missing` reference
+values are inferred as runtime inputs.
 `plan(p, t)` evaluates selected time functions at `t` when
 `auto_time_dependence=true`, or reads their numerical values when false.
 `plan(p)` always reads numerical values. The plan also exposes `plan.spaces`
@@ -287,7 +304,7 @@ before compilation.
 """
 function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameters=nothing,
                  free_parameters=nothing, auto_time_dependence=true, scalar=1,
-                 energy_shift=0, herm_check=0)
+                 energy_shift=0, herm_check=0, max_terms=4096)
     contains_held_binding(expr) && throw(ArgumentError("evaluate held expressions before compiling"))
     relations = Relations()
     quantum_role(expr, relations) === :operator ||
@@ -298,10 +315,13 @@ function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameter
     checked_compilation_scalar(energy_shift)
     herm_check isa Real && is_concrete_scalar(herm_check) && isfinite(herm_check) && herm_check >= 0 ||
         throw(ArgumentError("herm_check must be a finite nonnegative real threshold"))
+    max_terms isa Integer && !(max_terms isa Bool) && 0 < max_terms <= typemax(Int) ||
+        throw(ArgumentError("max_terms must be a positive machine-sized integer"))
     inputs = compilation_inputs(expr, parameters, free_parameters, auto_time_dependence)
-    layout = compilation_layout(expr, spaces, operators)
+    expanded = expand_compilation_expression(expr, relations, Int(max_terms))
+    layout = compilation_layout(expanded, spaces, operators)
     context = (; layout, inputs, coefficients=Dict{Number,Any}())
-    expression = lower_compilation(expr, context)
+    expression = lower_compilation(expanded, context)
     result = finish_compilation(expression, layout.unit, scalar, energy_shift, herm_check)
     return MatrixCompilationPlan(inputs.parameters, inputs.keys, layout.spaces, layout.dimensions, inputs, result)
 end

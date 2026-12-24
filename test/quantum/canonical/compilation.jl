@@ -97,7 +97,7 @@ using Symbolics: @variables
 end
 
 @testset "Compiling real calibration coefficients" begin
-    @variables EC EJ g Δ
+    @variables EC EJ g Δ flux d
     space = HilbertSpace(:compile_calibration; dimension=2)
     X = operator(:X, space)
     matrix = [0 1; 1 0]
@@ -117,6 +117,12 @@ end
     @test scale(1, 16) ≈ (1 // 2) * matrix
     @test_throws domain_error scale(-1.0, 16.0)
     @test_throws domain_error scale(1.0, 0.0)
+
+    flux_scale = sqrt(cospi(flux)^2 + d^2 * sinpi(flux)^2)
+    flux_plan = compile(flux_scale * X, space, operators; parameters=Dict(d => 1 // 5))
+    pulse = Dict(flux => (t -> t / 2))
+    @test flux_plan(pulse, 0.4) ≈ sqrt(cospi(0.2)^2 + (sinpi(0.2) / 5)^2) * matrix
+    @test flux_plan(pulse, 1) ≈ (1 // 5) * matrix
 end
 
 @testset "Compiling an evaluated Magnus gate" begin
@@ -154,7 +160,7 @@ end
 
     named = compile(H, space, operators; parameters=references, free_parameters=("a", :w))
     @test named.parameters == (a, w)
-    @test named.keys === ("a", :w)
+    @test named.keys == ("a", :w)
     numbers = Dict("a" => 0.2, :w => 1.5)
     waveforms = Dict("a" => (t -> t / 2), :w => 1.5)
     @test named(0.2, 1.5) ≈ expected(0.2, 1.5)
@@ -231,4 +237,132 @@ end
     @test first(only(compiled_terms(larger).terms)) ≈ 10almost
     @test almost[1, 1] == 1 + 4e-7im
     @test_throws ArgumentError compile(X, space, operators; herm_check=-1)
+end
+
+@testset "Compiling a shifted charge square uses the projected square" begin
+    @variables ng
+    space = HilbertSpace(:compile_shifted_charge; dimension=2)
+    N = operator(:N, space)
+    I_q = operator(identitymap(space))
+    matrix_N = [0 0; 0 1]
+    projected_square = [1 0; 0 3]
+    operators = Dict(N => matrix_N, N^2 => projected_square)
+    shifted = (N - ng * I_q)^2
+    parameters = Dict(ng => missing)
+    plan = compile(shifted, space, operators; parameters)
+    charge_offset = 1 // 4
+    expected = projected_square - 2charge_offset * matrix_N + charge_offset^2 * I
+    values = Dict(ng => charge_offset)
+    @test plan(values) == expected
+    @test compile(shifted, space, operators; parameters=values)() == expected
+    parts = compiled_terms(plan)
+    @test parts.constant == projected_square
+    @test parts.constant + sum(matrix * coefficient(values, 0)
+                               for (matrix, coefficient) in parts.terms) == expected
+    @test_throws ArgumentError compile(shifted, space, operators; parameters, max_terms=2)
+end
+
+@testset "Evaluating compiled plans into a reusable matrix" begin
+    @variables g a
+    space = HilbertSpace(:compile_destination; dimension=2)
+    X, Z = (operator(name, space) for name in (:X, :Z))
+    mx, mz = [0 1; 1 0], [1 0; 0 -1]
+    operators = Dict(X => mx, Z => mz)
+    plan = compile((g + im * a) * X + Z, space, operators; free_parameters=("g", a))
+    buffer = fill(99.0 + 99.0im, 2, 2)
+
+    @test evaluate!(buffer, plan, 2, 3) === buffer
+    @test buffer == plan(2, 3) == (2 + 3im) * mx + mz
+    numbers = Dict("g" => -2, a => 1 // 2)
+    @test evaluate!(buffer, plan, numbers) === buffer
+    @test buffer == plan(numbers) == (-2 + im / 2) * mx + mz
+    waveforms = Dict("g" => (t -> t / 2), a => -1)
+    @test evaluate!(buffer, plan, waveforms, 0.5) === buffer
+    @test buffer == plan(waveforms, 0.5) == (0.25 - im) * mx + mz
+
+    storage = fill(99.0 + 99.0im, 4, 4)
+    interior = @view storage[2:3, 2:3]
+    @test evaluate!(interior, plan, numbers) === interior
+    @test interior == plan(numbers)
+    @test storage[[1, 4], :] == fill(99.0 + 99.0im, 2, 4)
+    @test storage[2:3, [1, 4]] == fill(99.0 + 99.0im, 2, 2)
+
+    static = compile(X + 2Z, space, operators)
+    @test evaluate!(buffer, static) === buffer
+    @test buffer == static() == mx + 2mz
+    @test evaluate!(buffer, static, Dict()) == static()
+    for f in (exp, sin, cos)
+        nonlinear = compile(f(g * X + im * a * Z), space, operators; free_parameters=(g, a))
+        @test evaluate!(buffer, nonlinear, 0.25, 0.5) === buffer
+        @test buffer ≈ nonlinear(0.25, 0.5)
+    end
+
+    fractional = compile((1 // 2) * X + g * X, space, operators)
+    @test evaluate!(zeros(Int, 2, 2), fractional, 1 // 2) == mx
+    @test_throws DimensionMismatch evaluate!(zeros(2, 3), plan, 2, 3)
+    @test_throws ArgumentError evaluate!(buffer, plan, 2)
+    @test_throws ArgumentError evaluate!(buffer, plan, waveforms)
+    @test_throws InexactError evaluate!(zeros(2, 2), plan, 2, 3)
+end
+
+@testset "Fixed offsets and global scaling in compiled terms" begin
+    @variables Δ g
+    space = HilbertSpace(:compile_offsets; dimension=2)
+    X, Y, Z = (operator(name, space) for name in (:X, :Y, :Z))
+    mx, my, mz = [0 1; 1 0], [0 -im; im 0], [1 0; 0 -1]
+    operators = Dict(X => mx, Y => my, Z => mz)
+    offset, scalar, energy_shift = 3 // 2, 2 - 3im, 1 // 4
+    prefactor = 2 + 3im
+    H = (Δ + g) * X + (prefactor * g) * Z + 3Y
+    plan = compile(H, space, operators; parameters=Dict(Δ => offset), scalar, energy_shift)
+    expected(g) = scalar * ((offset + g) * mx + prefactor * g * mz + 3my - energy_shift * I)
+    parts = compiled_terms(plan)
+    @test parts.constant == scalar * (offset * mx + 3my - energy_shift * I)
+    @test Set(first.(parts.terms)) == Set((scalar * mx, (scalar * prefactor) * mz))
+    for g_value in (1 // 4, -1 // 2)
+        values = Dict(g => g_value)
+        @test all(coefficient(values, 0) == g_value for (_, coefficient) in parts.terms)
+        @test plan(values) == expected(g_value)
+    end
+    fixed = compile(H, space, operators; parameters=Dict(Δ => offset, g => 1 // 4), scalar, energy_shift)
+    @test isempty(compiled_terms(fixed).terms)
+    @test compiled_terms(fixed).constant == fixed() == expected(1 // 4)
+
+    shifted = compile((Δ + 3g) * X, space, operators; parameters=Dict(Δ => offset))
+    shifted_parts = compiled_terms(shifted)
+    matrix, coefficient = only(shifted_parts.terms)
+    @test shifted_parts.constant == offset * mx
+    @test matrix == 3mx
+    @test coefficient(Dict(g => 1 // 4), 0) == 1 // 4
+    @test shifted(1 // 4) == (offset + 3 // 4) * mx
+
+    for (expression, residual) in ((sin(Δ + g), sin(offset + 0.25)),
+                                  ((Δ + g) * sin(g), (offset + 0.25) * sin(0.25)))
+        nonlinear = compile(expression * X, space, operators; parameters=Dict(Δ => offset), scalar)
+        terms = compiled_terms(nonlinear)
+        @test iszero(terms.constant)
+        matrix, coefficient = only(terms.terms)
+        @test matrix == scalar * mx
+        @test coefficient(Dict(g => 0.25), 0) ≈ residual
+    end
+end
+
+@testset "Evaluating a compiled sum with many dynamic terms" begin
+    @variables g
+    dimension = 4
+    term_count = 35
+    space = HilbertSpace(:compile_many_terms; dimension)
+    operators = [operator(Symbol(:term_, n), space) for n in 1:term_count]
+    matrices = [[1 / (n + i + j) for i in 1:dimension, j in 1:dimension] for n in eachindex(operators)]
+    expression = sum(sin(n * g) * op for (n, op) in enumerate(operators))
+    plan = compile(expression, space, Dict(zip(operators, matrices)))
+    @test length(compiled_terms(plan).terms) == term_count
+
+    buffer = zeros(dimension, dimension)
+    for value in (0.125, 0.375, 0.0)
+        expected = sum(sin(n * value) * matrix for (n, matrix) in enumerate(matrices))
+        @test plan(value) ≈ expected
+        @test evaluate!(buffer, plan, value) === buffer
+        @test buffer ≈ expected
+    end
 end

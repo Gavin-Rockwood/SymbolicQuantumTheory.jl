@@ -127,7 +127,7 @@ change the local matrices or the order of the systems.
 Symbolics.@variables g
 local_matrices = Dict(q1.X => operator_matrix(q1.X, q1.z),
                       q2.Z => operator_matrix(q2.Z, q2.z))
-coupling = compile(g * joint, (q1, q2), local_matrices; parameters=(g,))
+coupling = compile(g * joint, (q1, q2), local_matrices; free_parameters=(g,))
 @assert coupling(2) == 2 * in_order # hide
 @assert coupling(Dict(g => -1)) == -in_order # hide
 coupling(2)
@@ -148,7 +148,10 @@ try several couplings without rebuilding the operator.
 
 When you choose the free inputs explicitly, the compiler checks that
 every other variable has a value. Inspect `plan.parameters` for the
-argument order. For a waveform, pass a dictionary and the time to
+argument order and `plan.keys` for the corresponding dictionary keys.
+You may select a variable by its exact name. Choosing `"g"` means
+that the dictionary must use the string `"g"` too. For a waveform,
+pass a dictionary and the time to
 `plan(p, t)`. Each entry can be a number or a function of time.
 Use `auto_time_dependence=false` to require numeric entries.
 
@@ -157,6 +160,55 @@ If a solver takes a fixed matrix and a list of driven terms, use
 function of the parameters and time. The solver can reuse those
 matrices throughout the pulse. A parameter inside a matrix exponential
 generally prevents this separation. Evaluate that plan directly.
+
+```@example guide-representations
+Symbolics.@variables detuning
+pulse_matrices = merge(local_matrices, Dict(q1.Z => operator_matrix(q1.Z, q1.z)))
+pulse = compile(detuning * q1.Z + g * joint, (q1, q2), pulse_matrices;
+                parameters=Dict(detuning => 1 // 2), free_parameters=("g",))
+pulse_values = Dict("g" => t -> t^2)
+pulse_time = 1 // 2
+parts = compiled_terms(pulse)
+response = parts.constant + sum(coefficient(pulse_values, pulse_time) * matrix
+                                for (matrix, coefficient) in parts.terms)
+@assert pulse(pulse_values, pulse_time) == response # hide
+@assert response == (1 // 2) * operator_matrix(q1.Z, (q1.z, q2.z)) + (1 // 4) * in_order # hide
+response
+```
+
+Compilation preserves your units. If the input is $H/h$ in cycles per
+nanosecond, `scalar=2π` gives $H/\hbar$ in radians per nanosecond.
+Use `energy_shift` to subtract a multiple of the identity before
+scaling. Both settings apply once, including when you request the
+separate matrices.
+
+Use `evaluate!` to reuse a destination matrix across pulse samples.
+In the following example, both terms contain the same fixed detuning.
+The compiler combines their fixed contributions into
+$2\pi\,\mathrm{detuning}\,(X_1 Z_2 + Z_1)$ and stores the driven
+matrix $2\pi X_1 Z_2$. Each call overwrites the destination with the
+constant matrix plus the driven contribution at the requested time.
+
+```@example guide-representations
+angular_pulse = compile((detuning + g) * joint + detuning * q1.Z,
+                        (q1, q2), pulse_matrices; parameters=Dict(detuning => 1 // 2),
+                        free_parameters=("g",), scalar=2π)
+angular_parts = compiled_terms(angular_pulse)
+destination = similar(angular_parts.constant)
+@assert angular_parts.constant ≈ π * (in_order + operator_matrix(q1.Z, (q1.z, q2.z))) # hide
+for time in (1 // 2, 3 // 4)
+    evaluate!(destination, angular_pulse, pulse_values, time)
+    @assert destination ≈ angular_pulse(pulse_values, time) # hide
+end
+destination
+```
+
+Choose a destination that can hold every sample. Here all coefficients
+and matrix entries are real. If the drive can introduce complex entries,
+use a complex buffer even when the constant matrix is real. Copy the
+result to keep a particular sample before overwriting the buffer.
+Matrix functions such as a time-dependent exponential can still
+allocate intermediate matrices.
 
 ### Keep paths through discarded states
 
