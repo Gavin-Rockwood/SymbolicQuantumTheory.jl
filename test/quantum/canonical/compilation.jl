@@ -136,3 +136,99 @@ end
         @test plan(amplitude, duration) ≈ exp(ComplexF64.(first_order + second_order))
     end
 end
+
+@testset "Fixed references, waveform inputs, and compiled terms" begin
+    @variables g a w
+    space = HilbertSpace(:compile_controls; dimension=2)
+    X, Y, Z = (operator(name, space) for name in (:X, :Y, :Z))
+    mx, my, mz = [0 1; 1 0], [0 -im; im 0], [1 0; 0 -1]
+    operators = Dict(X => mx, Y => my, Z => mz)
+    H = 3g * sin(2a) * X + w * Z + 2Y
+    references = Dict("g" => 2, :a => missing)
+    expected(a, w) = 6sin(2a) * mx + w * mz + 2my
+
+    inferred = compile(H, space, operators; parameters=references)
+    @test inferred.parameters == (a, w)
+    @test inferred.keys == (:a, w)
+    @test inferred(Dict(:a => 0.2, w => 1.5)) ≈ expected(0.2, 1.5)
+
+    named = compile(H, space, operators; parameters=references, free_parameters=("a", :w))
+    @test named.parameters == (a, w)
+    @test named.keys === ("a", :w)
+    numbers = Dict("a" => 0.2, :w => 1.5)
+    waveforms = Dict("a" => (t -> t / 2), :w => 1.5)
+    @test named(0.2, 1.5) ≈ expected(0.2, 1.5)
+    @test named(numbers) ≈ named(waveforms, 0.4)
+    @test named(waveforms, 0.8) ≈ expected(0.4, 1.5)
+    @test_throws ArgumentError named(Dict(:a => 0.2, :w => 1.5))
+    @test_throws ArgumentError named(waveforms)
+
+    parts = compiled_terms(named)
+    @test parts.constant == 2my
+    @test length(parts.terms) == 2
+    _, coefficient = only(filter(term -> first(term) == 6mx, parts.terms))
+    @test coefficient(Dict("a" => (t -> t / 2)), 0.4) ≈ sin(0.4)
+    reconstructed = parts.constant + sum(matrix * coefficient(waveforms, 0.4)
+                                         for (matrix, coefficient) in parts.terms)
+    @test reconstructed ≈ named(waveforms, 0.4)
+
+    numeric = compile(H, space, operators; parameters=references,
+                      free_parameters=("a", :w), auto_time_dependence=false)
+    @test numeric(numbers, 0.4) ≈ expected(0.2, 1.5)
+    @test_throws ArgumentError numeric(waveforms, 0.4)
+
+    fixed = compile(g * X, space, operators; parameters=Dict(:g => 2))
+    @test fixed() == fixed(Dict()) == 2mx
+    @test isempty(fixed.parameters) && isempty(fixed.keys)
+    override = compile(g * X, space, operators; parameters=Dict(:g => 2), free_parameters=(g,))
+    @test override(Dict(g => 3)) == 3mx
+    @test_throws ArgumentError compile(H, space, operators; parameters=references, free_parameters=("a",))
+    @test_throws ArgumentError compile(g * X, space, operators; parameters=Dict(g => missing), free_parameters=())
+    @test_throws ArgumentError compile(g * X, space, operators; free_parameters=("g", g))
+    @test_throws ArgumentError compile(g * X, space, operators; free_parameters=("unrecognized",))
+    @test_throws ArgumentError compile(g * X, space, operators; parameters=Dict(:g => Inf))
+
+    scalar, energy_shift = 2 + 3im, 3 // 2
+    scaled = compile(H, space, operators; parameters=references, free_parameters=("a", :w), scalar, energy_shift)
+    @test scaled(waveforms, 0.4) ≈ scalar * (expected(0.2, 1.5) - energy_shift * I)
+    @test compiled_terms(scaled).constant == scalar * (2my - energy_shift * I)
+
+    for (expression, factor, residual) in ((3a / g, 3 // 2, 0.3), (-g * a, -2, 0.3),
+                                           (sin(g * a), 1, sin(0.6)), ((g + a) * a, 1, 2.3 * 0.3))
+        term = compile(expression * X, space, operators; parameters=Dict(g => 2), auto_time_dependence=false)
+        matrix, callback = only(compiled_terms(term).terms)
+        @test matrix == factor * mx
+        @test callback(Dict(a => 0.3), 0.7) ≈ residual
+    end
+
+    nonlinear = compile(exp(a * X + w * Z), space, operators)
+    @test nonlinear(Dict(a => 0.2, w => 1.5)) ≈ exp(0.2mx + 1.5mz)
+    @test_throws ArgumentError compiled_terms(nonlinear)
+    @test_throws ArgumentError compile(exp(a * X + w * Z), space, operators; herm_check=1e-9)
+end
+
+@testset "Hermiticity cleanup uses trace norm after scaling" begin
+    @variables a
+    space = HilbertSpace(:compile_hermiticity; dimension=2)
+    X, Z = (operator(name, space) for name in (:X, :Z))
+    almost = ComplexF64[(1 + 4e-7im) 0; 0 (2 - 4e-7im)]
+    cleaned = [1 0; 0 2]
+    operators = Dict(X => almost, Z => almost)
+    @test compile(X, space, operators)() == almost
+    # The defect has trace norm 1.6e-6 and smaller spectral and Frobenius norms.
+    @test compile(X, space, operators; herm_check=1.3e-6)() == almost
+    @test compile(X, space, operators; herm_check=2e-6)() == cleaned
+    @test compile(X + Z, space, operators; herm_check=2e-6)() == 2almost
+
+    H = Z + (1e-5 * a) * X
+    plan = compile(H, space, operators; herm_check=1.3e-6)
+    parts = compiled_terms(plan)
+    @test parts.constant == almost
+    @test first(only(parts.terms)) == 1e-5 * cleaned
+    @test plan(Dict(a => 1e6)) ≈ almost + 10cleaned
+    larger = compile(H, space, operators; herm_check=1.3e-6, scalar=1e6)
+    @test compiled_terms(larger).constant == 1e6 * almost
+    @test first(only(compiled_terms(larger).terms)) ≈ 10almost
+    @test almost[1, 1] == 1 + 4e-7im
+    @test_throws ArgumentError compile(X, space, operators; herm_check=-1)
+end
