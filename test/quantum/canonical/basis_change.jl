@@ -55,6 +55,9 @@ end
     spectator = PhaseQubit(:overlap_spectator).z(0)
     @test exact_overlap_equal(simplify((z(1) * spectator)' * (y(0) * spectator)), im * r)
     @test exact_overlap_equal(simplify((y(0) * spectator)' * (z(1) * spectator)), -im * r)
+    superposition = y(0) * spectator - 2 * spectator * y(1)
+    @test exact_overlap_equal(simplify((spectator * z(1))' * superposition), 3im * r)
+    @test exact_overlap_equal(simplify(superposition' * (z(1) * spectator)), -3im * r)
     @variables n
     @test !(simplify(z(n)' * y(0)) isa Number)
 

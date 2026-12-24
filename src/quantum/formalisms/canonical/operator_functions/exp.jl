@@ -17,7 +17,7 @@ function contains_exponential_pair(expr)
     expr.method === identity && return false
     expr.method === (*) &&
         count(term -> exponential_node(term) !== nothing, expr.arguments) >= 2 && return true
-    return any(contains_exponential_pair, expr.arguments)
+    return any(term -> term isa CanonicalExpr && contains_exponential_pair(term), expr.arguments)
 end
 
 function exponential_scalar_domains(expr, relations)

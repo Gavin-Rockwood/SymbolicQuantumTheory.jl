@@ -8,11 +8,12 @@ struct DeclaredBasisFamily{F,D<:NamedTuple} <: Function
     properties::Tuple{Vararg{Property}}
     normalized::Bool
     orthonormal::Bool
+    completeness::Bool
 end
 
 function DeclaredBasisFamily(check_labels, reference, space;
                              kind=:basis, normalized=false, orthonormal=false, pairing=nothing,
-                             index_domains=NamedTuple())
+                             index_domains=NamedTuple(), completeness=kind === :basis)
     kind in (:basis, :family, :eigenfamily) || throw(ArgumentError("unknown state family kind $kind"))
     reference = BasisFamilyReference(reference.namespace, reference.declaration, reference.name,
                                      reference.schema, kind)
@@ -29,10 +30,10 @@ function DeclaredBasisFamily(check_labels, reference, space;
         signature = default_signature(states)
         data = normalize_map_properties(identity, states, signature, properties)
         return DeclaredBasisFamily(check_labels, index_domains, reference, space, states, signature,
-                                   data, normalized, orthonormal)
+                                   data, normalized, orthonormal, completeness)
     end
     return DeclaredBasisFamily(check_labels, index_domains, reference, space, nothing, nothing,
-                               properties, normalized, orthonormal)
+                               properties, normalized, orthonormal, completeness)
 end
 
 declared_family_labels(check, labels) = labels

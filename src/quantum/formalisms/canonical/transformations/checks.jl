@@ -121,13 +121,6 @@ function contains_operator_adjoint_syntax(expr)
         any(contains_operator_adjoint_syntax, expr.arguments)
 end
 
-function checked_formal_operator_replacement(before, after, scope, relations)
-    return !isequal(before, after) && same_joint_endpoints(before, after) &&
-           declared_formal_expansion_word(after, scope, relations; allow_scalar_guards=true) &&
-           declaration_set(formal_operator_conditions(before, relations)) ==
-               declaration_set(formal_operator_conditions(after, relations))
-end
-
 function checked_expansion(before, after, relations)
     isequal(before, after) && return false
     if empty_quantum_relations(relations) && total_quantum_path_syntax(before, relations) &&

@@ -1,13 +1,3 @@
-function direct_local_basis_ket(expr, algebra, relations, remaining, values)
-    expr.method === (*) && length(expr.arguments) == 2 && remaining[] > 0 || return nothing
-    algebra !== nothing && empty_quantum_relations(relations) && contraction_rules_only(algebra) || return nothing
-    operator, ket = expr.arguments
-    action = direct_basis_ket(operator, ket, algebra, relations, values)
-    action !== nothing && action.steps <= remaining[] || return nothing
-    remaining[] -= action.steps
-    return retain_joint_scope(weighted_basis_ket(action, relations), expr.algebra)
-end
-
 function direct_atomic_ket_weight(expr, relations)
     factors = expr.method === (*) ? expr.arguments : (expr,)
     ket = nothing
@@ -28,7 +18,6 @@ function direct_atomic_ket_weight(expr, relations)
 end
 
 function direct_atomic_ket_scope(scope, relations)
-    empty_quantum_relations(relations) || return false
     return all(quantum_bindings(scope)) do algebra
         isempty(algebra.identities) &&
             all(rule -> rule isa Union{BasisActionRule,BasisOverlapRule},
@@ -65,24 +54,11 @@ function contains_symbolic_operator_adjoint(expr)
     return any(contains_symbolic_operator_adjoint, expr.arguments)
 end
 
-function checked_symbolic_basis_replacement(before, after, _)
-    isequal(before, after) && return false
-    return same_joint_endpoints(before, after)
-end
-
-function declared_basis_action_step(expr, preferred, other, relations, values)
-    candidate = quantum_rule_step(expr, preferred, relations; rightmost=true,
-        basis_cache=values, check=checked_symbolic_basis_replacement)
-    candidate === nothing || return candidate
-    return quantum_rule_step(expr, other, relations; rightmost=true,
-        basis_cache=values, check=checked_symbolic_basis_replacement)
-end
-
 function normalize_declared_basis_product(expr, relations)
     terms = map(expr.arguments) do factor
         return factor.method === (-) ? -1 * only(factor.arguments) : factor
     end
-    return quantum_product_coefficients(quantum_rebuild(*, terms), relations)
+    return quantum_product_coefficients(quantum_rebuild(*, terms), relations; preserve_guards=true)
 end
 
 function declared_basis_sum_branch(operator, state, preferred, other, relations, values)
@@ -141,34 +117,5 @@ function symbolic_basis_sum_step(expr, preferred, other, relations, remaining, v
             checked_symbolic_basis_replacement(expr, candidate, relations) && return candidate
         end
     end
-    for (i, child) in pairs(expr.arguments)
-        result = symbolic_basis_sum_step(child, preferred, other, relations, remaining, values)
-        result === nothing && continue
-        candidate = quantum_rebuild(expr.method, Base.setindex(expr.arguments, result, i))
-        checked_symbolic_basis_replacement(expr, candidate, relations) && return candidate
-    end
     return nothing
-end
-
-function simplify_symbolic_basis_actions(expr, algebra, relations, remaining, values)
-    algebra === nothing && return expr
-    has_symbolic_basis_actions(algebra) && contains_symbolic_operator_adjoint(expr) || return expr
-    rules = filter(prepared_quantum_rules(algebra).actions) do rule
-        rule isa BoundParametricBasisAction || (rule isa BasisActionRule && rule.operator !== nothing)
-    end
-    preferred = filter(symbolic_basis_action, rules)
-    other = filter(!symbolic_basis_action, rules)
-    seen = Set((expr,))
-    result = expr
-    while contains_symbolic_operator_adjoint(result)
-        candidate = declared_basis_action_step(result, preferred, other, relations, values)
-        candidate === nothing &&
-            (candidate = symbolic_basis_sum_step(result, preferred, other, relations, remaining, values))
-        candidate === nothing && break
-        candidate in seen && throw(ArgumentError("the quantum algebra rewrite rules enter a cycle"))
-        spend_joint_step!(remaining)
-        push!(seen, candidate)
-        result = candidate
-    end
-    return result
 end

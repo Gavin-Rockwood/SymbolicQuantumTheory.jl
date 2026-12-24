@@ -172,6 +172,7 @@ end
         @test factors === Symbolics.factors
         @test isequal(expand((x + 1)^2), x^2 + 2x + 1)
         @test expand(A * (A + B)) == A * A + A * B
+        @test expand(2 * A + 2 * B; group_coefficients=true) == 2 * (A + B)
         @test isequal(prod(factors(2x * y)), 2x * y)
         @test isequal(only(factors(x + y)), x + y)
         @test factors(X × Y) == (X, Y)

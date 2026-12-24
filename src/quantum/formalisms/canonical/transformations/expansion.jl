@@ -66,24 +66,26 @@ function expanded_quantum_product(left, right)
 end
 
 """
-    expand(expr, [relations]; max_terms=4096)
+    expand(expr, [relations]; max_terms=4096, group_coefficients=false)
 
 Distribute products over sums and differences in a canonical quantum
 expression, preserving the written order of the factors. Throw `ArgumentError`
 if the distributive expansion would exceed `max_terms` summands. Leave the
 expression unchanged if the expansion would change its roles or pending
-domain conditions.
+domain conditions. Set `group_coefficients=true` to apply
+[`collect_like_coefficients`](@ref) to the expanded operator sum.
 """
-function expand(expr::CanonicalExpr, relations::Relations=Relations(); max_terms::Integer=4096)
+function expand(expr::CanonicalExpr, relations::Relations=Relations();
+                max_terms::Integer=4096, group_coefficients::Bool=false)
     max_terms > 0 || throw(ArgumentError("max_terms must be positive"))
     expansion_term_count(expr, max_terms)
     result = ordered_transformation(expr, relations, checked_expansion) do
         ordered_sum(expanded_quantum_terms(expr, false, relations), expr.algebra)
     end
     if result === expr && requires_joint_path(expr)
-        return ordered_transformation(expr, relations, checked_expansion) do
+        result = ordered_transformation(expr, relations, checked_expansion) do
             ordered_sum(expanded_quantum_terms(expr, true, relations), expr.algebra)
         end
     end
-    return result
+    return group_coefficients ? collect_like_coefficients(result, relations) : result
 end

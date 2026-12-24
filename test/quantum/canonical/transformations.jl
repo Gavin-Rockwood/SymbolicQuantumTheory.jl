@@ -82,6 +82,39 @@ end
     joint_zero = collect_coefficients(word - word)
     @test quantum_role(joint_zero) === :operator
     @test domain(joint_zero) == codomain(joint_zero) == Set((H, other.space))
+
+    @testset "Shared weights preserve ordered products" begin
+        g = s / (s + t)
+        half = 1 // 2
+        interleaved = g * A * B + half * C - g * B * A + half * D + t * B
+        grouped = collect_like_coefficients(interleaved)
+        @test grouped == g * (A * B - B * A) + half * (C + D) + t * B
+        @test collect_like_coefficients(grouped) == grouped
+        @test collect_like_coefficients(g * B^3 * C + g * B * C^3) == g * (B^3 * C + B * C^3)
+        @test collect_like_coefficients(s * B^t - s * C^t) == s * (B^t - C^t)
+        @test collect_like_coefficients((-g) * A + g * B) == (-g) * (A - B)
+        @test collect_like_coefficients(2im * A - 2im * B) == 2im * (A - B)
+        @test collect_like_coefficients(2 * A + 2 * B + 2 * A) == 2 * (A + B + A)
+        @test expand(collect_like_coefficients(2 * A + 2 * A)) == 2 * A + 2 * A
+        @test collect_like_coefficients(s * A + t * A) == s * A + t * A
+        @test collect_like_coefficients(A - B + C) == A - B + C
+        @test collect_like_coefficients(QExpr(3) + QExpr(3)) == QExpr(3) + QExpr(3)
+        @test collect_like_coefficients(joint_zero) == joint_zero
+        with_zero = 2 * A + joint_zero + 2 * B
+        kept = collect_like_coefficients(with_zero)
+        @test kept == 2 * (A + B) + joint_zero
+        @test domain(kept) == codomain(kept) == Set((H, other.space))
+
+        product = g * (A - B) * (C + D)
+        expected = g * (A * C + A * D - B * C - B * D)
+        facts = Relations(positive=(s, t))
+        @test expand(product) == expand(product; group_coefficients=false)
+        @test length(terms(expand(product))) == 4
+        @test expand(product, facts; group_coefficients=true, max_terms=4) == expected
+        @test collect_like_coefficients(expand(product), facts) == expected
+        @test expand(expected) == expand(product)
+        @test_throws ArgumentError expand(product; group_coefficients=true, max_terms=3)
+    end
 end
 
 @testset "Bound quantum substitutions and directed rewrites" begin
@@ -148,6 +181,12 @@ end
     distribution_scope = extend(Relations(), sum_conditions..., distribution_conditions...)
     @test expand(guarded_sum, distribution_scope) == distributed
     @test factor_left(distributed, distribution_scope) == guarded_sum
+
+    weighted = 2 * R * ψ + 2 * R * ϕ
+    grouped = collect_like_coefficients(weighted)
+    @test grouped == 2 * distributed
+    @test length(domain_conditions(weighted)) == 2
+    @test Set(domain_conditions(grouped)) == Set(domain_conditions(weighted))
 
     pending, unrestricted = R * ψ, A * ψ
     conditions = domain_conditions(generate_map(pending))

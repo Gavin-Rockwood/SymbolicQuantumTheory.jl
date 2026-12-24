@@ -8,6 +8,7 @@ using Symbolics: @variables, Symbolics
 
 @algebra Boson begin
     @operator a B
+    @operator X :hermitian :unitary
     @derived N = a' * a
     @commutators begin
         [a, a'] => 1
@@ -54,7 +55,20 @@ ordered = order_operators(distributed, (Boson.a', Boson.a))
 ordered
 ```
 
-Use `@order a' a` in the declaration if you want `simplify` to use that order by default. Exchanging operators requires a known law. Without one, their relative order remains in the expression.
+Use `@order a' a` in the declaration if you want `simplify` to use that order by default. Exchanging operators requires a known law. Each resulting term can use the other applicable rules in that same call.
+
+## Simplify beside a held function
+
+A function of an operator can stay symbolic while other terms simplify. Here two applications of the Hermitian unitary `Boson.X` give the identity.
+
+```@example guide-rewriting
+held = cos(Boson.B)
+reduced = simplify(held + Boson.X * Boson.X)
+@assert reduced == held + operator(identitymap(Boson.space)) # hide
+reduced
+```
+
+Use `simplify` for algebraic reductions and `expand` when you want individual summands. `max_steps` bounds accepted simplification steps. The `max_terms` option on `expand` bounds the resulting expansion.
 
 ## Substitute and select
 
@@ -106,6 +120,42 @@ coefficient(polynomial, left.N)
 ```
 
 To name several coefficients and keep their formulas, use `parameterize` in a [reusable procedure](procedures.md).
+
+## Group terms with a shared coefficient
+
+In a [capacitive coupling](../examples/transmon-expansion.md), the same strength $g$ multiplies four different products. Add a detuning $\Delta$ on the left oscillator and expand. Which terms share a coefficient?
+
+```@example guide-rewriting
+@variables g Δ
+model = Δ * left.N + g * (left.a' - left.a) * (right.a - right.a')
+expanded = expand(model)
+@assert length(terms(expanded)) == 5 # hide
+expanded
+```
+
+`collect_like_coefficients` writes the shared strength once and keeps the relative signs inside the parentheses. Use `group_coefficients=true` to get the same result directly from `expand`.
+
+```@example guide-rewriting
+grouped = collect_like_coefficients(expanded)
+@assert grouped == expand(model; group_coefficients=true)
+@assert length(terms(grouped)) == 2 # hide
+@assert expand(grouped) == expanded # hide
+grouped
+```
+
+The five summands become two groups. The detuning stands alone. Inside the coupling, the exchange terms carry $+g$ and the pair terms carry $-g$. The first term in a group determines its overall sign, so a pair term written first would put $-g$ outside the parentheses.
+
+Use `terms(expanded)` to inspect the five individual products and `terms(grouped)` to inspect the two groups. When the same product repeats, use `collect_coefficients` to add its weights before grouping.
+
+## Display a long Hamiltonian
+
+In notebooks, a `QExpr` appears as centered mathematics. Long sums wrap automatically between complete terms. To compare the four interaction terms above, label the Hamiltonian and show at most two terms per line.
+
+```@example guide-rewriting
+equation(expanded; terms_per_line=2, max_width=80, label=:H)
+```
+
+Each keyword is optional. `max_width` estimates the width of the mathematics, so a single long term can exceed it. The symbol `:H` gives the operator a hat. `equation` controls the display only. Keep using `expanded` in calculations.
 
 ## Substitute a symbolic exponent
 

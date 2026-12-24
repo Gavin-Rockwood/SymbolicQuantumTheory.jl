@@ -76,3 +76,33 @@ For a single named eigenstate use `eigenket(:u, T, 2)`. For a family without an 
 See [inner products and adjoints](../core/adjoints.md) for the pairing that defines the overlap.
 
 For states labeled by occupations on multiple sites, see [Boson and fermion modes](many-body.md).
+
+## Leave the eigenvalues symbolic
+
+Use `eigenket(:u, H)` to declare one nonzero eigenstate of an operator. Its norm and the rest of the spectrum remain unspecified. Read its unknown eigenvalue with `eigenvalue(H, u)`.
+
+An indexed declaration adds more information. By default, `index=n` describes a complete orthonormal family. Its eigenvalue depends on the same label, so substituting a value for `n` selects both a state and its energy.
+
+```@example guide-states
+using Symbolics: @variables
+@variables n m
+H = observable(:H, HilbertSpace(:atom))
+state(i) = eigenket(:level, H; index=i)
+u = state(n)
+ε = eigenvalue(H, u)
+@assert simplify(H * u) == ε * u # hide
+@assert isequal(simplify(u' * state(m)), delta(n, m)) # hide
+simplify(H * u)
+```
+
+For a known energy use `eigenket(:level, H, E; index=n)`. If only a subset of the levels is known, set `completeness=false`. Set `orthonormal=false` separately when overlaps are unknown. Inside an algebra, writing `@eigen H` without a right-hand side gives an unknown eigenvalue while preserving the guarantees of the enclosing family.
+
+A complete orthonormal family resolves the identity. Weight each projector by its energy to reconstruct the Hamiltonian. The sum infers its domain from the family and stays symbolic until you call `simplify`.
+
+```@example guide-states
+spectral = sum(ε * u * u', n)
+@assert simplify(spectral) == H # hide
+spectral
+```
+
+A [restricted sum](sums.md) covers only the selected labels. Distinct labels with equal energies still contribute separate projectors. See how a weak interaction can split such a pair in [effective Hamiltonians](effective.md).

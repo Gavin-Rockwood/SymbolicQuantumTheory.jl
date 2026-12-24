@@ -199,6 +199,11 @@ function native_pairing(left, right, system, pairing, relations)
         end
     end
 
+    return related_quantum_scalar(native_pairing_subject(left, right, system, pairing, relations), relations)
+end
+
+function native_pairing_subject(left, right, system, pairing, relations)
+    field = pairing.field
     # Same immutable application data as the explicit realization, with a
     # pairing description in place of its core map.
     signature = native_field_kind(field) === :real ?
@@ -206,8 +211,7 @@ function native_pairing(left, right, system, pairing, relations)
         Signature((system, system); field, conjugate_linear=(1,), linear=(2,))
     pairing_atom = prepared_canonical_atom(inner_product, pairing_arguments(system, pairing),
                                            Maps(system × system, field), signature)
-    result = native_application(pairing_atom, (left, right), relations)
-    return related_quantum_scalar(result, relations)
+    return native_application(pairing_atom, (left, right), relations)
 end
 
 function native_local_scalar_product(expr, relations)

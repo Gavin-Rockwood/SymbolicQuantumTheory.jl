@@ -97,16 +97,9 @@ function reduce_zero_operator_function(expr, scope, relations)
     return retain_joint_scope(operator_function_identity(operand), scope)
 end
 
-function reduce_operator_function(expr, scope, relations, values, remaining)
-    expr.method === identity && return nothing
-    expr.method === (^) && return nothing
+function operator_function_step(expr, scope, relations, values, remaining)
     is_taylor_operator_function(expr.method) && return reduce_zero_operator_function(expr, scope, relations)
 
-    for (i, child) in pairs(expr.arguments)
-        candidate = reduce_operator_function(child, scope, relations, values, remaining)
-        candidate === nothing && continue
-        return quantum_rebuild(expr.method, Base.setindex(expr.arguments, candidate, i))
-    end
     expr.method === (*) || return nothing
 
     terms = expr.arguments
@@ -136,29 +129,4 @@ function reduce_operator_function(expr, scope, relations, values, remaining)
         same_joint_endpoints(expr, candidate) && return candidate
     end
     return reduce_exponential_conjugation(expr, scope, relations, remaining)
-end
-
-function reduce_opaque_function_coefficients(expr, relations)
-    if expr.method === identity
-        value = only(expr.arguments)
-        value isa Number || return expr
-        reduced = reduce_exact_scalar(value, relations)
-        return isequal(value, reduced) ? expr : CanonicalExpr(reduced)
-    end
-    operands = map(term -> reduce_opaque_function_coefficients(term, relations), expr.arguments)
-    reduced = isequal(expr.arguments, operands) ? expr : quantum_rebuild(expr.method, operands)
-    reduced.method === (*) || return reduced
-    candidate = quantum_product_coefficients(reduced, relations; preserve_guards=true)
-    return same_joint_endpoints(reduced, candidate) ? candidate : reduced
-end
-
-function simplify_operator_functions(expr, scope, relations, remaining, values)
-    result = expr
-    while contains_operator_function(result)
-        candidate = reduce_operator_function(result, scope, relations, values, remaining)
-        candidate === nothing && return result
-        spend_joint_step!(remaining)
-        result = candidate
-    end
-    return result
 end

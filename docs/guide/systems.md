@@ -30,6 +30,29 @@ both
 
 A ket or bra in an operator application must supply every system on which the operator acts. Supply both factors together, as in `numbers * ψ`. The expression `numbers * q1.charge(2)` raises a dimension mismatch because the second system is missing.
 
+## Project product states and correlated sums
+
+The product `(a0 + a1) * (b0 + b1)` offers two charge choices on each system. The sum `a0 * b0 + a1 * b1` correlates the choices. Project both states onto charge zero on the first system and charge one on the second.
+
+```@example guide-systems
+a0, a1 = q1.charge(0), q1.charge(1)
+b0, b1 = q2.charge(0), q2.charge(1)
+probe = (a0 * b1)'
+
+independent = simplify(probe * (a0 + a1) * (b0 + b1))
+correlated = simplify(probe * (a0 * b0 + a1 * b1))
+@assert independent == 1 && correlated == 0 # hide
+(; independent, correlated)
+```
+
+In the independent product, each system supplies its own overlap. In the correlated sum, each summand has an orthogonal factor. Projecting on the first system alone leaves the second ket of the surviving summand.
+
+```@example guide-systems
+remaining = simplify(a0' * (a0 * b0 + a1 * b1))
+@assert remaining == b0 # hide
+remaining
+```
+
 ## Generate a core map
 
 Choose the result you want before converting an expression.

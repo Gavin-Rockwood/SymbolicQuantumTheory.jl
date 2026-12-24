@@ -71,6 +71,36 @@ function substitution_children(expr, pairs, scalars, inherited, segments)
     return Tuple(children)
 end
 
+# The vacuum coefficient of a lowering path can vanish before a shifted
+# label (n-1 or n-2) becomes invalid. Only short-circuit products of literal
+# weights and declared kets, never a pending operator action.
+function substituted_zero_ket(expr, scalars, scope)
+    states = CanonicalExpr[]
+    for factor in expr.arguments
+        factor.method === identity || return nothing
+        leaf = only(factor.arguments)
+        leaf isa Number && continue
+        leaf isa CanonicalAtom && canonical_role(leaf) isa KetRole &&
+            canonical_label(leaf) isa BasisKetLabel && isempty(leaf.conditions) || return nothing
+        push!(states, factor)
+    end
+    any(states) do state
+        labels = basis_indices(canonical_label(only(state.arguments)))
+        !isequal(substitute_sum_scalars(labels, scalars), labels)
+    end || return nothing
+    vanished = false
+    for factor in expr.arguments
+        leaf = only(factor.arguments)
+        leaf isa Number || continue
+        value = substitute_sum_scalars(leaf, scalars)
+        is_concrete_scalar(value) && !isfinite(value) && return nothing
+        vanished |= !isequal(value, leaf) && iszero(basis_reduce(value))
+    end
+    vanished || return nothing
+    zeros = map(q -> CanonicalExpr(canonical_zero(only(q.arguments).space)), states)
+    return retain_joint_scope(quantum_rebuild(*, zeros), scope)
+end
+
 function substitute_canonical_tree(expr::CanonicalExpr, pairs, scalars, inherited, segments)
     inherited = merge_quantum_algebra(inherited, expr.algebra)
     scope = substitution_scope(inherited, canonical_expression_systems(expr))
@@ -87,6 +117,11 @@ function substitute_canonical_tree(expr::CanonicalExpr, pairs, scalars, inherite
         replaced === atom && scope === expr.algebra && return expr, false
         replaced isa CanonicalExpr && return retain_joint_scope(replaced, scope), true
         return CanonicalExpr(identity, (replaced,), scope), replaced !== atom
+    end
+
+    if method === (*) && !isempty(scalars) && length(scalars) == length(pairs)
+        zero_ket = substituted_zero_ket(expr, scalars, scope)
+        zero_ket === nothing || return zero_ket, true
     end
 
     children = substitution_children(expr, pairs, scalars, inherited, segments)

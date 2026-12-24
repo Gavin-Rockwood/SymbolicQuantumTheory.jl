@@ -17,6 +17,13 @@ using Symbolics: @variables
     T, P = b.a' * c.a, b.a' * c.a'
     link = T + T' - P - P'
 
+    @testset "Collect a signed qubit–coupler interaction" begin
+        interaction = g * T + g * T' - g * P - g * P'
+        @test collect_like_coefficients(interaction) == g * link
+        @test expand(interaction; group_coefficients=true) == g * link
+        @test expand(g * link) == interaction
+    end
+
     @testset "Complete words, scope and exact weights" begin
         @test coefficient(2 * T + 3 * c.a * b.a', T) == 5
         @test coefficient(3 * c.N * T, T) == 0

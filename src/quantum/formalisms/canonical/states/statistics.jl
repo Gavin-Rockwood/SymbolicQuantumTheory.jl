@@ -12,25 +12,21 @@ function purity(ρ::CanonicalExpr; relations::Relations=Relations(), max_terms::
     relations = quantum_rewrite_relations(square, relations)
     trace = tr(square; relations, max_terms)
     trace isa HeldTrace || return trace
-    if max_terms > 0
-        boundaries = quantum_endpoint_data(square).inputs
-        direct = contract_quantum_trace(square, boundaries, (), relations, max_terms; distribute=true)
-        direct === nothing || return trace_checked_result(square, direct, relations)
-    end
-    return simplify(trace, relations; max_terms)
+    context = trace_simplification_context(square, relations, max_terms)
+    return simplify_held_trace(trace, relations, max_terms, context; distribute=max_terms > 0)
 end
 
 finite_spectral_number(x) = x isa Number && is_concrete_scalar(x) && isfinite(x)
 
-function spectral_coefficient(term, relations)
+function spectral_coefficient(term, relations, context)
     scalars, factors = term.method === (*) ? partition_trace_factors(term.arguments) : ((), (term,))
     isempty(factors) && return nothing, term
     weight = isempty(scalars) ? 1 : trace_scalar_value(
-        retain_joint_scope(foldl(*, scalars), term.algebra), relations)
+        retain_joint_scope(foldl(*, scalars), term.algebra), relations, context)
     return weight, retain_joint_scope(quantum_rebuild(*, factors), term.algebra)
 end
 
-function projector_summands(A, relations, max_terms)
+function projector_summands(A, relations, max_terms, context)
     terms = Tuple{Number,CanonicalExpr}[]
     function collect_summands(term, coefficient)
         term = retain_joint_scope(term, A.algebra)
@@ -39,7 +35,7 @@ function projector_summands(A, relations, max_terms)
         elseif term.method === (-)
             return collect_summands(only(term.arguments), -coefficient)
         end
-        scale, word = spectral_coefficient(term, relations)
+        scale, word = spectral_coefficient(term, relations, context)
         finite_spectral_number(scale) || return false
         if word.method === (+)
             return collect_summands(word, coefficient * scale)
@@ -51,10 +47,10 @@ function projector_summands(A, relations, max_terms)
     return collect_summands(A, 1) ? terms : nothing
 end
 
-function orthogonal_projector_weights(A, boundaries, relations, max_terms)
+function orthogonal_projector_weights(A, boundaries, relations, max_terms, context)
     state = quantum_dyad_state(A, relations)
     state !== nothing && permitted(state, Normalized(), relations) && return [1]
-    terms = projector_summands(A, relations, max_terms)
+    terms = projector_summands(A, relations, max_terms, context)
     terms === nothing && return nothing
     states = CanonicalExpr[]
     weights = Real[]
@@ -64,14 +60,15 @@ function orthogonal_projector_weights(A, boundaries, relations, max_terms)
         parts === nothing && return nothing
         ket, bra = parts
         for previous in states
-            overlap = trace_scalar_value(bra * previous, relations)
+            overlap = trace_scalar_value(bra * previous, relations, context)
             finite_spectral_number(overlap) && iszero(overlap) || return nothing
-            reverse_overlap = trace_scalar_value(lazy_quantum_adjoint(previous) * ket, relations)
+            reverse_overlap = trace_scalar_value(lazy_quantum_adjoint(previous) * ket, relations, context)
             finite_spectral_number(reverse_overlap) && iszero(reverse_overlap) || return nothing
         end
         dual = lazy_quantum_adjoint(ket)
-        isequal(dual, bra) || isequal(simplify(dual, relations), simplify(bra, relations)) || return nothing
-        norm_sq = trace_rank_one(projector, relations)
+        isequal(dual, bra) || isequal(simplify_trace_expression(dual, relations, context),
+                                      simplify_trace_expression(bra, relations, context)) || return nothing
+        norm_sq = trace_rank_one(projector, relations, context)
         finite_spectral_number(weight) && finite_spectral_number(norm_sq) || return nothing
         value = weight * norm_sq
         isreal(value) && isfinite(value) || return nothing
@@ -150,7 +147,8 @@ function entropy(ρ::CanonicalExpr; base=2, basis=nothing, relations::Relations=
     relations = quantum_rewrite_relations(ρ, relations)
     boundaries = validate_quantum_trace(ρ, relations)
     weights = if basis === nothing
-        weight, word = spectral_coefficient(ρ, relations)
+        context = trace_simplification_context(ρ, relations, max_terms)
+        weight, word = spectral_coefficient(ρ, relations, context)
         if finite_spectral_number(weight) && quantum_identity_operand(word)
             dimensions = map(boundary -> trace_dimension(boundary, ρ.algebra, relations, 0), boundaries)
             all(d -> d !== nothing && d > 0, dimensions) ||
@@ -163,7 +161,7 @@ function entropy(ρ::CanonicalExpr; base=2, basis=nothing, relations::Relations=
                 throw(ArgumentError("a density operator requires trace one"))
             return -(real(weight) * dimension) * log(real(weight)) / log(base)
         end
-        values = orthogonal_projector_weights(ρ, boundaries, relations, max_terms)
+        values = orthogonal_projector_weights(ρ, boundaries, relations, max_terms, context)
         values === nothing &&
             throw(ArgumentError("the spectrum is unresolved; supply a complete finite orthonormal basis"))
         values

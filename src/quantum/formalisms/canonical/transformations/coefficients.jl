@@ -94,6 +94,56 @@ function collect_coefficients(expr::CanonicalExpr, relations::Relations=Relation
     end
 end
 
+"""
+    collect_like_coefficients(expr, [relations])
+
+Factor identical scalar weights, up to sign, from top-level words.
+The first occurrence determines each group's position and overall sign.
+For example, `g*A + h*C - g*B` becomes `g*(A - B) + h*C`. Leave scalar
+summands, zero and unit weights, and the order of each product unchanged.
+Use [`collect_coefficients`](@ref) first to combine repeated words.
+"""
+function collect_like_coefficients(expr::CanonicalExpr, relations::Relations=Relations())
+    expr.method === (+) || return expr
+    return ordered_transformation(expr, relations, checked_collection) do
+        words = Vector{CanonicalExpr}[]
+        groups = Dict{Number,Vector{Int}}()
+        for (index, term) in pairs(expr.arguments)
+            weight, word = ordered_weight_and_word(term, relations)
+            push!(words, word)
+            isempty(word) && continue
+            weight isa Number || continue
+            (iszero(weight) || isone(weight) || isequal(weight, -1)) && continue
+            is_concrete_scalar(weight) && !isfinite(weight) && continue
+            any(quantum_zero_syntax, word) && continue
+            # A negative index marks the opposite sign without changing the
+            # stored weight or expanding a symbolic scalar.
+            if haskey(groups, weight)
+                push!(groups[weight], index)
+            elseif !(weight isa Unsigned) && haskey(groups, -weight)
+                push!(groups[-weight], -index)
+            else
+                groups[weight] = [index]
+            end
+        end
+        keep = trues(length(words))
+        result = collect(CanonicalExpr, expr.arguments)
+        for (weight, indices) in groups
+            length(indices) > 1 || continue
+            first_index = first(indices)
+            bodies = map(indices) do i
+                body = quantum_rebuild(*, words[abs(i)])
+                return i < 0 ? -body : body
+            end
+            result[first_index] = weight * ordered_sum(bodies, expr.algebra)
+            for i in Iterators.drop(indices, 1)
+                keep[abs(i)] = false
+            end
+        end
+        return all(keep) ? nothing : ordered_sum(result[keep], expr.algebra)
+    end
+end
+
 function common_ordered_factors(words, from_left)
     reference = first(words)
     count = 0

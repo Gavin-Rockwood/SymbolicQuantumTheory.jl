@@ -68,6 +68,6 @@ Start with a single system, then combine systems and choose how to calculate wit
 
 - [Change Hamiltonian frames](frames.md) applies a unitary and its time derivative, then compares two series expansions.
 - [Rotating frames and frequency cutoffs](rotating.md) tracks shifted frequencies and shows how a cutoff selects terms.
-- [Schrieffer–Wolff transformations](effective.md) traces virtual transitions and shows how to choose a solver for an effective Hamiltonian.
+- [Effective Hamiltonians](effective.md) compares Schrieffer–Wolff transformations with perturbation theory for isolated and resonant states.
 
 For a complete physical calculation, start with [qubit measurement](../examples/qubit.md) or [the oscillator vacuum](../examples/oscillator.md). For the mathematical objects used in the calculations, see the [Core guide](../core/index.md).

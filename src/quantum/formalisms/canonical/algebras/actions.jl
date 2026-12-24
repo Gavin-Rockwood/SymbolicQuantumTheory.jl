@@ -61,12 +61,16 @@ end
 function exact_basis_ket_labels(value, rule)
     value isa CanonicalExpr && value.method === identity || return nothing
     map = only(value.arguments)
-    map isa CanonicalLeaf && map.method === identity && canonical_role(map) isa KetRole ||
+    map isa CanonicalLeaf && canonical_role(map) isa KetRole ||
         return nothing
     isequal(codomain(map), rule.space) || return nothing
+    if rule.family isa NamedEigenstate
+        return isequal(value, rule.family.state) ? () : nothing
+    end
     label = canonical_label(map)
     label isa BasisKetLabel || return nothing
     labels = basis_indices(label)
+    rule isa BasisActionRule && rule.eigen && !eigen_law_applies(rule.build, labels) && return nothing
     matches = try
         basis_ket_matches(rule.family, map, value, labels)
     catch error
@@ -173,6 +177,7 @@ function quantum_rule_candidate(value, rule::BasisActionRule, relations, cache)
     end
     result = basis_action_result(rule, labels, last(value.arguments), cache, relations)
     result === nothing && return nothing
+    rule.operator === nothing && (result = related_quantum_scalar(result, relations))
     symbolic_basis_action(rule) && return symbolic_basis_action_candidate(value, result, relations)
     return quantum_rule_candidate(value, value => result, relations)
 end
@@ -294,6 +299,8 @@ function core_basis_candidate(value, rule, operator_map)
     value isa Union{Point,Map} && value.method === evaluate || return nothing
     map, input = value.arguments
     if rule.operator !== nothing
+        # Standalone composite laws are lowered only on explicit Core use.
+        operator_map === nothing && (operator_map = generate_map(rule.operator))
         isequal(map, operator_map) || return nothing
         ket = lowered_basis_ket(input)
         return ket === nothing ? nothing : rule.operator * ket
@@ -352,7 +359,13 @@ function lower_quantum_action_rule(rule::BasisActionRule, space)
     space === nothing || isequal(space, rule.space) ||
         throw(DimensionMismatch("basis rules require the quantum algebra's system"))
     symbolic_basis_action(rule) && return nothing, nothing
-    operator_map = rule.operator === nothing ? nothing : generate_map(rule.operator)
+    operator_map = if rule.operator === nothing
+        nothing
+    elseif rule.build isa StandaloneEigenvalue
+        quantum_leaf(rule.operator)
+    else
+        generate_map(rule.operator)
+    end
     direct_match = (value, relations) ->
         lower_basis_match(rule, core_basis_candidate(value, rule, operator_map), value, false, relations)
     lifted_match = (value, relations) ->
@@ -367,7 +380,7 @@ basis_rule_matcher(rule, matcher) = rule.eigen ? ScopedParametricMatcher(matcher
 function quantum_rule_candidate(value, action::BoundParametricBasisAction, relations, cache)
     value.method === (*) && length(value.arguments) == 2 || return nothing
     operator, state = value.arguments
-    bindings = bind_operator_pattern((;), action.rule.pattern, operator, value.algebra)
+    bindings = bind_operator_pattern((;), action.rule.pattern, operator, value.algebra, relations)
     bindings === nothing && return nothing
     labels = basis_ket_labels(retain_joint_scope(state, value.algebra), action)
     labels === nothing && return nothing

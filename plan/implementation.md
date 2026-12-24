@@ -1,11 +1,24 @@
 # Implementation plan for SymbolicQuantumTheory.jl
 
-## Next task
+## Canonical simplifier
 
-- [ ] **Group operators that share a scalar coefficient.** Start with the
-  [coupler Hamiltonian](../demos/two_qubit_one_coupler.ipynb). A single
-  qubit–coupler interaction should read as `g * (X + X' - P - P')` even
-  when the expression for `g` is long. See the [design and checks](quantum/roadmap.md#shared-scalar-coefficients).
+- [x] **Canonical simplifier, stages 0–2.** The shared context and rule
+  scheduler handle [both review examples](quantum/simplifier_rebuild.md#findings)
+  in one call. See the [implementation record](quantum/simplifier_implementation.md#implementation-record).
+- [x] **Contract before expansion.** The
+  [stage 3 traversal](quantum/simplifier_implementation.md#stage-3-implementation)
+  reduces independent sums separately and preserves correlations within each summand.
+- [x] **Scoped actions and traces.** [Stage 4](quantum/simplifier_implementation.md#stage-4-implementation)
+  checks local rule premises and streams trace components.
+- [x] **Retire superseded helpers.** [Stage 5](quantum/simplifier_implementation.md#stage-5-implementation)
+  removes the old walkers and verifies the [public API and performance](quantum/simplifier_implementation.md#stage-5-verification).
+
+## Next many-body feature
+
+- [ ] **Many-body sectors and occupation cutoffs.** Start with the
+  [F2 checks](quantum/roadmap.md#f-many-body-systems). Verify the
+  commutator on the highest retained oscillator state and keep exact
+  mode algebra independent of any matrix truncation.
 
 ## Working conventions
 
@@ -30,7 +43,9 @@ for ordinary states and operators. The [canonical runtime](../src/quantum/formal
 supplies local evidence for simplification and validation.
 [Many-body modes and lattices](quantum/roadmap.md#f-many-body-systems)
 now support sparse occupation states and held sums over site indices.
-After coefficient grouping, separate exact modes from finite occupation cutoffs.
+The [coupler Hamiltonian](../demos/two_qubit_one_coupler.ipynb) uses
+[shared coefficients](quantum/roadmap.md#shared-scalar-coefficients)
+to show each interaction strength once.
 Defer the proposed field theory tests in the
 [expression migration](quantum/expression_runtime.md#delivery-order).
 
@@ -61,6 +76,10 @@ define the mathematical behavior. The file layout and test organization
 below are proposals. The checkboxes describe work to verify during implementation.
 
 ## Rebuild status
+
+The [E5 implementation plan](quantum/perturbation_implementation.md)
+records how indexed eigenstates, spectral sums and degenerate perturbation
+theory were implemented and checked.
 
 Phases 1–7, [map algebras](#map-algebras), the [quantum wrapper](#quantum-algebras),
 algebraic tensor products, [joint symbolic expressions](#tensor-products-and-local-actions),

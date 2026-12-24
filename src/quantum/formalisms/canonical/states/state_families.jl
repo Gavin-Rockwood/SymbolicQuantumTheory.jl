@@ -20,16 +20,16 @@ function standalone_family(name, space, domain, namespace, schema; kind, normali
     return standalone_family(reference, space, domain; normalized, orthonormal, pairing)
 end
 
-function standalone_family(reference::BasisFamilyReference, space, domain; normalized, orthonormal, pairing)
+function standalone_family(reference::BasisFamilyReference, space, domain;
+                           normalized, orthonormal, pairing, completeness=false)
     if orthonormal
         check_family_domain(space, domain)
-        dimension, size = basis_known_dimension(space), basis_domain_size(domain)
-        dimension !== nothing && size !== nothing && size > dimension &&
-            throw(ArgumentError("an orthonormal family cannot have more members than the Hilbert space dimension"))
+        check_basis_size(space, (domain,); complete=completeness)
     end
     check_label = StandaloneFamilyCheck(space, reference.name, domain, orthonormal)
     return DeclaredBasisFamily(check_label, reference, space;
-                               kind=reference.kind, normalized, orthonormal, pairing)
+                               kind=reference.kind, normalized, orthonormal, pairing, completeness,
+                               index_domains=(; n=domain))
 end
 
 function bind_standalone_family(name, space, family, actions)
@@ -55,37 +55,48 @@ end
 
 function eigen_operator(operator::CanonicalExpr)
     raw = strip_quantum_scope(operator)
-    map = interpret_canonical(raw, Relations()).value
-    map isa CanonicalLeaf || throw(ArgumentError("an eigenvalue law needs a canonical operator"))
-    role = canonical_role(map)
-    role isa OperatorRole && !has_restricted_domain(map) && isempty(domain_conditions(map)) ||
+    single_system_operator_endpoints(raw) && full_quantum_operator_domain(raw) &&
+        isempty(joint_domain_conditions(raw, Relations())) ||
         throw(ArgumentError("an eigenvalue law needs an operator defined on the full Hilbert space"))
-    return raw, map, role
+    role = canonical_role(quantum_path_space(raw, Relations()))
+    role isa OperatorRole || throw(ArgumentError("an eigenvalue law needs a canonical operator"))
+    return raw, something(quantum_leaf(raw), raw), role
 end
+
+# A named eigenket uses the same action machinery with no free labels.
+struct NamedEigenstate
+    state::CanonicalExpr
+end
+(family::NamedEigenstate)() = family.state
 
 struct StandaloneEigenvalue{F}
     callback::F
     selfadjoint::Bool
 end
 
-(eigen::StandaloneEigenvalue)(label) = checked_eigenvalue(eigen.callback(label), eigen.selfadjoint)
+(eigen::StandaloneEigenvalue)(labels...) = checked_eigenvalue(eigen.callback(labels...), eigen.selfadjoint)
 
 """
-    EigenFamily(name, operator, domain, eigenvalue; normalized=false, orthonormal=false)
+    EigenFamily(name, operator, domain, [value]; normalized=false,
+                orthonormal=false, completeness=false)
 
-Declare a callable family of nonzero eigenkets for a canonical operator.
-`eigenvalue(label)` supplies the scalar for the selected member. Use
-`with_family` to install the law alongside an existing algebra's rules.
+Declare a callable family of nonzero eigenkets. Supply `value(label)` for
+a known energy law or omit it for a symbolic eigenvalue. By default no
+overlap or span law is assumed. A complete orthonormal family permits
+simplifying its full resolution of the identity without enumeration.
+Use `with_family` to install a named member on a new algebra instance.
 """
-function EigenFamily(name::Symbol, operator::CanonicalExpr, domain, eigenvalue;
-                     normalized::Bool=false, orthonormal::Bool=false,
+function EigenFamily(name::Symbol, operator::CanonicalExpr, domain, eigenvalue=nothing;
+                     normalized::Bool=false, orthonormal::Bool=false, completeness::Bool=false,
                      namespace=@__MODULE__, schema=nothing)
     raw, map, role = eigen_operator(operator)
     selfadjoint = permitted(map, SelfAdjoint(role.pairing), Relations())
-    family = standalone_family(name, role.system, domain, namespace, schema;
-                               kind=:eigenfamily, normalized, orthonormal, pairing=role.pairing)
-    eigen = StandaloneEigenvalue(eigenvalue, selfadjoint)
-    return bind_standalone_family(name, role.system, family, ((raw, eigen, true),))
+    key = schema === nothing ? basis_domain_key(domain) : (:explicit, schema)
+    reference = eigen_reference(name, operator, (key,), namespace)
+    family = standalone_family(reference, role.system, domain;
+                               normalized, orthonormal, pairing=role.pairing, completeness)
+    callback = eigenvalue === nothing ? inferred_eigenvalue(raw, reference; selfadjoint) : eigenvalue
+    return bind_eigenfamily(family, operator, StandaloneEigenvalue(callback, selfadjoint))
 end
 
 function with_state_rules(algebra::QAlgebra, space, actions;
@@ -115,11 +126,15 @@ function rebuild_standalone_family(algebra, family, operator_name, eigen)
     if operator_name !== nothing
         raw, map, role = eigen_operator(getproperty(algebra, operator_name))
         pairing = role.pairing
-        callback = StandaloneEigenvalue(eigen.callback, permitted(map, SelfAdjoint(pairing), Relations()))
+        selfadjoint = permitted(map, SelfAdjoint(pairing), Relations())
+        original = eigen.callback isa InferredEigenvalue ?
+                   inferred_eigenvalue(raw, family.reference; selfadjoint) : eigen.callback
+        callback = StandaloneEigenvalue(original, selfadjoint)
         actions = ((raw, callback, true),)
     end
     rebuilt = standalone_family(family.reference, algebra.space, family.check_labels.domain;
-                               normalized=family.normalized, orthonormal=family.orthonormal, pairing)
+                               normalized=family.normalized, orthonormal=family.orthonormal, pairing,
+                               completeness=family.completeness)
     return bind_standalone_family(family.reference.name, algebra.space, rebuilt, actions)
 end
 
@@ -160,16 +175,36 @@ function with_family(algebra::QAlgebra{CanonicalQuantumMechanics}, member::Bound
 end
 
 """
-    eigenket(name, operator, value; normalized=false, properties=())
+    eigenket(name, operator, [value]; normalized=false, properties=())
+    eigenket(name, operator, [value]; index, orthonormal=true, completeness=true)
     eigenket(state, operator, value)
 
-Declare a nonzero named eigenket or attach an eigenvalue to an existing ket
-with nonzero evidence. The returned ket carries the eigenvalue rule.
+Declare a nonzero eigenket. Omit `value` to infer a symbolic scalar, or
+supply the eigenvalue explicitly. An unindexed ket need not be normalized.
+An existing ket must have nonzero evidence.
+
+With a label or tuple of labels, declare a member of a discrete family.
+Set `orthonormal=false` to leave its overlaps unspecified, or
+`completeness=false` when it need not span the full space. Members share
+a family by name, operator, scope, namespace and number of labels.
+The label set is abstract. Use [`EigenFamily`](@ref) to declare a range.
 """
-function eigenket(name::Symbol, operator::CanonicalExpr, value;
-                  normalized::Bool=false, properties::Tuple{Vararg{Property}}=())
+function eigenket(name::Symbol, operator::CanonicalExpr, value=nothing;
+                  index=nothing, orthonormal::Bool=index !== nothing, completeness::Bool=index !== nothing,
+                  normalized::Bool=false, properties::Tuple{Vararg{Property}}=(), namespace=@__MODULE__)
     law = eigen_operator(operator)
     role = last(law)
+    if index !== nothing
+        isempty(properties) || throw(ArgumentError("properties apply to unindexed eigenkets"))
+        return indexed_eigenket(name, operator, value, index, law;
+                                normalized, orthonormal, completeness, namespace)
+    end
+    !orthonormal && !completeness || throw(ArgumentError("family declarations require an index"))
+    if value === nothing
+        reference = eigen_reference(name, operator, (), namespace)
+        selfadjoint = permitted(law[2], SelfAdjoint(role.pairing), Relations())
+        value = inferred_eigenvalue(law[1], reference; selfadjoint)()
+    end
     declarations = normalized ? (properties..., Nonzero(), Normalized()) : (properties..., Nonzero())
     state = ket(name, role.system; pairing=role.pairing, properties=declarations)
     return bind_eigenket(state, operator.algebra, value, law)
@@ -181,7 +216,8 @@ eigenket(state::CanonicalExpr, operator::CanonicalExpr, value) =
 function bind_eigenket(state, operator_scope, value, law)
     raw_operator, operator_map, role = law
     raw_state = strip_quantum_scope(state)
-    state_map = interpret_canonical(raw_state, Relations()).value
+    state_map = quantum_leaf(raw_state)
+    state_map === nothing && (state_map = interpret_canonical(raw_state, Relations()).value)
     ket_role = state_map isa CanonicalLeaf ? canonical_role(state_map) : nothing
     ket_role isa KetRole || throw(ArgumentError("an eigenket needs a canonical ket"))
     isequal(ket_role.system, role.system) && isequal(ket_role.pairing, role.pairing) ||
@@ -200,11 +236,18 @@ function bind_eigenket(state, operator_scope, value, law)
             throw(ArgumentError("an existing eigenket needs evidence that it is nonzero"))
     end
 
-    eigenvalue = checked_eigenvalue(value, permitted(operator_map, SelfAdjoint(role.pairing), Relations()))
-    rhs = is_additive_zero(eigenvalue) ? 0 : eigenvalue * raw_state
-    actions = (raw_operator * raw_state => rhs,)
+    selfadjoint = permitted(operator_map, SelfAdjoint(role.pairing), Relations())
+    eigenvalue = checked_eigenvalue(value, selfadjoint)
+    actions = if raw_state.method === identity
+        eigen = StandaloneEigenvalue(() -> eigenvalue, selfadjoint)
+        (BasisActionRule(role.system, NamedEigenstate(raw_state), raw_operator, eigen, true),)
+    else
+        rhs = is_additive_zero(eigenvalue) ? 0 : eigenvalue * raw_state
+        (raw_operator * raw_state => rhs,)
+    end
     scope = merge_quantum_algebra(state.algebra, operator_scope)
     scope = quantum_algebra_for(scope, role.system)
-    algebra = scope === nothing ? QAlgebra(role.system; actions) : with_state_rules(scope, role.system, actions)
+    key = (raw_operator, raw_state)
+    algebra = extend_eigen_declaration(scope, role.system, (; key, family=nothing, actions, law=eigenvalue))
     return bind_algebra(raw_state, algebra)
 end

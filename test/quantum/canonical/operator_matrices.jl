@@ -59,6 +59,11 @@ using Symbolics: Symbolics, @variables
     reversed = operator_matrix(joint, (q2.z, q1.z))
     @test forward == kron(Mx, Mz)
     @test operator_matrix(q1.X, (q1.z, q2.z)) == kron(Mx, Matrix{Int}(I, 2, 2))
+    shared = (1 // 3) * q1.X + (1 // 3) * q2.Z - (1 // 3) * joint
+    grouped = collect_like_coefficients(shared)
+    @test grouped == (1 // 3) * (q1.X + q2.Z - joint)
+    @test domain(grouped) == codomain(grouped) == Set((q1.space, q2.space))
+    @test operator_matrix(grouped, (q1.z, q2.z)) == operator_matrix(shared, (q1.z, q2.z))
     @test reversed == kron(Mz, Mx)
     @test reversed == forward[[1, 3, 2, 4], [1, 3, 2, 4]]
     @test operator_matrix(joint, (q1.z, q2.z); labels=([1, 0], 0:0)) == forward[[3, 1], [3, 1]]

@@ -22,6 +22,16 @@ end
 function unit_modulus(value, relations)
     isempty(domain_conditions(value, relations)) || return false
     if value isa Number && is_concrete_scalar(value)
+        # Squaring a machine integer can wrap and a rational can overflow,
+        # even when all components fit in their original representation.
+        if value isa Union{Integer,Rational}
+            return isone(value) || value == -1
+        elseif value isa Complex{<:Integer}
+            return iszero(real(value)) ? isone(imag(value)) || imag(value) == -1 :
+                   iszero(imag(value)) && (isone(real(value)) || real(value) == -1)
+        elseif value isa Complex{<:Rational}
+            return isone(abs2(big(value)))
+        end
         return isone(abs2(value))
     end
     return permitted(value, UnitModulus(), relations)
@@ -57,13 +67,17 @@ function quantum_product_coefficients(expr, relations; preserve_guards=false)
         if number === nothing
             push!(factors, term)
         else
-            coefficient = coefficient * number
+            coefficient = contraction_arithmetic(*, coefficient, number)
+            coefficient === nothing && return expr
         end
     end
-    coefficient = reduce_exact_scalar(coefficient, relations)
     cancel_quantum_phases!(factors, relations)
-    isempty(factors) && return CanonicalExpr(coefficient)
-    isone(coefficient) || pushfirst!(factors, CanonicalExpr(coefficient))
+    if length(factors) == length(expr.arguments) && all(term -> term.method !== (*), factors)
+        return expr
+    end
+    coefficient = reduce_exact_scalar(coefficient, relations)
+    isempty(factors) && return CanonicalExpr(basis_literal(coefficient))
+    isone(coefficient) || pushfirst!(factors, CanonicalExpr(basis_literal(coefficient)))
     return quantum_rebuild(*, factors)
 end
 
@@ -91,13 +105,32 @@ function quantum_product_branch(expr, index, summand)
     return quantum_rebuild(*, Base.setindex(expr.arguments, summand, index))
 end
 
+function eligible_distributive_sum(expr, index)
+    selected = expr.arguments[index]
+    systems = canonical_expression_systems(selected)
+    atomic_kets = true
+    for (position, term) in pairs(expr.arguments)
+        position == index && continue
+        support = canonical_expression_systems(term)
+        any(in(systems), support) && return true
+        isempty(support) && continue
+        atom = quantum_leaf(term)
+        atomic_kets &= atom !== nothing && canonical_role(atom.space) isa KetRole
+    end
+    # A single ket sum with atomic ket spectators has a linear number of
+    # output terms. Keep independent branching factors factored.
+    atomic_kets || return false
+    boundary = quantum_endpoint_data(selected)
+    return isempty(boundary.inputs) && !isempty(boundary.outputs)
+end
+
 function quantum_distribute_action(expr, relations)
     any(term -> term.method in ((+), (-)), expr.arguments) || return nothing
     isempty(domain(expr)) || return nothing
     count(term -> quantum_role(term, relations) !== :scalar, expr.arguments) >= 2 || return nothing
 
     for (index, term) in pairs(expr.arguments)
-        term.method in ((+), (-)) || continue
+        term.method in ((+), (-)) && eligible_distributive_sum(expr, index) || continue
         quantum_role(term, relations) !== :scalar || continue
         if term.method === (-)
             candidate = quantum_product_branch(expr, index, -1 * only(term.arguments))
@@ -117,28 +150,26 @@ function quantum_ket_coefficient(expr, relations)
         coefficients = map(term -> known_quantum_coefficient(term, relations), expr.arguments)
         factors = Tuple(term for (term, number) in zip(expr.arguments, coefficients) if number === nothing)
         numbers = filter(!isnothing, coefficients)
-        isempty(factors) || return prod(numbers; init=1), quantum_rebuild(*, factors)
+        isempty(numbers) && return 1, expr
+        if !isempty(factors)
+            weight = 1
+            for number in numbers
+                weight = contraction_arithmetic(*, weight, number)
+                weight === nothing && return 1, expr
+            end
+            return weight, quantum_rebuild(*, factors)
+        end
     elseif expr.method === (-)
         number, ket = quantum_ket_coefficient(only(expr.arguments), relations)
-        return -number, ket
+        return basis_coordinate(-basis_widen(number)), ket
     end
     return 1, expr
 end
 
-function quantum_collect_kets(expr, relations)
+function quantum_collect_kets(expr, relations; spent=nothing)
     terms = map(term -> quantum_ket_coefficient(term, relations), expr.arguments)
-    for first_index in eachindex(terms), second_index in (first_index + 1):length(terms)
-        left, ket = terms[first_index]
-        right, other = terms[second_index]
-        isequal(ket, other) && quantum_role(ket, relations) === :ket || continue
-        coefficient = reduce_exact_scalar(left + right, relations)
-        combined = iszero(coefficient) ? typed_quantum_rhs(ket, 0, relations) :
-                   isone(coefficient) ? ket : coefficient * ket
-        arguments = Base.setindex(expr.arguments, combined, first_index)
-        candidate = foldl(+, (arguments[1:second_index-1]..., arguments[second_index+1:end]...))
-        checked_quantum_replacement(expr, candidate, relations) && return candidate
-    end
-    return nothing
+    return collect_quantum_sum(expr, terms, relations, checked_quantum_replacement;
+                               kets_only=true, spent)
 end
 
 function quantum_scalar_relation(expr, relations)
@@ -148,9 +179,11 @@ function quantum_scalar_relation(expr, relations)
     for equation in relations.equations
         left, right = equation.left, equation.right
         for (from, to) in ((left, right), (right, left))
-            isequal(expr, from) && to isa CanonicalExpr &&
-                known_quantum_coefficient(to, relations) !== nothing || continue
-            checked_quantum_replacement(expr, to, relations) && return to
+            from isa CanonicalExpr && isequal(expr, from) || continue
+            replacement = to isa Number ? CanonicalExpr(basis_literal(to)) : to
+            replacement isa CanonicalExpr &&
+                known_quantum_coefficient(replacement, relations) !== nothing || continue
+            checked_quantum_replacement(expr, replacement, relations) && return replacement
         end
     end
     return nothing
@@ -162,6 +195,9 @@ function related_quantum_scalar(value, relations)
         left, right = equation.left, equation.right
         isequal(left, value) && right isa Number && return right
         isequal(right, value) && left isa Number && return left
+    end
+    if !isempty(relations.equations) && value isa Point && value.method === delta
+        return simplify_scalar_point(delta, value, relations, 0)
     end
     return value
 end
@@ -248,26 +284,18 @@ function quantum_scalar_value(expr::CanonicalExpr, relations)
     return related_quantum_scalar(result, relations)
 end
 
-function quantum_coefficient_step(expr, relations)
-    expr.method === identity && return nothing
-    for (index, term) in pairs(expr.arguments)
-        result = quantum_scalar_relation(term, relations)
-        result === nothing && (result = quantum_product_reduction(term, relations))
-        result === nothing && (result = quantum_coefficient_step(term, relations))
-        result === nothing && continue
-        candidate = quantum_rebuild(expr.method, Base.setindex(expr.arguments, result, index))
-        checked_quantum_replacement(expr, candidate, relations) && return candidate
-    end
+function quantum_coefficient_at_node(expr, relations;
+                                     preserve_guards=false, distribute=true, collect_kets=true, spent=nothing)
     if expr.method === (*)
         zero_product = quantum_zero_product(expr, relations)
         if zero_product !== nothing && checked_quantum_replacement(expr, zero_product, relations)
             return zero_product
         end
-        candidate = quantum_product_coefficients(expr, relations)
+        candidate = quantum_product_coefficients(expr, relations; preserve_guards)
         checked_quantum_replacement(expr, candidate, relations) && return candidate
         identity_product = quantum_identity_product(expr)
         checked_quantum_replacement(expr, identity_product, relations) && return identity_product
-        distributed = quantum_distribute_action(expr, relations)
+        distributed = distribute ? quantum_distribute_action(expr, relations) : nothing
         distributed === nothing || return distributed
     elseif expr.method === (+)
         coefficients = map(term -> known_quantum_coefficient(term, relations), expr.arguments)
@@ -282,45 +310,15 @@ function quantum_coefficient_step(expr, relations)
             candidate = isempty(nonzero_terms) ? first(expr.arguments) : foldl(+, nonzero_terms)
             checked_quantum_replacement(expr, candidate, relations) && return candidate
         end
-        combined = quantum_collect_kets(expr, relations)
-        combined === nothing || return combined
+        if collect_kets
+            combined = quantum_collect_kets(expr, relations; spent)
+            combined === nothing || return combined
+        end
     elseif expr.method === adjoint
         candidate = quantum_adjoint_step(expr, relations)
         candidate === nothing || return candidate
     end
     return nothing
-end
-
-function quantum_algebra_step(expr, algebra, relations, basis_cache=nothing)
-    rules = algebra === nothing ? nothing : prepared_quantum_rules(algebra)
-    if rules !== nothing
-        result = quantum_rule_step(expr, rules.commutators, relations; basis_cache)
-        result === nothing || return result
-        result = quantum_rule_step(expr, rules.actions, relations; rightmost=true, basis_cache)
-        result === nothing || return result
-        if !isempty(algebra.identities)
-            result = quantum_identity_step(expr, algebra, relations)
-            result === nothing || return result
-        end
-    end
-    result = quantum_scalar_relation(expr, relations)
-    result === nothing || return result
-    result = quantum_product_reduction(expr, relations)
-    result === nothing || return result
-    result = quantum_coefficient_step(expr, relations)
-    result === nothing || return result
-    return rules === nothing ? nothing : quantum_rule_step(expr, rules.products, relations; basis_cache)
-end
-
-function resolve_scoped_formal_adjoints(expr, algebra)
-    expr.method === identity && return expr
-    arguments = map(term -> resolve_scoped_formal_adjoints(term, algebra), expr.arguments)
-    replacement = expr.method === adjoint ? declared_formal_adjoint(only(arguments), algebra) : nothing
-    if replacement === nothing
-        arguments === expr.arguments && return expr
-        replacement = quantum_rebuild(expr.method, arguments)
-    end
-    return expr.algebra === nothing ? replacement : bind_algebra(replacement, algebra)
 end
 
 function declared_symbolic_operator(expr, algebra)
@@ -364,107 +362,4 @@ function formal_operator_product(expr, scope, relations)
         same_joint_endpoints(reduced, neutral) && return neutral
     end
     return reduced
-end
-
-function formal_word_needs_rules(scope, relations)
-    empty_quantum_relations(relations) || return true
-    return any(quantum_bindings(scope)) do algebra
-        rules = prepared_quantum_rules(algebra)
-        !isempty(rules.products) || any(rule -> !rule.formal, rules.commutators) || !isempty(algebra.adjoints) ||
-            any(rule -> !(rule isa Union{BasisActionRule,BasisOverlapRule,SpectralOverlapRule,
-                                         BoundParametricBasisAction}),
-                rules.actions) ||
-            any(algebra.identities) do identity
-                lhs = identity.left
-                lhs.method !== Base.identity || !(only(lhs.arguments) isa CanonicalLeaf) ||
-                    !(canonical_role(only(lhs.arguments).space) isa KetRole)
-            end
-    end
-end
-
-function simplify_formal_operator_word(expr, scope, relations, remaining, use_rules)
-    expr.method === identity && return expr
-    if expr.method in ((+), (*), (^))
-        for algebra in quantum_bindings(scope), rule in prepared_quantum_rules(algebra).commutators
-            rule.formal || continue
-            width = quantum_rule_width(rule, expr.method)
-            width > 0 || continue
-            reduced = quantum_rule_candidate(expr, rule, relations)
-            if reduced === nothing && length(expr.arguments) > width
-                check = (before, after, rels) ->
-                    checked_formal_operator_replacement(before, after, scope, rels)
-                reduced = quantum_span_step(expr, (rule,), relations, false; check)
-            end
-            reduced === nothing && continue
-            spend_joint_step!(remaining)
-            scoped = retain_joint_scope(reduced, scope)
-            return simplify_formal_operator_word(scoped, scope, relations, remaining, use_rules)
-        end
-    end
-    # Ordinary subwords still use the registered canonical rules. A declared
-    # formal adjoint, on the other hand, needs no full-space realization.
-    if use_rules && !contains_symbolic_operator_adjoint(expr)
-        return as_quantum_expression(simplify_quantum(expr, scope, relations, remaining))
-    end
-    operands = map(expr.arguments) do term
-        simplify_formal_operator_word(term, scope, relations, remaining, use_rules)
-    end
-    rebuilt = isequal(expr.arguments, operands) ? expr : quantum_rebuild(expr.method, operands)
-    current = checked_formal_operator_replacement(expr, rebuilt, scope, relations) ? rebuilt : expr
-    candidate = if current.method === (*)
-        formal_operator_product(current, scope, relations)
-    elseif current.method === (+)
-        nonzero = filter(current.arguments) do term
-            term.method !== identity || !is_additive_zero(only(term.arguments))
-        end
-        isempty(nonzero) ? current : ordered_sum(nonzero, current.algebra)
-    else
-        current
-    end
-    checked_formal_operator_replacement(current, candidate, scope, relations) || return current
-    spend_joint_step!(remaining)
-    return candidate
-end
-
-function simplify_local_quantum(expr, algebra, relations, remaining, values=new_basis_cache())
-    merge_quantum_algebra(expr.algebra, algebra)
-    if algebra !== nothing && !isempty(algebra.adjoints)
-        expr = resolve_scoped_formal_adjoints(expr, algebra)
-    end
-    if algebra !== nothing && algebra.space !== nothing
-        check_quantum_system(expr, algebra.space)
-    end
-    if expr.algebra === nothing && algebra !== nothing &&
-       (!isempty(algebra.identities) || !isempty(get(getfield(algebra, :_members), :operator_families, (;))))
-        expr = bind_algebra(expr, algebra)
-    end
-    direct = direct_local_basis_ket(expr, algebra, relations, remaining, values)
-    direct === nothing || return direct
-    expr = simplify_symbolic_basis_actions(expr, algebra, relations, remaining, values)
-    if algebra !== nothing
-        declared_symbolic_operator(expr, algebra) && return expr
-        scaled = scaled_declared_symbolic_operator(expr, algebra, relations, remaining)
-        scaled === nothing || return scaled
-    end
-    joint_domain_conditions(expr, relations)
-    unresolved_operator_adjoint(expr, relations) &&
-        throw(ArgumentError("an operator adjoint requires boundedness or a declared action"))
-    result = expr
-    seen = Set{CanonicalExpr}((result,))
-    while true
-        candidate = quantum_algebra_step(result, algebra, relations, values)
-        candidate === nothing && break
-        candidate in seen && throw(ArgumentError("the quantum algebra rewrite rules enter a cycle"))
-        remaining[] > 0 || throw(ArgumentError("the quantum algebra rewrite step limit was exceeded"))
-        remaining[] -= 1
-        push!(seen, candidate)
-        result = candidate
-    end
-    if quantum_role(result, relations) === :scalar && isempty(joint_domain_conditions(result, relations))
-        value = quantum_scalar_value(result, relations)
-        if algebra === nothing || value isa Number || result.method === identity || !isequal(result, expr)
-            return value
-        end
-    end
-    return retain_joint_scope(result, expr.algebra)
 end

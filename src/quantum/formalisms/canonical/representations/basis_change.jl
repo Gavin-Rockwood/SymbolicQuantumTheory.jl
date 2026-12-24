@@ -55,6 +55,14 @@ function basis_coordinate(value::Rational{BigInt})
 end
 basis_coordinate(value::Complex) = complex(basis_coordinate(real(value)), basis_coordinate(imag(value)))
 
+# Exact arithmetic can produce coefficients too large to narrow to Int.
+# Canonical expressions need immutable leaves, so wrap those symbolically.
+function basis_literal(value)
+    x = basis_coordinate(value)
+    return x isa Union{BigInt,Rational{BigInt}} ? Symbolics.Num(x) : x
+end
+basis_literal(value::Complex) = complex(basis_literal(real(value)), basis_literal(imag(value)))
+
 """
     change_basis(coords, target, source; rows=nothing, cols=nothing)
 

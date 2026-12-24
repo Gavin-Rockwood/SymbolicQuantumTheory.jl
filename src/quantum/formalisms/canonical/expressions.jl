@@ -28,6 +28,14 @@ function expression_metadata(::Type{CanonicalQuantumMechanics}, method, argument
     return systems
 end
 
+# Grouping independent systems for comparison can be expensive. Reordering
+# canonical sums or products preserves their arity, even across systems.
+function Base.isequal(left::CanonicalExpr, right::CanonicalExpr)
+    left === right && return true
+    return left.method === right.method && length(left.arguments) == length(right.arguments) &&
+           isequal(quantum_argument_identity(left), quantum_argument_identity(right))
+end
+
 function quantum_argument_identity(expr::CanonicalExpr)
     systems = canonical_expression_systems(expr)
     if length(systems) > 1 && expr.method in ((+), (*))

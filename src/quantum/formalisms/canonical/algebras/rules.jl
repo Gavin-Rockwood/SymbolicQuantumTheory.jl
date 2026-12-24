@@ -26,15 +26,19 @@ end
 
 formal_adjoint(expr::CanonicalExpr, ::Nothing) = declared_family_selfadjoint(expr)
 
-declared_formal_adjoint(expr::CanonicalExpr, algebra::CanonicalAlgebra) =
-    declared_formal_adjoint(expr, algebra.adjoints, algebra)
+declared_formal_adjoint(expr::CanonicalExpr, algebra::CanonicalAlgebra, relations=Relations()) =
+    declared_formal_adjoint(expr, algebra.adjoints, algebra, relations)
 
-function declared_formal_adjoint(expr::CanonicalExpr, entries::Tuple, scope=expr.algebra)
+function declared_formal_adjoint(expr::CanonicalExpr, entries::Tuple, scope=expr.algebra, relations=Relations())
+    atom = quantum_leaf(expr)
+    if atom !== nothing && canonical_role(atom.space) isa Union{KetRole,BraRole}
+        return nothing
+    end
     for entry in entries
         if entry isa ParametricQuantumAdjoint
-            bindings = bind_operator_pattern((;), entry.pattern, expr, scope)
+            bindings = bind_operator_pattern((;), entry.pattern, expr, scope, relations)
             bindings === nothing && continue
-            return parameterized_rule_rhs(expr, entry.build(bindings), Relations())
+            return parameterized_rule_rhs(expr, entry.build(bindings), relations)
         end
         left, right = entry
         isequal(expr, left) && return right

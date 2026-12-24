@@ -7,6 +7,41 @@ the public API, the flat `QExpr` representation and the
 The [original simplification plan](algebra_simplification.md) describes
 the prepared algebra rules that the fix should reuse.
 
+## One contraction algorithm for canonical expressions
+
+A contraction reduces a term to a weight and the factors still present.
+For four states on one system, the same inner product $c = \langle u,v\rangle$
+occurs in each row.
+
+| Expression | Result | Open endpoints |
+| --- | --- | --- |
+| `u' * v` | `c` | None |
+| `x * u' * v` | `c * x` | Output |
+| `u' * v * y'` | `c * y'` | Input |
+| `x * u' * v * y'` | `c * x * y'` | Input and output |
+
+1. Separate scalar weights from ordered factors. Apply linearity within
+   the rewrite budget. Adjointing a term conjugates its coefficient and
+   reverses its factors. Keep an operator polynomial factored when no
+   contraction requires distribution.
+2. Group factors by system, preserving the order on each system. Consult
+   the prepared actions and overlaps needed by each group. A commutator
+   between two operators has no bearing on a pair of basis states.
+   Local reductions may be reused within a call, with their step costs.
+3. Multiply the weights and restore the surviving factors. A fully
+   contracted term contributes a scalar. An open result keeps its
+   endpoints, including when its coefficient vanishes. Collect matching
+   terms without swapping noncommuting operators.
+4. If a required action, overlap or domain condition remains unknown,
+   leave it to the general rewrite rules with its evidence intact.
+   An orthogonal overlap cannot erase a pending denominator condition.
+
+Test equivalent arrangements of the same contraction, including weighted
+bras, superpositions on both sides and permutations of independent systems.
+The [dressed-state benchmark](../../benchmark/dressed_amplitudes.jl) times
+the 28 overlaps in the [coupler demo](../../demos/two_qubit_one_coupler_v2.ipynb)
+separately from constructing its perturbative states.
+
 ## Matrix elements with symbolic coefficients
 
 The [two-qubit notebook](../../demos/two_qubit_one_coupler.ipynb) filters
@@ -219,15 +254,16 @@ change the answer and must still require a declared exchange rule.
 
 ## Change 4. Organize the simplifier
 
-Keep the shared quantum layer and core unchanged. Split the current
-`simplification/local.jl` by responsibility in one mechanical change.
+The [canonical simplifier rebuild](simplifier_implementation.md#implementation-record)
+completed this split and put local and joint actions under one scheduler.
 
 | File under `simplification/` | Responsibility |
 | --- | --- |
-| `entrypoints.jl` (new) | Public overloads for `simplify`, `interpret` and `action` currently in `local.jl`, plus `simplify_quantum_top_level` and `simplify_quantum`. The outer call owns the step budget and final ordering. |
-| `basis_actions.jl` (new) | Local direct ket and atomic sum shortcuts, declared action matching and symbolic basis sum reduction. Keep the low-level shared action and overlap machinery in `scalar_contraction.jl`. |
-| `local.jl` | Local rewrite loop, scalar and coefficient handling, formal operator simplification and local validation. Keep the existing priority of commutators, actions, identities, scalar relations, product reductions and product rules. |
-| `joint.jl` | Complete joint products, branch reduction, grouping, per-call caches and checked joint replacements. |
+| `entrypoints.jl` | Public overloads for `simplify`, `interpret` and `action`. |
+| `scheduler.jl`, `context.jl` and `validation.jl` | Work scheduling, scoped evidence, budgets and replacement checks. |
+| `basis_actions.jl` and `rules.jl` | Declared basis actions and rule matching. |
+| `local.jl` and `joint.jl` | Local coefficients, formal operator laws and ordered grouping of joint words. |
+| `contraction.jl`, `scalar_contraction.jl` and `contraction_assembly.jl` | Component traversal, action and overlap evaluation, and collection of weighted terms. |
 
 Update [the canonical include list](../../src/quantum/formalisms/canonical/canonical.jl),
 the [source inventory](../source_inventory.md) and any links to moved code.

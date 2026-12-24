@@ -46,6 +46,7 @@ end
 
 using LinearAlgebra: exp
 include("joint_fock.jl")
+include("dressed_amplitudes.jl")
 const SQT = SymbolicQuantumTheory
 const nonzero_paths = String[]
 const phases = (:construction, :interpretation, :composition, :evaluation, :generation)
@@ -92,6 +93,45 @@ restored = symbolic_sample("Procedure coefficient round trip") do
     substitute(effective, history)
 end
 @assert isequal(restored, frequency_term)
+partner = FockMode(:runtime_partner)
+exchange, pair = mode.a' * partner.a, mode.a' * partner.a'
+coupling = ω * exchange + ω * exchange' - ω * pair - ω * pair'
+grouped = symbolic_sample("Shared coupling coefficient") do
+    collect_like_coefficients(coupling)
+end
+@assert grouped == ω * (exchange + exchange' - pair - pair')
+pair_energy = symbolic_sample("Coupled oscillator perturbation") do
+    H0 = 5 * mode.N + 3 * partner.N
+    initial = mode.fock(1) * partner.fock(0)
+    correction = perturbation(H0, exchange + exchange', initial; order=2, parameter=ω)
+    correction.energy_coefficients[3]
+end
+@assert pair_energy == 1 // 2
+@variables level_index
+left_spectrum = operator(:E, H; properties=(SelfAdjoint(),))
+spectral = symbolic_sample("Indexed eigenstate and spectral resolution") do
+    state = eigenket(:level, left_spectrum; index=level_index)
+    energy = eigenvalue(left_spectrum, state)
+    (simplify(state' * state), simplify(sum(energy * state * state', level_index)))
+end
+@assert spectral == (1, left_spectrum)
+projected_population = symbolic_sample("Dressed occupation") do
+    result = perturbation(5mode.N + 3partner.N, exchange + exchange',
+                          mode.fock(1) * partner.fock(0); parameter=1)
+    only(transform(partner.N, result))
+end
+@assert projected_population == 1 // 4
+
+# Probe the projection cell independently of the perturbative solve.
+let a = Boson(:projection_left), b = Boson(:projection_right)
+    rows = (a.fock(1) * b.fock(0), a.fock(0) * b.fock(1))
+    link = a.a' * b.a + a.a * b.a'
+    dressed = perturbation(5a.N + 3b.N, link, first(rows); order=2, parameter=1)
+    projected = symbolic_sample("Dressed amplitudes") do
+        map(row -> numerical(simplify(row' * dressed.state)), rows)
+    end
+    @assert projected == (7 // 8, 1 // 2)
+end
 leaves = symbolic_sample("Canonical leaf construction") do
     A = operator(:named_operator, H)
     (ket(:named_ket, H), bra(:named_bra, H), ket(basis_vector(H, 1)),

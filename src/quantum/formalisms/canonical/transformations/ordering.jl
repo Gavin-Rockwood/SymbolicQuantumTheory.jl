@@ -38,27 +38,6 @@ function ordering_context(weight, word, index, replacement, scope)
     return retain_joint_scope(weighted_quantum_word(weight, operands), scope)
 end
 
-function checked_ordering_exchange(before, after, relations)
-    if isempty(relations.assumptions) && total_operator_syntax(before, relations) &&
-       total_operator_syntax(after, relations)
-        try
-            return same_joint_endpoints(before, after)
-        catch error
-            error isa Union{ArgumentError,DimensionMismatch,DomainError} || rethrow()
-            return false
-        end
-    end
-    if contains_operator_adjoint_syntax(before)
-        formal = Ref(false)
-        scope = merge_quantum_algebra(before.algebra, after.algebra)
-        if declared_formal_expansion_word(before, scope, relations; allow_scalar_guards=true, formal) &&
-           formal[]
-            return checked_formal_operator_replacement(before, after, scope, relations)
-        end
-    end
-    return accepted_replacement(before, after, relations, false)
-end
-
 function remove_ordering_identities(term, relations)
     negative = term.method === (-)
     word = negative ? only(term.arguments) : term
@@ -131,11 +110,69 @@ end
 
 function default_operator_order(expr::CanonicalExpr, scope=expr.algebra)
     bindings = quantum_bindings(scope)
-    all(algebra -> isempty(algebra.order), bindings) && return ()
+    all(algebra -> isempty(getfield(algebra, :_rules).order), bindings) && return ()
     systems = canonical_expression_systems(expr)
     return Tuple(Iterators.flatten(
         algebra.order for algebra in bindings
         if algebra.space === nothing || any(isequal(algebra.space), systems)))
+end
+
+# Find one declared exchange in this word. Explicit ordering supplies its
+# branch-specific cycle and step checks before materializing the expansion.
+function ordering_exchange_step(term, ranks, scope, relations, available, local_only;
+                                before_expansion=nothing)
+    weight, word = ordering_word(term, relations)
+    for index in ordering_inversions(word, ranks, local_only)
+        pair = (word[index], word[index + 1])
+        law = operator_exchange(pair..., scope, relations)
+        law.replacement === nothing && continue
+
+        terms = constant_ordering_terms(term, weight, word, index, law, scope, relations, available)
+        if terms === nothing
+            candidate = ordering_replacement(weight, word, index, law.replacement, scope)
+            candidate === nothing && continue
+            count = expansion_term_count(candidate, available)
+            checked_ordering_exchange(term, candidate, relations) || continue
+        end
+        before_expansion === nothing || before_expansion(word)
+        if terms === nothing
+            distributed = expand(candidate, relations; max_terms=available)
+            length(ordering_summands(distributed)) == count || continue
+            terms = ordering_summands(distributed)
+            if !any(quantum_identity_operand, word)
+                terms = map(term -> remove_ordering_identities(term, relations), terms)
+            end
+            collected = collect_coefficients(ordered_sum(terms, scope), relations)
+            terms = ordering_summands(collected)
+        end
+        return (; terms, word, pair, law)
+    end
+    return nothing
+end
+
+function bound_ordering_step(expr::CanonicalExpr, scope, relations, remaining; max_terms=4096)
+    expr.method in ((*), (-)) || return nothing
+    order = default_operator_order(expr, scope)
+    isempty(order) && return nothing
+    scoped = retain_joint_scope(expr, scope)
+    ranks = ordering_ranks(scoped, order)
+    active_relations = empty_quantum_relations(relations) ? relations : quantum_rewrite_relations(scoped, relations)
+    exchange = ordering_exchange_step(scoped, ranks, scope, active_relations, max_terms, true)
+    exchange === nothing && return nothing
+    result = retain_joint_scope(ordered_sum(exchange.terms, scope), scope)
+    if same_simplification_state(scoped, result)
+        remaining[] > 0 || throw(ArgumentError("the operator ordering exceeds max_steps"))
+        throw(ArgumentError("a cycle was detected in operator ordering through $(exchange.law.rule) at $(scoped)"))
+    end
+    return result
+end
+
+function rebuild_ordering_correction(parent, child, position, ordered)
+    if ordered && parent.method === (-) && child.method === (+)
+        return ordered_sum(map(negate_expanded_quantum, child.arguments), parent.algebra)
+    end
+    arguments = Base.setindex(parent.arguments, child, position)
+    return quantum_rebuild(parent.method, arguments)
 end
 
 # Simplification orders the existing words only. Distribution remains
@@ -194,44 +231,25 @@ function ordering_rewrite(expr, order, relations, remaining; trace, max_terms, l
     position = 1
     while position <= length(branches)
         term, parent = branches[position]
-        weight, word = ordering_word(term, relations)
-        changed = false
-        for index in ordering_inversions(word, ranks, local_only)
-            pair = (word[index], word[index + 1])
-            law = operator_exchange(pair..., scope, relations)
-            law.replacement === nothing && continue
-            available = max_terms - length(branches) + 1
-            terms = constant_ordering_terms(term, weight, word, index, law, scope, relations, available)
-            if terms === nothing
-                candidate = ordering_replacement(weight, word, index, law.replacement, scope)
-                candidate === nothing && continue
-                count = expansion_term_count(candidate, available)
-                checked_ordering_exchange(term, candidate, relations) || continue
-            end
+        available = max_terms - length(branches) + 1
+        before_expansion = function (word)
             ordering_cycle(word, parent, ancestors) && throw(ArgumentError("a cycle was detected in operator ordering"))
             remaining[] > 0 || throw(ArgumentError("the operator ordering exceeds max_steps"))
-            if terms === nothing
-                distributed = expand(candidate, relations; max_terms=available)
-                length(ordering_summands(distributed)) == count || continue
-                terms = ordering_summands(distributed)
-                if !any(quantum_identity_operand, word)
-                    terms = map(term -> remove_ordering_identities(term, relations), terms)
-                end
-                collected = collect_coefficients(ordered_sum(terms, scope), relations)
-                terms = ordering_summands(collected)
-            end
-            push!(ancestors, (OrderedQuantumWord(word), parent))
-            replacements = Branch[(; term, parent=length(ancestors)) for term in terms]
-            splice!(branches, position, replacements)
-            remaining[] -= 1
-            if trace
-                result = retain_joint_scope(ordered_sum(map(first, branches), scope), scope)
-                push!(steps, (; pair, law.rule, law.premises, result))
-            end
-            changed = true
-            break
         end
-        changed || (position += 1)
+        exchange = ordering_exchange_step(term, ranks, scope, relations, available, local_only; before_expansion)
+        if exchange === nothing
+            position += 1
+            continue
+        end
+        (; terms, word, pair, law) = exchange
+        push!(ancestors, (OrderedQuantumWord(word), parent))
+        replacements = Branch[(; term, parent=length(ancestors)) for term in terms]
+        splice!(branches, position, replacements)
+        remaining[] -= 1
+        if trace
+            result = retain_joint_scope(ordered_sum(map(first, branches), scope), scope)
+            push!(steps, (; pair, law.rule, law.premises, result))
+        end
     end
     if remaining[] != initial_budget
         current = collect_coefficients(ordered_sum(map(first, branches), scope), relations)

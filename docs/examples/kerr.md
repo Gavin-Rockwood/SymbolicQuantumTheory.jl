@@ -76,6 +76,26 @@ vacuum_number = simplify(vacuum' * dressed_N * vacuum)
 vacuum_number
 ```
 
+## Check the dressed vacuum directly
+
+The first-order amplitude of $|1\rangle$ is $-g/\omega$. Its squared magnitude gives the same vacuum number as above. To keep the state normalized through second order, the vacuum amplitude decreases by $g^2/(2\omega^2)$. The energy coefficient at degree two agrees with the Schrieffer–Wolff shift.
+
+```@example example-kerr
+dressed = perturbation(H0, V, vacuum; parameter=g, order=2)
+@assert dressed.energy_coefficients[3] ≈ shift(0)
+@assert simplify(mode.number(1)' * dressed.state_coefficients[2]) == -1 // ω # hide
+@assert simplify(vacuum' * dressed.state_coefficients[3]) == -1 // (2ω^2) # hide
+dressed.state
+```
+
+The dressed vacuum spans one retained state. Its number measurement is the single entry of the transformed observable. The solver keeps terms through degree two, so products of higher total degree drop out.
+
+```@example example-kerr
+number = only(transform(mode.N, dressed))
+@assert iszero(simplify(number - vacuum_number)) # hide
+number
+```
+
 **Try the harmonic limit.** Set $K=0$. Predict the two second-order coefficients before recomputing them. The terms have the same gap magnitude, and $n-(n+1)=-1$, so both shifts become $-1/\omega$.
 
 The [effective Hamiltonians guide](../guide/effective.md) describes when to use occupation-dependent denominators. The [ladder example](oscillator.md) follows the local actions at the vacuum.

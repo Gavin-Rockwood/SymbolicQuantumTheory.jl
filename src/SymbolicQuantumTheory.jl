@@ -15,7 +15,7 @@ export Lattice, sites, bonds
 export GroupStructure, VectorSpaceStructure, FieldStructure, AlgebraStructure, HomSpace
 export RealField, ComplexField, VectorSpace, scalar_field, Linear, islinear, Hom, End
 export addition, scalar_multiplication, multiplication, additive_inverse, AbelianGroup
-export collect_coefficients, numerical
+export collect_coefficients, collect_like_coefficients, numerical
 export find, terms, coefficient, var"@..."
 export Algebra, ParametricRule, simplify, action, @algebra
 export InnerProductStructure, InnerProductSpace, inner_product, induced_norm, induced_metric
@@ -24,7 +24,7 @@ export Nonnegative
 export algebraic_dual, continuous_dual, riesz, inverse_riesz, precomposition
 export DenseIn, dense_domain, expand_adjoint, simplify_operator
 export Isometry, Coisometry, SelfAdjoint, Idempotent, Unitary, OrthogonalProjection, Positive
-export QuantumFormalism, CanonicalQuantumMechanics, QExpr
+export QuantumFormalism, CanonicalQuantumMechanics, QExpr, equation
 export FermionModes, BosonModes
 export QAlgebra, HilbertSpace, observable, commutator, HalfIntegers, ℤ, ℕ₀, ℂ
 export expand, factor_left, factor_right, anticommutator, power_series, set_zero, keep_only
@@ -32,12 +32,13 @@ export order_operators
 export @procedure, ProcedureHistory, parameterize
 export procedure_tree, procedure_bindings, save_procedure, load_procedure
 export schrieffer_wolff, SchriefferWolffResult
+export perturbation, PerturbationResult
 export transform, frame_transform, lie_transform
 export commutator_closure, CommutatorClosureResult
 export rotating_frame, rwa
 export rename_index, resolution, delta, free_indices, IndexMembership
 export Kets, Bras, Operators, ket, bra, operator, basis_vector, Normalized
-export StateFamily, EigenFamily, eigenket, with_family
+export StateFamily, EigenFamily, eigenket, eigenvalue, with_family
 export with_overlaps, basis_change, change_basis, overlap_matrix
 export operator_matrix, Spec, tr, ptrace, density, density_conditions
 export purity, entropy, spectral_function

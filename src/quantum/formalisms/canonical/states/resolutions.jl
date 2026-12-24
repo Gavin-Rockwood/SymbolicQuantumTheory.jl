@@ -66,8 +66,7 @@ function resolution_term(term, families, relations)
 end
 
 function simplify_resolution_sum(expr, scope, relations)
-    expr.method === (+) && length(expr.arguments) > 1 &&
-        empty_quantum_relations(relations) || return nothing
+    expr.method === (+) && length(expr.arguments) > 1 || return nothing
     systems = canonical_expression_systems(expr)
     length(systems) == 1 || return nothing
     algebra = quantum_algebra_for(scope, only(systems))
@@ -87,6 +86,9 @@ function simplify_resolution_sum(expr, scope, relations)
     end
     identity = ordered_identity(family_boundary(reference.family), relations)
     result = weighted_quantum_word(reference.coefficient, (identity,))
+    if !empty_quantum_relations(relations)
+        checked_quantum_replacement(expr, result, relations) || return nothing
+    end
     return retain_joint_scope(result, scope)
 end
 

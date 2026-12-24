@@ -181,3 +181,5 @@ end
     restricted = operator(Map(:restricted, Hom(dense, infinite)))
     @test_throws ArgumentError EigenFamily(:restricted, restricted, 0:2, n -> n)
 end
+
+include("spectral_sums.jl")

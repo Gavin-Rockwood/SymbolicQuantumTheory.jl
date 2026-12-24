@@ -6,11 +6,11 @@ function check_density_diagonal(entry, relations)
     return nothing
 end
 
-function check_density_diagonals(A, boundaries, relations, max_terms)
+function check_density_diagonals(A, boundaries, relations, max_terms, context)
     visit_trace_diagonals(A, boundaries, relations, Ref(big(max_terms))) do bases, labels
         for indices in Iterators.product(labels...)
             state = foldl(*, map((basis, label) -> basis(label...), bases, indices))
-            check_density_diagonal(quantum_diagonal_entry(A, state, relations), relations)
+            check_density_diagonal(quantum_diagonal_entry(A, state, relations, context), relations)
         end
         return nothing
     end
@@ -34,9 +34,10 @@ function density_conditions(A::CanonicalExpr; relations::Relations=Relations(), 
     pending = quantum_positivity_conditions(A, relations)
     pending === nothing && (pending = (condition,))
 
-    value = unwrap_trace_scalar(checked_evaluate_quantum_trace(A, relations, max_terms; enumerate=true))
+    context = trace_simplification_context(A, relations, max_terms)
+    value = unwrap_trace_scalar(checked_evaluate_quantum_trace(A, relations, max_terms; enumerate=true, context))
     quantum_dyad_state(A, relations) === nothing &&
-        check_density_diagonals(A, boundaries, relations, max_terms)
+        check_density_diagonals(A, boundaries, relations, max_terms, context)
     requirements = domain_conditions(value, relations)
     subject = comparable(value, 1) ? value : as_quantum_expression(value)
     equation_value = trace_scoped_scalar(subject, relations)

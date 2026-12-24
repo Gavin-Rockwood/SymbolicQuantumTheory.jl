@@ -192,6 +192,7 @@ for op in (:+, :-, :*)
 end
 
 Base.:-(held::HeldTrace) = -trace_scalar(held)
+Base.:*(held::HeldTrace, value::CanonicalExpr) = trace_scalar(held) * value
 Base.:*(value::ScalarQuotient, held::HeldTrace) = value * trace_scalar(held)
 Base.conj(held::HeldTrace) = conj(trace_scalar(held))
 Base.adjoint(held::HeldTrace) = conj(held)

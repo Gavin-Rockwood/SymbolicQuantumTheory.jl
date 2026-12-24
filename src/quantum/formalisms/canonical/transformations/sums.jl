@@ -191,7 +191,7 @@ function map_sum_scalars(f, value::CanonicalLeaf, scope)
         if label isa BasisKetLabel
             role = canonical_role(value.space)
             binding = role isa KetRole ? quantum_algebra_for(scope, role.system) : nothing
-            family = binding === nothing ? nothing : get(getfield(binding, :_members).families, basis_name(label), nothing)
+            family = declared_label_family(binding, label)
             family isa DeclaredBasisFamily && isequal(family.reference, basis_reference(label)) ||
                 throw(ArgumentError("substituting a basis label requires its declared family scope"))
             return rebuild_sum_basis_leaf(value, family, basis_indices(label), arguments)
@@ -293,7 +293,7 @@ function collect_free_indices!(indices, value, from_index=false)
 end
 
 function collect_free_indices!(indices, value::Symbolics.Num, from_index=false)
-    from_index || return indices
+    from_index || return collect_eigen_indices!(indices, Symbolics.value(value))
     union!(indices, Symbolics.Num.(Symbolics.get_variables(value)))
     return indices
 end
@@ -497,6 +497,8 @@ sum_body_simplify(held, body, relations) = sum_body_simplify(body, relations)
 
 function simplify_bound_sum(held, relations)
     body = symbolic_sum_probe(held.summand, held.indices)
+    spectral = spectral_sum_value(held, body, relations)
+    spectral === nothing || return spectral
     contraction = sum_contraction(body, held)
     if contraction !== nothing
         target, weight = contraction

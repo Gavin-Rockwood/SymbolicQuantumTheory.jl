@@ -110,5 +110,6 @@ end
         members = getfield(getfield(value, :_members), name)::NamedTuple
         return map(member -> bind_quantum_member(member, value), members)
     end
-    return quantum_member_property(value, name)
+    # The heterogeneous declaration table is runtime data. Keep its values out of caller inference.
+    return Base.inferencebarrier(quantum_member_property)(value, name)
 end

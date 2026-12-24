@@ -47,6 +47,21 @@ amplitude = simplify(Charge.charge(3)' * Charge.jump * Charge.charge(2))
 amplitude
 ```
 
+## Supply an overlap as a local equation
+
+A ket declared by name can stand for a state whose coordinates are unknown. If you know one of its overlaps, supply that equation to the calculation that needs it.
+
+```@example guide-quantum
+trial = ket(:trial, Charge.space)
+overlap = trial' * Charge.charge(0)
+facts = Relations(equations=(Equation(overlap, QExpr(1 // 3)),))
+resolved = simplify(overlap, facts)
+@assert resolved == 1 // 3 # hide
+(; unresolved=simplify(overlap), resolved)
+```
+
+The equation belongs to `facts`. Pass it each time you want to use that evidence. For rules that carry assumptions such as a nonzero denominator, unresolved conditions stay attached to the result.
+
 ## Follow an adjoint through a sum
 
 The jump from charge two produces equal contributions at charges three and one. Taking the adjoint of this sum turns each ket into a bra and conjugates the coefficient. The coefficient $1/2$ is real, so its value stays the same.

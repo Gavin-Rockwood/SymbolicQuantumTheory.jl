@@ -2,23 +2,45 @@
 
 ## Start here
 
-**First on the to-do list.** [Group shared scalar coefficients](quantum/roadmap.md#shared-scalar-coefficients)
-so that one coupling can multiply a sum of different operator products.
-Compare explicit grouping with preserving coefficients during expansion.
+**Next many-body work.** [Particle sectors and occupation cutoffs](quantum/roadmap.md#f-many-body-systems)
+are next on the roadmap. Preserve the distinction between the exact
+mode algebra and the matrix obtained by selecting a finite set of states.
 
-**Then continue many-body work.** [Lattices and many-body systems](quantum/roadmap.md#f-many-body-systems)
+**Canonical simplifier.** [Stages 0–5](quantum/simplifier_implementation.md#stage-5-verification)
+are complete. Both public overloads use one scheduler. Traces share
+the factored traversal. Keep the [projection](../benchmark/simplifier_scaling.jl)
+and [trace](../benchmark/trace_scaling.jl) benchmarks. When changing
+member lookup or construction, replay [perturbation](../examples/perturbation.ipynb)
+and the [coupled device](../demos/two_qubit_one_coupler_v2.ipynb)
+in fresh processes. A warm benchmark can miss excessive Julia inference
+on the first call.
+
+**Dressed states and energies.** The [E5 implementation plan](quantum/perturbation_implementation.md)
+covers symbolic eigenstates, held spectral sums and degenerate perturbation
+theory. Start with the [two-mode example](../examples/perturbation.ipynb).
+The [review](quantum/perturbation_review.md) includes small
+counterexamples for sector discovery and branch accuracy.
+
+**Next many-body feature.** Continue with [F2, particle sectors and occupation cutoffs](quantum/roadmap.md#f-many-body-systems).
+The existing lattices and many-body systems
 use a single canonical algebra for all modes of an indistinguishable
 species. Particle number belongs to the state. Geometry and even the
 number of sites may be left unspecified. The field theory sketches in
 [phases 4–5](quantum/expression_runtime.md#delivery-order) are deferred.
+
+**Shared coefficients.** The [coupler notebook](../demos/two_qubit_one_coupler.ipynb)
+uses `collect_like_coefficients(H5)` to display a compact Hamiltonian.
+Keep `H5` expanded for operations that select individual products.
+See the [rewriting guide](../docs/guide/rewriting.md#group-terms-with-a-shared-coefficient).
 
 **Joint actions.** The [QExpr update](quantum/joint_action_simplification.md)
 fixes order-dependent Fock actions on independent systems. See the
 [permutation example](../examples/algebra_simplification.ipynb) and
 [Fock benchmark](../benchmark/joint_fock.jl). The
 [coupler transition](quantum/joint_action_simplification.md#matrix-elements-with-symbolic-coefficients)
-now uses the declared actions directly. The separate path that returns a
-ket still has high allocations.
+now uses the declared actions directly. Scalar, ket, bra and operator
+results share a contraction algorithm. The [benchmark comparison](quantum/simplifier_implementation.md#stage-5-verification)
+records the gains and the remaining setup cost for small expressions.
 
 **Quantum execution.** Apply the [package contract](quantum/formalisms.md#quantum-execution-contract)
 to every new or overloaded method in `quantum/`. Validate rules at

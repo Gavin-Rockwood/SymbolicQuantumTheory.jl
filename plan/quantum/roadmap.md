@@ -19,8 +19,18 @@ coefficient collection and numerical evaluation without choosing a basis.
 
 ## Delivery order
 
-First address [shared scalar coefficients](#shared-scalar-coefficients).
-Then resume [lattices and many-body systems](#f-many-body-systems).
+The [canonical simplifier review](simplifier_rebuild.md) motivates a
+[six-stage implementation plan](simplifier_implementation.md).
+The shared scheduler now handles both review examples in one call.
+[Stage 3](simplifier_implementation.md#stage-3-implementation)
+reduces independent factors before expanding their combinations.
+[Stage 4](simplifier_implementation.md#stage-4-implementation)
+checks the premises of each local action and shares contraction with
+trace calculations. [Stage 5](simplifier_implementation.md#stage-5-verification)
+removed the superseded walkers and verified the public API, notebook
+examples and cost of the shared algorithm.
+
+The next many-body feature is [particle sectors and occupation cutoffs](#f-many-body-systems).
 Defer phases 4–5 of the [expression migration](expression_runtime.md#delivery-order)
 until the approach to field theory has been reconsidered. Many-body
 statistics can be implemented within canonical mechanics.
@@ -102,20 +112,26 @@ the error from omitting higher charges.
 
 ### Shared scalar coefficients
 
-- [ ] **Highest priority.** Group different ordered operator products with
-  the same numeric or symbolic weight. For example, rewrite
-  `g*X + g*X' - g*P - g*P'` as `g*(X + X' - P - P')`. Existing
+- [x] [`collect_like_coefficients(expr)`](../../docs/guide/rewriting.md#group-terms-with-a-shared-coefficient)
+  groups top-level products with the same numeric or symbolic weight up to
+  sign. For example, `g*X + g*X' - g*P - g*P'` becomes `g*(X + X' - P - P')`.
   [`collect_coefficients`](../../src/quantum/formalisms/canonical/transformations/coefficients.jl)
   combines weights on the same product, as in `g*A + h*A → (g+h)*A`.
-- [ ] Try `collect_like_coefficients(expr)` on already expanded expressions
-  and an opt-in [`expand`](../../src/quantum/formalisms/canonical/transformations/expansion.jl)
-  keyword to expand operator products while leaving common scalars outside.
-  Compare readability and allocations on the two-qubit coupler before
-  deciding the API. Keep the default expansion behavior.
-- [ ] Check signs, repeated groups, exact numbers, symbolic fractions,
-  typed zeros and different subsystem supports. Preserve noncommuting
-  factor order. Verify that expanding the grouped result recovers the
-  original terms and matrix elements without constructing formal maps.
+- [x] [`expand(expr; group_coefficients=true)`](../../src/quantum/formalisms/canonical/transformations/expansion.jl)
+  groups after distribution. Default expansion is unchanged. On an already
+  expanded Hamiltonian, use the standalone function to avoid another
+  expansion pass. The [coupler demo](../../demos/two_qubit_one_coupler.ipynb)
+  displays nine groups for the 16 products of `H5`. All 16 coefficients
+  and the nine matrix-element estimates of frequencies, anharmonicities
+  and couplings agreed exactly. On Julia 1.13.2 with `-O2`, the median of
+  21 warm calls to `collect_like_coefficients(H5)` was 0.69 ms with
+  946,496 bytes allocated. Calling `expand(H5; group_coefficients=true)`
+  on that same expanded input took 0.98 ms and allocated 1,156,800 bytes.
+- [x] [Regression tests](../../test/quantum/canonical/transformations.jl)
+  cover interleaved groups, signs, symbolic fractions, exact weights,
+  typed zeros and noncommuting factor order. [Matrix tests](../../test/quantum/canonical/operator_matrices.jl)
+  cover mixed subsystem support. The [runtime check](../../benchmark/expression_runtime.jl)
+  verifies that grouping a coupling uses no formal maps.
 
 ### Analytic recipes
 
@@ -375,6 +391,12 @@ can already be used independently.
 - [x] **E4. Perturbation.** Solve for harmonic drives and static
   occupation-dependent gaps at selected single-mode levels following the
   [acceptance checks](algebraic_schrieffer_wolff.md#delivery-and-acceptance).
+- [x] **E5. [Degenerate perturbation theory](perturbation.md).**
+  Start with [symbolic eigenstates](perturbation.md#start-with-an-unspecified-eigenstate),
+  indexed energies and held spectral sums. Resolve dressed states and
+  energies for a free oscillator label and the resonant Duffing pair
+  whose splitting first appears at second order. See the
+  [implementation and checks](perturbation_implementation.md).
 
 **Notebooks.** `qubit_evolution.ipynb` uses $H=\hbar\omega X/2$ and
 checks $P(1)=\sin^2(\omega t/2)$ from the initial `z(0)`.

@@ -77,6 +77,10 @@ function read_quantum_basis(section, kind)
             first(rule.args) in (Symbol("@eigen"), Symbol("@action")) ||
             throw(ArgumentError("@basis rules use @eigen or @action"))
         pair = last(rule.args)
+        if first(rule.args) === Symbol("@eigen") && pair isa Symbol
+            push!(entries, (true, (pair, false), nothing))
+            continue
+        end
         pair isa Expr && pair.head === :call && length(pair.args) == 3 &&
             first(pair.args) === :(=>) ||
             throw(ArgumentError("a basis rule has the form operator => result"))
@@ -570,9 +574,15 @@ function quantum_algebra_macro(::Type{CanonicalQuantumMechanics}, caller::Module
                 checked = integer_translation(rhs, basis.name, only(basis.labels))
                 checked === nothing || (rhs = checked)
             end
-            expression = family_action_expression(resolve_formal_adjoints(rhs, partners), basis_names)
-            algebra_input_names!(captures, expression, union(exclusions, basis.labels))
-            callback = Expr(:->, Expr(:tuple, basis.labels...), expression)
+            if eigen && rhs === nothing
+                qualified = count(first, entries) > 1
+                build = GlobalRef(@__MODULE__, :inferred_eigenvalue)
+                callback = :($build($op, $family.reference; qualified=$qualified))
+            else
+                expression = family_action_expression(resolve_formal_adjoints(rhs, partners), basis_names)
+                algebra_input_names!(captures, expression, union(exclusions, basis.labels))
+                callback = Expr(:->, Expr(:tuple, basis.labels...), expression)
+            end
             rule = :(($op, $callback, $eigen))
             if inferred
                 domain = only(basis.domains)

@@ -9,6 +9,12 @@
     P = k * k'
 
     @test satisfies(U * V, Unitary())
+    @test !satisfies((557664138119 // 557664138121) * U * V, Unitary())
+    @test !satisfies(typemax(Int) * U * V, Unitary())
+    @test !satisfies(complex(0, typemax(Int)) * U * V, Unitary())
+    @test satisfies(-im * U * V, Unitary())
+    phase = complex(9999999999 // 10000000001, 200000 // 10000000001)
+    @test satisfies(phase * U * V, Unitary())
     @test satisfies(V * U, Unitary())
     @test !satisfies(U + V, Unitary())
     @test satisfies(P, OrthogonalProjection())

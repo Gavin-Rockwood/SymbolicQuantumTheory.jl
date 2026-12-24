@@ -160,33 +160,6 @@ function restricted_rewrite_paths!(paths, expr)
     return paths
 end
 
-function matching_rewrite_paths(before, after, relations)
-    same_joint_endpoints(before, after) || return false
-    quantum_linear_path(before, relations) && !quantum_linear_path(after, relations) && return false
-    if full_quantum_operator_domain(before) && full_quantum_operator_domain(after)
-        return true
-    end
-    original = quantum_path_space(before, relations)
-    replacement = quantum_path_space(after, relations)
-    if original !== nothing && replacement !== nothing
-        return same_endpoints(original, replacement)
-    end
-    return isequal(restricted_rewrite_paths!(Tuple[], before), restricted_rewrite_paths!(Tuple[], after))
-end
-
-function accepted_replacement(before::CanonicalExpr, after::CanonicalExpr, relations, transfer)
-    try
-        matching_rewrite_paths(before, after, relations) || return false
-        pending = joint_domain_conditions(before, relations)
-        declaration_set(pending) == declaration_set(joint_domain_conditions(after, relations)) ||
-            return false
-        return (transfer && isempty(pending)) || isempty(quantum_rewrite_guarantees(before, after, relations))
-    catch error
-        error isa Union{ArgumentError,DimensionMismatch,DomainError} || rethrow()
-        return false
-    end
-end
-
 function transfer_facts(before::CanonicalExpr, after::CanonicalExpr, relations::Relations)
     isempty(joint_domain_conditions(before, relations)) || return relations
     lost = quantum_rewrite_guarantees(before, after, relations)

@@ -213,6 +213,28 @@ function monomial_sum_content(value)
     return content, reduced
 end
 
+# Expose a directly written common numerator factor only when it cancels
+# some of a certified fractional-ratio exponent. No expansion is needed.
+function positive_ratio_sum_content(value, ratio_symbols, other_symbols)
+    raw = scalar_raw(value)
+    scalar_call_is(raw, +) || return value
+    terms = SymbolicUtils.arguments(raw)
+    term_factors(term) = scalar_call_is(term, *) ? SymbolicUtils.arguments(term) : (term,)
+    common = Set(factor for factor in term_factors(first(terms))
+                 if get(ratio_symbols, factor, 0) < 0)
+    for term in Iterators.drop(terms, 1)
+        isempty(common) && return value
+        intersect!(common, term_factors(term))
+    end
+    isempty(common) && return value
+    for factor in common
+        other_symbols[factor] = get(other_symbols, factor, 0) + 1
+    end
+    return sum(terms) do term
+        rational_power_product(Symbolics.wrap(factor) for factor in term_factors(term) if !(factor in common))
+    end
+end
+
 function positive_numeric_monomial(numbers)
     degree = big(1)
     for (_, exponent) in numbers
@@ -300,6 +322,9 @@ function normalize_positive_monomial_powers(value, relations)
         end
     end
     isempty(ratio_symbols) && return value
+    for index in eachindex(above)
+        above[index] = positive_ratio_sum_content(above[index], ratio_symbols, other_symbols)
+    end
     cancellation = any(ratio_symbols) do (atom, exponent)
         exponent * get(other_symbols, atom, 0) < 0
     end

@@ -38,21 +38,14 @@ function quantum_sum_weight(operand)
     return (; coefficient, factors, negative=xor(negative, sign))
 end
 
-function show_factored_quantum_sum(io, operands, context; positive=false)
-    length(operands) > 1 || return false
+function quantum_sum_parts(operands)
+    length(operands) > 1 || return nothing, operands
     reference = quantum_sum_weight(first(operands))
-    reference === nothing && return false
+    reference === nothing && return nothing, operands
     coefficient = reference.coefficient
-    isequal(coefficient, 1) && return false
+    isequal(coefficient, 1) && return nothing, operands
     terms = map(quantum_sum_weight, Base.tail(operands))
-    all(term -> term !== nothing && isequal(term.coefficient, coefficient), terms) || return false
-
-    show_latex_factor(io, coefficient)
-    print(io, raw"\,\left(")
-    for (index, term) in enumerate((reference, terms...))
-        print(io, index == 1 ? (term.negative ? "-" : "") : (term.negative ? " - " : " + "))
-        show_quantum_product(io, term.factors, context)
-    end
-    print(io, raw"\right)")
-    return true
+    all(term -> term !== nothing && isequal(term.coefficient, coefficient), terms) ||
+        return nothing, operands
+    return coefficient, (reference, terms...)
 end

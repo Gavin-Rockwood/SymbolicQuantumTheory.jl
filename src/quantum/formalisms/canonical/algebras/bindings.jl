@@ -26,12 +26,18 @@ function merge_canonical_algebra(left, right)
         if any(existing -> same_quantum_binding(existing, incoming), bindings)
             continue
         end
-        if incoming.space === nothing ||
-           any(existing -> existing.space === nothing || isequal(existing.space, incoming.space), bindings)
-            throw(ArgumentError("quantum expressions belong to different local algebras on the same system"))
+        local_index = findfirst(existing -> incoming.space === nothing || existing.space === nothing ||
+                                           isequal(existing.space, incoming.space), bindings)
+        if local_index !== nothing
+            combined = merge_eigen_declarations(bindings[local_index], incoming)
+            combined === nothing &&
+                throw(ArgumentError("quantum expressions belong to different local algebras on the same system"))
+            bindings = Base.setindex(bindings, combined, local_index)
+            continue
         end
         bindings = (bindings..., incoming)
     end
+    length(bindings) == 1 && return only(bindings)
     return bindings === quantum_bindings(left) ? left : JointAlgebra(bindings)
 end
 

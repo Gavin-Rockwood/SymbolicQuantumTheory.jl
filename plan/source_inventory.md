@@ -24,25 +24,26 @@ registers the Mermaid MIME type. It lives outside `src`.
 | `src/quantum/` | 1 | Shared formalism interface |
 | `src/quantum/algebras/` | 2 | Shared `QAlgebra{F}` bindings, member access, reuse, formalism checks and display |
 | `src/quantum/expressions/` | 1 | Shared `QExpr{F}` construction, arithmetic, comparison and plain text |
-| `src/quantum/algorithms/` | 5 | Shared commutator closure, verified recurrences, result display and exact exponential action |
+| `src/quantum/algorithms/` | 7 | Shared commutator closure, verified recurrences, exact exponential action and perturbation recurrences |
+| `src/quantum/procedures/` | 4 | Procedure definitions, parameter history, storage and loading |
 | `src/quantum/formalisms/canonical/` | 10 | Canonical entry point, atoms, expression metadata, roles, paths, local scalar and domain checks, interpretation, realization and measurements |
 | `src/quantum/formalisms/canonical/algebras/` | 9 | Canonical parser, constructors, operator families, joint bindings, identities, rule preparation and action lowering |
 | `src/quantum/formalisms/canonical/many_body/` | 4 | Boson and fermion modes, sparse occupations, indexed relations and symbolic site sums |
-| `src/quantum/formalisms/canonical/states/` | 11 | Label identity, Kronecker deltas, domains, state families, finite selections, overlap rules, resolutions, density operators and statistics |
+| `src/quantum/formalisms/canonical/states/` | 13 | Label identity, Kronecker deltas, domains, state families, indexed eigenstates, spectral sums, finite selections, overlaps, resolutions, density operators and statistics |
 | `src/quantum/formalisms/canonical/representations/` | 7 | Table construction, coordinate changes, matrix label order, operator matrices, symbolic diagonal sums, traces and subsystem reductions |
-| `src/quantum/formalisms/canonical/simplification/` | 7 | Public entry points, rule matching, basis actions, local and joint reduction, scalar contraction and joint properties |
+| `src/quantum/formalisms/canonical/simplification/` | 12 | Public entry points, shared context, scheduler, validation, rule matching, basis actions, local and joint reduction, component traversal, contraction and assembly |
 | `src/quantum/formalisms/canonical/operator_functions/` | 6 | Operator powers, formal sine, cosine and exponential, eigenstate actions and Taylor polynomials |
-| `src/quantum/formalisms/canonical/transformations/` | 21 | Transformation checks, expansion, term selection and removal, coefficient collection and numerical evaluation, factoring, direct substitution, rewriting, ordering, bound sums, commutator closure, frames, harmonics, rotating-wave approximation and Schrieffer–Wolff calculations |
-| `src/quantum/formalisms/canonical/display/` | 6 | Dirac notation, scalar factors, algebra summaries, diagram adapters and bound sum rendering |
+| `src/quantum/formalisms/canonical/transformations/` | 25 | Transformation checks, expansion, selection, coefficients, parameter extraction, substitution, ordering, bound sums, frames, harmonics, rotating-wave approximation, perturbation and Schrieffer–Wolff calculations |
+| `src/quantum/formalisms/canonical/display/` | 7 | Dirac notation, multiline equations, scalar factors, algebra summaries, diagram adapters and bound sum rendering |
 
-Counts exclude subdirectories. Of 142 source files, eight load directly from
-the module entry point. [Core](../src/core/core.jl) loads 40 files,
-[shared display](../src/display/display.jl) loads nine,
-[shared algorithms](../src/quantum/algorithms/algorithms.jl) loads four and
-[canonical mechanics](../src/quantum/formalisms/canonical/canonical.jl)
-loads 67. The canonical [algebra](../src/quantum/formalisms/canonical/algebras/algebras.jl)
-entry point loads eight more files and [display](../src/quantum/formalisms/canonical/display/display.jl)
-loads five.
+Counts exclude subdirectories. Of 160 source files, nine load directly
+from the module entry point. [Core](../src/core/core.jl) loads 40 files
+and [shared display](../src/display/display.jl) loads nine.
+[Shared algorithms](../src/quantum/algorithms/algorithms.jl) and
+[procedures](../src/quantum/procedures/procedures.jl) have their own
+entry points. [Canonical mechanics](../src/quantum/formalisms/canonical/canonical.jl)
+loads 76 files directly. Its algebra, display and perturbation entry
+points load the remaining 16 files in that formalism.
 
 [Core algebra summaries](../src/display/algebras.jl) provide the shared
 layout. [Quantum summaries](../src/quantum/algebras/display.jl) show the
@@ -93,7 +94,9 @@ several files. The links identify useful starting points.
 | [Change frames](../src/quantum/formalisms/canonical/transformations/frames.jl) and [expand by degree](../src/quantum/formalisms/canonical/transformations/series.jl) | `transform`, `frame_transform`, `lie_transform` |
 | [Rotate and filter](../src/quantum/formalisms/canonical/transformations/rotating_frames.jl) a finite sum of [harmonics](../src/quantum/formalisms/canonical/transformations/harmonics.jl) | `rotating_frame`, `rwa` |
 | [Solve a block transformation](../src/quantum/formalisms/canonical/transformations/schrieffer_wolff.jl) with [operator transitions](../src/quantum/formalisms/canonical/transformations/transitions.jl), [finite matrices](../src/quantum/formalisms/canonical/transformations/finite_sw.jl), [harmonic drives](../src/quantum/formalisms/canonical/transformations/driven_sw.jl) or [selected occupations](../src/quantum/formalisms/canonical/transformations/occupation_sw.jl) | `schrieffer_wolff`, `SchriefferWolffResult` |
-| [Draw maps](../src/display/diagrams.jl) and [inspect structure](../src/display/structure_diagrams.jl) | `diagram`, `tikz`, `structure_diagram`, `mermaid` |
+| [Declare indexed eigenstates](../src/quantum/formalisms/canonical/states/eigenstates.jl) and [compute perturbative corrections](../src/quantum/formalisms/canonical/transformations/perturbation.jl) | `eigenket`, `eigenvalue`, `perturbation`, `PerturbationResult` |
+| [Build procedures](../src/quantum/procedures/procedures.jl), [extract parameters](../src/quantum/formalisms/canonical/transformations/parameterize.jl) and [record substitutions](../src/quantum/procedures/history.jl) | `@procedure`, `parameterize`, `ProcedureHistory`, `procedure_tree`, `procedure_bindings`, `save_procedure`, `load_procedure` |
+| [Format expressions](../src/quantum/formalisms/canonical/display/equations.jl), [draw maps](../src/display/diagrams.jl) and [inspect structure](../src/display/structure_diagrams.jl) | `equation`, `diagram`, `tikz`, `structure_diagram`, `mermaid` |
 
 ## Functions shared across files
 
@@ -104,12 +107,12 @@ dispatch chooses the implementation based on the input types.
 | --- | --- | --- |
 | `QExpr{F}` | The constructor calls `expression_metadata(F, method, arguments)`. The [canonical implementation](../src/quantum/formalisms/canonical/expressions.jl) caches participating systems and specializes `quantum_argument_identity`. | Keep one type parameter. A closed overlap can carry system information even with no open endpoints. Equality and hashing use the same comparison key. |
 | `@algebra` | The core macro calls `algebra_declaration`. Package assembly supplies the default to [selector resolution](../src/quantum/interface.jl), which dispatches explicit declarations to `quantum_algebra_macro`. The shared constructor calls `compile_quantum_algebra` for the selected formalism. [Canonical rules](../src/quantum/formalisms/canonical/algebras/rules.jl) implement this hook for Hilbert spaces. | Keep the public binding local to each instance and prepare rules once. |
-| `expectation` and `squared_norm` | The measurement wrappers build products. `simplify_quantum` tries `contract_quantum_scalar` before choosing `simplify_local_quantum` or `simplify_joint_quantum`. | Keep the wrappers short and avoid building tensor maps for scalar contractions. |
+| `expectation` and `squared_norm` | The measurement wrappers build products. The scheduler calls `contract_quantum_expression` for both open and closed contractions. Unresolved expressions continue through the local or joint rewrite rules. | Keep the wrappers short and avoid building tensor maps for contractions. |
 | `generate_map` | [Canonical products](../src/quantum/formalisms/canonical/products.jl) select `interpret_canonical` or `generate_joint_map` in [joint realization](../src/quantum/formalisms/canonical/realization.jl). | Generate one formal map on request. Preserve pairings and actual operator domains. |
 | `rewrite_once` and `substitute` | [Direct substitution](../src/quantum/formalisms/canonical/transformations/substitution.jl) replaces all matches in one pass. Scoped calls select compatible facts and use the core `rewrite_step`. | Only an equation can transfer guarantees into the returned scope. |
 | `order_operators` | `operator_exchange` consults prepared laws via `quantum_rule_candidate`. The driver reuses `expand`, `expansion_term_count`, `OrderedQuantumWord` and `collect_coefficients` from C1. | Keep the requested order local. Distinguish an unknown correction from zero. |
 | `operator_matrix` | `prepare_matrix_states` selects labels, `quantum_matrix_elements` builds the table and `simplify` evaluates each complete product. | A cutoff applies after the full expression acts. |
-| `tr` and `ptrace` | The [trace evaluator](../src/quantum/formalisms/canonical/representations/trace.jl) uses local algebra declarations and complete finite bases. [Subsystem reduction](../src/quantum/formalisms/canonical/representations/partial_trace.jl) contracts the selected local words. | Preserve the original support through simplification. A closed overlap contributes a scalar, while an implicit identity contributes the system dimension. |
+| `tr` and `ptrace` | The [trace evaluator](../src/quantum/formalisms/canonical/representations/trace.jl) checks declared values and holds unknown traces. During simplification it shares [component traversal](../src/quantum/formalisms/canonical/simplification/contraction.jl) with [subsystem reduction](../src/quantum/formalisms/canonical/representations/partial_trace.jl). | Preserve trace existence and the original support. A closed overlap contributes a scalar. An implicit identity contributes the traced dimension or remains on the retained system. |
 | `resolution` and `Base.sum` | `complete_resolution_labels` and `expand` use `enumerate_finite_labels!` to traverse dependent domains. Explicit projections and operator matrices use `selected_family_labels`. `orthonormal_dyad_sum` checks projector evidence. | A finite selection alone cannot justify replacing a sum by the identity. |
 
 ## Organization review
@@ -136,11 +139,14 @@ src/
     ├── expressions/
     ├── algebras/
     ├── algorithms/
+    ├── procedures/
     └── formalisms/
         └── canonical/
             ├── canonical.jl
             ├── states/
             ├── algebras/
+            ├── many_body/
+            ├── operator_functions/
             ├── representations/
             ├── simplification/
             ├── transformations/
@@ -173,10 +179,18 @@ implementation can operate on `QExpr{F}` using only the shared interface.
    checks the written order, and `same_quantum_rule_form` checks the
    defining leaves before reusing a prepared rule. Preserve all three.
    [Automatic simplification](../src/quantum/formalisms/canonical/simplification/entrypoints.jl)
-   routes complete products to [joint reduction](../src/quantum/formalisms/canonical/simplification/joint.jl)
-   or [local reduction](../src/quantum/formalisms/canonical/simplification/local.jl).
+   uses a [scheduler](../src/quantum/formalisms/canonical/simplification/scheduler.jl)
+   with a shared [context](../src/quantum/formalisms/canonical/simplification/context.jl)
+   and [validation checks](../src/quantum/formalisms/canonical/simplification/validation.jl).
+   [Component traversal](../src/quantum/formalisms/canonical/simplification/contraction.jl)
+   visits alternatives within each connected product. The same
+   [local contraction](../src/quantum/formalisms/canonical/simplification/scalar_contraction.jl)
+   reduces open and closed words. [Assembly](../src/quantum/formalisms/canonical/simplification/contraction_assembly.jl)
+   keeps the written order and boundaries of any remaining factors.
    [Basis actions](../src/quantum/formalisms/canonical/simplification/basis_actions.jl)
-   apply the selected system's declared rules. Explicit [expansion](../src/quantum/formalisms/canonical/transformations/expansion.jl)
+   apply the selected system's declared rules. Nested reductions share
+   the remaining step count. A change in scope or assumptions gets a
+   separate cache of evidence. Explicit [expansion](../src/quantum/formalisms/canonical/transformations/expansion.jl)
    and [ordering](../src/quantum/formalisms/canonical/transformations/ordering.jl)
    reuse endpoint and domain checks. A permitted exchange alone does
    not tell `simplify` to reorder a product.

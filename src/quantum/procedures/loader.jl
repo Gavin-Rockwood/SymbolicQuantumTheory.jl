@@ -9,6 +9,7 @@ const PROCEDURE_BUILTINS = Dict{Symbol,Any}(
     :simplify => simplify, :expand => expand, :power_series => power_series,
     :keep_only => keep_only, :set_zero => set_zero, :order_operators => order_operators,
     :collect_coefficients => collect_coefficients, :coefficient => coefficient,
+    :collect_like_coefficients => collect_like_coefficients,
     :factor_left => factor_left, :factor_right => factor_right,
     :commutator => commutator, :anticommutator => anticommutator,
     :transform => transform, :frame_transform => frame_transform,

@@ -78,7 +78,8 @@ function same_quantum_rule_form(left::CanonicalExpr, right::CanonicalExpr)
 end
 
 function quantum_rule_candidate(value, rule::PreparedQuantumRule, relations)
-    isequal(value, rule.lhs) || return nothing
+    length(canonical_expression_systems(value)) == length(canonical_expression_systems(rule.lhs)) &&
+        isequal(value, rule.lhs) || return nothing
     all(condition -> condition_status(condition, relations) === Established, rule.premises) || return nothing
     if rule.formal
         same_quantum_rule_form(value, rule.lhs) && same_joint_endpoints(value, rule.rhs) &&
@@ -117,14 +118,21 @@ function quantum_rule_width(rule::BasisActionRule, method)
 end
 
 quantum_span_matches(rule, arguments) = true
-quantum_span_matches(rule::PreparedQuantumRule, arguments) = isequal(rule.lhs.arguments, arguments)
+function quantum_span_matches(rule::PreparedQuantumRule, arguments)
+    return all(zip(rule.lhs.arguments, arguments)) do (expected, actual)
+        length(canonical_expression_systems(expected)) == length(canonical_expression_systems(actual)) &&
+            isequal(expected, actual)
+    end
+end
 
 function quantum_span_step(expr, rules, relations, rightmost, basis_cache=nothing;
-                           check=checked_quantum_replacement)
+                           check=checked_quantum_replacement, positions=nothing)
     method = expr.method
     method in ((+), (*)) || return nothing
     arguments = expr.arguments
-    positions = rightmost ? reverse(eachindex(arguments)) : eachindex(arguments)
+    if positions === nothing
+        positions = rightmost ? reverse(eachindex(arguments)) : eachindex(arguments)
+    end
     for start in positions, rule in rules
         width = quantum_rule_width(rule, method)
         stop = start + width - 1
@@ -146,8 +154,8 @@ function quantum_span_step(expr, rules, relations, rightmost, basis_cache=nothin
     return nothing
 end
 
-function quantum_rule_step(expr, rules, relations; rightmost=false, basis_cache=nothing,
-                           check=checked_quantum_replacement)
+function quantum_rule_at_node(expr, rules, relations; rightmost=false, basis_cache=nothing,
+                              check=checked_quantum_replacement, dual=check === checked_quantum_replacement)
     isempty(rules) && return nothing
     for rule in rules
         replacement = quantum_rule_candidate(expr, rule, relations, basis_cache)
@@ -156,17 +164,9 @@ function quantum_rule_step(expr, rules, relations; rightmost=false, basis_cache=
     expr.method === identity && return nothing
     span = quantum_span_step(expr, rules, relations, rightmost, basis_cache; check)
     span === nothing || return span
-    if rightmost && check === checked_quantum_replacement
-        dual = quantum_bra_action(expr, rules, relations, basis_cache)
-        dual === nothing || return dual
-    end
-    arguments = expr.arguments
-    positions = rightmost ? reverse(eachindex(arguments)) : eachindex(arguments)
-    for index in positions
-        result = quantum_rule_step(arguments[index], rules, relations; rightmost, basis_cache, check)
-        result === nothing && continue
-        candidate = quantum_rebuild(expr.method, Base.setindex(arguments, result, index))
-        check(expr, candidate, relations) && return candidate
+    if rightmost && dual
+        bra = quantum_bra_action(expr, rules, relations, basis_cache)
+        bra === nothing || return bra
     end
     return nothing
 end
@@ -202,7 +202,7 @@ end
 
 function quantum_rule_candidate(value, rule::ParametricQuantumProduct, relations)
     value.method === (*) || return nothing
-    bindings = bind_operator_patterns(rule.patterns, value.arguments, value.algebra)
+    bindings = bind_operator_patterns(rule.patterns, value.arguments, value.algebra, relations)
     bindings === nothing && return nothing
     symbolic_basis_result_domain(value, relations) || return nothing
     return parameterized_rule_rhs(value, rule.build(bindings), relations)

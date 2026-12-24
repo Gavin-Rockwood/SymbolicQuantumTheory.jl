@@ -266,6 +266,8 @@ end
     nonzero = Relations(; assumptions=(pending_nonzero,))
     @test simplify(guarded_matrix_element, nonzero) == 1
 
+    @test_throws ArgumentError other_p' * (p + q)
+
     modes = (b1, b2, b3)
     ω, κ = (3, 5, 7), (-1 // 2, 2 // 3, -3 // 4)
     quartic = sum(ω[i]*mode.N + κ[i]*mode.a'^2*mode.a^2
@@ -295,10 +297,11 @@ end
 
         vacuum, excited = state(0, 0, 0), state(0, 0, 1)
         transition = excited' * H5 * excited - vacuum' * H5 * vacuum
-        contracted = SymbolicQuantumTheory.contract_declared_joint_scalar(
-            transition, transition.algebra, positive, Ref(1000))
-        @test contracted !== nothing
-        @test isequal(simplify(transition, positive), sqrt(8EC * EJ) - EC)
+        counts = SymbolicQuantumTheory.SimplificationCounters()
+        contracted = SymbolicQuantumTheory.simplify_quantum_scheduled(
+            transition, transition.algebra, positive, 1000; counters=counts)
+        @test isequal(contracted, sqrt(8EC * EJ) - EC)
+        @test counts.branch_count > 0
         twice_excited = state(0, 0, 2)
         @test isequal(simplify(twice_excited' * H5 * twice_excited, positive),
                       sqrt(32EC * EJ) - 3EC)
@@ -314,6 +317,110 @@ end
     end
     polynomial = h*h*h*h
     @test length(terms(simplify(polynomial))) == 1
+end
+
+@testset "Product basis amplitudes of dressed states" begin
+    @algebra AmplitudeBoson begin
+        @operator a
+        @derived N = a' * a
+        @commutators begin
+            [a, a'] => 1
+        end
+        @order a' a
+        @basis fock(n ∈ ℕ₀) begin
+            @eigen N => n
+            @action a => sqrt(n) * fock(n-1)
+            @action a' => sqrt(n+1) * fock(n+1)
+        end
+    end
+    b1, b2, b3 = AmplitudeBoson(:b1), AmplitudeBoson(:b2), AmplitudeBoson(:c)
+    p, r = b1.fock(1)*b2.fock(0), b2.fock(0)*b1.fock(1)
+    q, vacuum = b1.fock(0)*b2.fock(1), b1.fock(0)*b2.fock(0)
+
+    # The coupler can appear anywhere in a product. Contributions to
+    # a single row can occur at more than one perturbative degree.
+    c0, c1 = b3.fock(0), b3.fock(1)
+    rows = (p*c0, c0*q, vacuum*c1, vacuum*c0)
+    z = (2 + im) // 5
+    root = Symbolics.Num(Symbolics.term(sqrt, 2))
+    states = (rows[1] + z * (q*c0 - 2 * (c0*r)), c1*vacuum - root * rows[1])
+    amplitudes = [numerical(simplify(row' * φ)) for row in rows, φ in states]
+    @test amplitudes ≈ [1-2z -sqrt(2); z 0; 0 1; 0 0]
+    @test simplify((z * rows[1])' * states[1]) == conj(z) * (1-2z)
+    @test simplify(adjoint(rows[2]; auto=false) * states[1]) == z
+    @test simplify(rows[1]' * (rows[1] - c0*r)) == 0
+    @test simplify(rows[3]' * (b1.fock(0) + b1.fock(1)) *
+                   (2*b2.fock(0) - b2.fock(1)) * c1) == 2
+
+    Symbolics.@variables λ
+    φ = rows[1] + λ * (3 * rows[2] + λ * (2 * rows[1] - rows[3]))
+    entry = rows[1]' * φ
+    counts = SymbolicQuantumTheory.SimplificationCounters()
+    observed = SymbolicQuantumTheory.simplify_quantum_scheduled(
+        entry, entry.algebra, Relations(), 1000; counters=counts)
+    @test counts.branch_count > 0
+    @test iszero(simplify(observed - (1 + 2λ^2); expand=true))
+
+    @test simplify(z * rows[1]' * states[1]) == z * (1-2z)
+    mixed = z * c0 * r - b2.fock(1) * c0 * b1.fock(0)
+    @test simplify(mixed' * states[1]) == conj(z) * (1-2z) - z
+    @test simplify(states[1]' * mixed) == z * conj(1-2z) - conj(z)
+    @test numerical(simplify(rows[1]' * states[2])) ≈ -sqrt(2)
+    @test iszero(simplify(rows[4]' * states[2]))
+    @test_throws ArgumentError simplify(entry; max_steps=1)
+
+    # These probes inspect a declined contraction before scheduler fallback.
+    function declined_contraction(expr)
+        exhausted, spent = Ref(false), Ref(0)
+        result = SymbolicQuantumTheory.contract_quantum_expression(
+            expr, expr.algebra, Relations(), 1000; exhausted, spent)
+        return result === nothing && !exhausted[] && iszero(spent[])
+    end
+    @test declined_contraction(rows[1]' * (1e300 * (1e300 * rows[1]) + rows[2]))
+    @test declined_contraction(rows[1]' * (p + rows[2]))
+
+    # The same local inner product can leave either or both ends open.
+    x, u, y = b1.fock(0), b1.fock(1), b1.fock(2)
+    v = z * u
+    for (expr, expected) in ((u' * v, z), (x * u' * v, z * x),
+                             (u' * v * y', z * y'), (x * u' * v * y', z * x * y'))
+        @test simplify(expr) == expected
+    end
+    tiny = 1 // typemax(Int)
+    scaled = (tiny * x) * u' * (tiny * u)
+    @test simplify(scaled) == Symbolics.Num(big(tiny)^2) * x
+
+    # Contracting only the first mode leaves the second mode open.
+    partial = b1.fock(1)' * (p + q)
+    for (expr, expected) in ((partial, b2.fock(0)), (partial', b2.fock(0)'),
+                             (partial * b2.fock(1)', b2.fock(0) * b2.fock(1)'))
+        @test simplify(expr) == expected
+    end
+    for weight in (-1, z)
+        projection = c0' * (weight * rows[1])
+        @test simplify(projection) == weight * p
+    end
+    @test simplify(b2.a * simplify(partial)) == simplify(0 * b2.fock(0))
+    zero_ket = b1.fock(2)' * (p + q)
+    @test simplify(zero_ket) == simplify(0 * b2.fock(0))
+    @test codomain(simplify(zero_ket)) == Set((b2.space,))
+    open_operator = b1.N + b2.N
+    @test declined_contraction(open_operator)
+    @test simplify(open_operator) == open_operator
+
+    # Unresolved overlaps and guarded weights must retain their evidence.
+    unknown = ket(:other, b2.space; properties=(Normalized(),))
+    left = b1.fock(1) * unknown
+    relations = extend(Relations(), Equation(interpret(unknown' * b2.fock(0)), 1 // 3))
+    @test simplify(left' * (p + q), relations) == 1 // 3
+    @test !(simplify(left' * (p + q)) isa Number)
+    weight = guarded_divide(λ, λ)
+    pending_nonzero = Assumption(λ, Nonzero())
+    nonzero = Relations(; assumptions=(pending_nonzero,))
+    guarded = p' * (weight * q + p)
+    @test declined_contraction(guarded)
+    @test pending_nonzero in domain_conditions(simplify(guarded))
+    @test simplify(guarded, nonzero) == 1
 end
 
 @testset "Complete joint actions retain unresolved conditions" begin

@@ -249,6 +249,65 @@ end
     @test !occursin(raw"\hat{", latex(generic))
 end
 
+@testset "Multiline quantum equations" begin
+    space = HilbertSpace(:left)
+    A, B, C, D = operator.((:A, :B, :C, :D), Ref(space))
+    latex(x) = repr(MIME"text/latex"(), x)
+    plain(x) = repr(MIME"text/plain"(), x)
+    body(x) = chop(latex(x); head=2, tail=2)
+    rows(x) = split(latex(x), "\\\\")
+
+    short = A - B
+    @test latex(equation(short)) == latex(short)
+    @test !occursin(raw"\begin{aligned}", latex(short))
+    long = sum(i * operator(Symbol("signal_", i), space) for i in 1:16)
+    written, original_hash, text = long.arguments, hash(long), plain(long)
+    @test startswith(latex(long), raw"$$\begin{aligned}")
+    @test endswith(latex(long), raw"\end{aligned}$$")
+    @test length(rows(long)) > 1
+    @test length(rows(equation(long; max_width=1000))) == 1
+    @test length(rows(equation(long; terms_per_line=8))) == 2
+    @test long.arguments === written && hash(long) == original_hash
+    @test plain(equation(long; terms_per_line=2)) == text
+    @test plain(long) == text
+
+    H = -A + 2 * B + (-1 // 2) * C + D
+    rendered = rows(equation(H; terms_per_line=2, max_width=80, label=:H))
+    @test length(rendered) == 2
+    @test occursin(raw"\hat{\mathrm{H}} &=", first(rendered))
+    @test occursin("-" * body(A) * " + " * body(2 * B), first(rendered))
+    @test occursin(raw"&\quad {}- " * body(C / 2) * " + " * body(D), last(rendered))
+    @test length(rows(equation(H; terms_per_line=2, max_width=1))) == 4
+    @test occursin(raw"\mathrm{H\_1\%} = ", latex(equation(A; label="H_1%")))
+    @test !occursin(raw"\hat", latex(equation(ket(:ψ, space); label=:ψ)))
+
+    @variables x y
+    scalar = QExpr(x - 2y + x^2)
+    @test length(rows(equation(scalar; terms_per_line=1))) == 3
+    @test !occursin(r"\+\s*-", latex(equation(scalar; terms_per_line=1)))
+    fraction = ((x + y) / (x^2 + y^2)) * (A + B) * C'
+    factored = 3 * (A - B + C - D)
+    nested = rows(equation(fraction + cos(A + D) + factored; max_width=1))
+    @test length(nested) == 3
+    @test all(occursin(body(term), line)
+              for (term, line) in zip((fraction, cos(A + D), factored), nested))
+    common = rows(equation(3 * A - 3 * B + 3 * C; terms_per_line=1))
+    @test length(common) == 3
+    @test occursin(raw"3\,\bigl(", first(common))
+    @test occursin(raw"&\quad {}+ " * body(C) * raw"\bigr)", last(common))
+    joint = A + operator(:A, HilbertSpace(:right))
+    labelled = latex(equation(joint; terms_per_line=1))
+    @test all(occursin(label, labelled) for label in (raw"\mathrm{left}", raw"\mathrm{right}"))
+    @test !occursin(raw"\begin{aligned}", latex([long short]))
+
+    for invalid in (0, -1, false, 1.5)
+        @test_throws ArgumentError equation(H; terms_per_line=invalid)
+        @test_throws ArgumentError equation(H; max_width=invalid)
+    end
+    @test_throws ArgumentError equation(H; label="")
+    @test_throws ArgumentError equation(H; label=1)
+end
+
 @testset "LaTeX display of canonical arrays" begin
     H = HilbertSpace(:display_array)
     raise = operator(:J₊, H)

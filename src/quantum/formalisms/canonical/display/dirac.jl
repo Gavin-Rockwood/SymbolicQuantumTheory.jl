@@ -82,8 +82,39 @@ function show_dirac_subscript(io, label, system, render_system)
     print(io, '}')
 end
 
-function show_dirac(io::IO, name, kind)
-    label = latex_label(name)
+function eigenstate_notation(label, scope, system)
+    label isa BasisKetLabel || return false
+    algebra = quantum_display_algebra(scope, system)
+    algebra === nothing && return false
+    return any(algebra.actions) do rule
+        rule isa BasisActionRule && rule.eigen && rule.family isa DeclaredBasisFamily &&
+            (rule.build isa InferredEigenvalue || rule.build isa StandaloneEigenvalue) &&
+            isequal(rule.family.reference, basis_reference(label))
+    end
+end
+
+function latex_dirac_label(name, spectral)
+    spectral || return latex_label(name)
+    base = sprint(show_latex_atom, Symbolics.variable(basis_name(name)))
+    return "{" * base * "}_" * latex_label(name)
+end
+
+function show_eigenvalue_factor(io, value)
+    value isa Symbolics.Num || return false
+    term = Symbolics.value(value)
+    TermInterface.iscall(term) || return false
+    op = TermInterface.operation(term)
+    op isa EigenvalueSymbol || return false
+    print(io, '{')
+    show_latex_atom(io, Symbolics.variable(op.name))
+    print(io, '}')
+    indices = Tuple(Symbolics.Num(x) for x in TermInterface.arguments(term))
+    isempty(indices) || print(io, "_", latex_label(indices))
+    return true
+end
+
+function show_dirac(io::IO, name, kind, spectral=false)
+    label = latex_dirac_label(name, spectral)
     if kind === :ket
         print(io, raw"\lvert", label, raw"\rangle")
     elseif kind === :bra
@@ -153,6 +184,7 @@ quantum_atom_system(expr) = quantum_role_system(quantum_atom_role(expr))
 function quantum_instance_name(algebra)
     algebra === nothing && return nothing
     factory = getfield(algebra, :_factory)
+    factory isa EigenScope && return quantum_instance_name(factory.parent)
     return factory isa QuantumDeclarationFactory ? factory.instance_name : nothing
 end
 
@@ -316,19 +348,22 @@ function show_quantum_product(io::IO, operands, context; positive=false)
         following = position < length(indices) ? operands[indices[position + 1]] : nothing
         right = following === nothing ? nothing : dirac_atom(following)
         if right !== nothing && matching_dirac_pair(operand, following, left, right)
-            print(io, raw"\langle", latex_label(left[1]), raw"\mid", latex_label(right[1]), raw"\rangle")
             physical = quantum_atom_system(operand)
+            spectral = eigenstate_notation(left[1], context.scope, physical)
+            print(io, raw"\langle", latex_dirac_label(left[1], spectral),
+                  raw"\mid", latex_dirac_label(right[1], spectral), raw"\rangle")
             system = quantum_display_system(physical, operand, context.scope, context.all_systems)
             if system === nothing
                 system = quantum_display_system(physical, following, context.scope, context.all_systems)
             end
-            family = latex_dirac_family(left[1], physical, operand, context)
+            family = spectral ? nothing : latex_dirac_family(left[1], physical, operand, context)
             show_quantum_labels(io, system, family)
             position += 2
         elseif quantum_literal_scalar(operand)
             value = only(operand.arguments)
-            show_latex_factor(io, positive && position == 1 ? latex_magnitude(value) : value;
-                              leading=position == 1)
+            show_eigenvalue_factor(io, value) ||
+                show_latex_factor(io, positive && position == 1 ? latex_magnitude(value) : value;
+                                  leading=position == 1)
             position += 1
         else
             count = quantum_operator_run(operands, index)
@@ -344,10 +379,24 @@ end
 
 show_latex_system(io, system) = print(io, latex_label(Symbol(display_space_label(system))))
 
-function show_quantum_latex(io::IO, expr::CanonicalExpr)
-    context = QuantumLatexContext(expr.algebra, requires_joint_path(expr),
-                                 collect_general_state_systems!(AbstractSpace[], expr))
-    return show_quantum_latex(io, expr, context)
+quantum_latex_context(expr) =
+    QuantumLatexContext(expr.algebra, requires_joint_path(expr),
+                        collect_general_state_systems!(AbstractSpace[], expr))
+
+show_quantum_latex(io::IO, expr::CanonicalExpr) =
+    show_quantum_latex(io, expr, quantum_latex_context(expr))
+
+quantum_summand_sign(index, negative) =
+    index == 1 ? (negative ? "-" : "") : (negative ? " - " : " + ")
+
+function show_quantum_summand(io, term, index, context)
+    negative = term isa CanonicalExpr ? quantum_term_negative(term) : term.negative
+    print(io, quantum_summand_sign(index, negative))
+    if term isa CanonicalExpr
+        show_quantum_latex(io, term, context; positive=negative)
+    else
+        show_quantum_product(io, term.factors, context)
+    end
 end
 
 function show_quantum_latex(io::IO, expr::CanonicalExpr, context::QuantumLatexContext; positive=false, group_sum=true)
@@ -360,13 +409,14 @@ function show_quantum_latex(io::IO, expr::CanonicalExpr, context::QuantumLatexCo
         if label isa OperatorFamilyLabel && is_mode_operator_label(label)
             return show_latex_mode_operator(io, label, system)
         end
-        family = latex_dirac_family(atom[1], physical, expr, context)
+        spectral = eigenstate_notation(label, context.scope, physical)
+        family = spectral ? nothing : latex_dirac_family(label, physical, expr, context)
         grouped = system !== nothing && atom[2] === :ordinary
         grouped && print(io, '{')
         if role isa Union{OperatorRole,RestrictedOperatorRole}
             print(io, latex_operator_label(first(atom)))
         else
-            show_dirac(io, atom...)
+            show_dirac(io, atom..., spectral)
         end
         grouped && print(io, '}')
         show_quantum_labels(io, system, family)
@@ -404,12 +454,15 @@ function show_quantum_latex(io::IO, expr::CanonicalExpr, context::QuantumLatexCo
         if expr.method === (*)
             show_quantum_product(io, expr.arguments, context; positive)
         else
-            show_factored_quantum_sum(io, expr.arguments, context; positive) && return nothing
+            coefficient, operands = quantum_sum_parts(expr.arguments)
+            if coefficient !== nothing
+                show_latex_factor(io, coefficient)
+                print(io, raw"\,")
+                group_sum = true
+            end
             group_sum && print(io, raw"\left(")
-            for (index, operand) in pairs(expr.arguments)
-                negative = quantum_term_negative(operand)
-                print(io, index == 1 ? (negative ? "-" : "") : (negative ? " - " : " + "))
-                show_quantum_latex(io, operand, context; positive=negative)
+            for (index, operand) in pairs(operands)
+                show_quantum_summand(io, operand, index, context)
             end
             group_sum && print(io, raw"\right)")
         end
@@ -424,12 +477,6 @@ function show_quantum_latex(io::IO, expr::CanonicalExpr, context::QuantumLatexCo
     else
         show_latex_atom(io, expr)
     end
-end
-
-function Base.show(io::IO, ::MIME"text/latex", expr::CanonicalExpr)
-    print(io, raw"$$")
-    show_quantum_latex(io, expr)
-    print(io, raw"$$")
 end
 
 function Base.show(io::IO, ::MIME"text/latex", values::AbstractVecOrMat{CanonicalExpr})

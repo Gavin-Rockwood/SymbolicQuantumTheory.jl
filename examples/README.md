@@ -74,7 +74,7 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 - [Ordering operators](operator_ordering.ipynb) traces a charge shift, puts bosonic creation operators first, substitutes a value for a symbolic exponent, and uses `keep_only` and `set_zero` to select whole terms.
 - [Resolving the identity](identity_resolution.ipynb) uses `sum(expr, index, domain)` to construct a qubit resolution, hold an infinite charge sum and contract an overlap with a free index.
 - [Eigenfamilies and degeneracy](eigenfamilies.ipynb) shows which overlaps follow from an energy equation and which need more information.
-- [Simplifying with a declared algebra](algebra_simplification.ipynb) follows an operator acting on a ket, inside an overlap and on one factor of a joint state. It checks the result against the core map action.
+- [Simplifying with a declared algebra](algebra_simplification.ipynb) starts with a local eigenaction, then projects independent and correlated states, simplifies beside a held function, and supplies an overlap equation for one calculation.
 - [Local rules for products and actions](algebra_actions.ipynb) checks a bundle section law and compares two raising maps on their own state spaces.
 - [Spin-½ operator algebra](spin_half.ipynb) declares raising and lowering actions, a commutator, and a matrix element with quantum notation.
 - [Angular momentum with structured kets](angular_momentum.ipynb) uses the members of `AngularMomentum` to check symbolic ladder actions, both endpoints, and an exact spin-3/2 transition.
@@ -104,6 +104,7 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 - [Retaining exchange](retained_exchange.ipynb) conserves total occupation while removing pair creation and annihilation.
 - [Rotating frame and RWA](rotating_frame_rwa.ipynb) shows the exact rotating Hamiltonian, the counter-rotating terms and the static approximation.
 - [Driven Schrieffer–Wolff](driven_sw.ipynb) computes a detuning-dependent level shift, transforms an observable and keeps a resonant drive.
+- [One excitation shared by two modes](perturbation.ipynb) computes a dressed state, checks its normalization and finds the second-order energy shift.
 - [Kerr oscillator shifts](dispersive_kerr.ipynb) follows virtual transitions from selected occupations and checks the vacuum and excited-state shifts.
 
 ## Tensor products

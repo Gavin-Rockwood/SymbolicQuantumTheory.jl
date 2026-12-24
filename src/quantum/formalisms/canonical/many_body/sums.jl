@@ -40,7 +40,7 @@ end
     sum(A, i)
     sum(A, (i, j, ...))
 
-Bind site indices of a canonical expression using one bound boson or fermion
+Bind state labels using the declared family domains, or site indices using one boson or fermion
 mode family. Finite modes use their one-based site range. An unspecified
 site set stays formal even under `expand`. Supply explicit domains to sum
 indices from different systems or outside mode operators.
@@ -48,9 +48,14 @@ indices from different systems or outside mode operators.
 sum(expr::CanonicalExpr, index::Symbolics.Num) = sum(expr, (index,))
 
 function sum(expr::CanonicalExpr, indices::Tuple{Vararg{Symbolics.Num}})
-    isempty(indices) && throw(ArgumentError("a mode sum requires at least one index"))
+    isempty(indices) && throw(ArgumentError("a sum requires at least one index"))
     bindings = collect_mode_sum_sites!(Tuple{Symbolics.Num,AbstractSpace,Union{Nothing,Int}}[],
                                        expr, expr.algebra, indices)
+    domains = family_sum_domains(expr, indices)
+    if domains !== nothing
+        isempty(bindings) || throw(ArgumentError("mixed state and mode sums require explicit domains"))
+        return sum(expr, indices, domains)
+    end
     all(index -> any(binding -> isequal(first(binding), index), bindings), indices) ||
         throw(ArgumentError("each inferred index must label a bound boson or fermion mode"))
     _, space, count = first(bindings)

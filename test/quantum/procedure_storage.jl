@@ -30,6 +30,14 @@ end
     @test isempty(procedure_bindings(anonymous))
     @test first(load_procedure(tree)(q.N)) == q.N
 
+    group_terms = @procedure begin
+        @step collect_like_coefficients
+    end
+    stored = IOBuffer()
+    save_procedure(stored, group_terms)
+    @test isempty(procedure_bindings(seekstart(stored)))
+    @test first(load_procedure(seekstart(stored))(2 * q.N - 2 * q.Jp)) == 2 * (q.N - q.Jp)
+
     # Saving a declaration must not evaluate any of its calls again.
     calls = Ref(0)
     capture(x) = (calls[] += 1; x)

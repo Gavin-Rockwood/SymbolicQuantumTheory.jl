@@ -80,3 +80,53 @@ A proven zero gap is retained by the default algebraic split. Without enough fac
 Orders one through four are supported, with two as the default. `max_terms` bounds the symbolic expansion in an algebraic solve, matrix entries in a finite calculation, and the virtual stencil in an occupation calculation. When `parameter` is numeric, use `frame_transform(H0, V, sw)` with the unweighted first-order operator `V`. A symbolic solve can also replay the expression `frame_transform(H0 + g*V, sw)`.
 
 **Try changing the detuning.** If the modes swap which one has higher energy, $\Delta$ changes sign. The shift on the mode $x$ then changes sign too. At exact resonance the detuned formula is singular. Keep the degenerate transition in the effective Hamiltonian. The [tunable coupler example](../examples/coupler.md) shows how to keep two degenerate states in one block.
+
+## Follow one dressed state
+
+Use `perturbation(H0, V, ket; parameter=g, order=2, relations=facts)` to follow a single nondegenerate eigenstate. Declare how the operators act on the basis so the solver can find the states reached from `ket`. The commutators above alone do not specify those actions.
+
+For real $g$ with $|g|\ll|\Delta|$, the excitation initially on $x$ acquires a small amplitude on $y$.
+
+$$
+|1,0\rangle \longrightarrow
+\left(1-\frac{g^2}{2\Delta^2}\right)|1,0\rangle
++\frac{g}{\Delta}|0,1\rangle + O(g^3).
+$$
+
+The quadratic term keeps the state normalized through second order. Read `result.state` and `result.energy` for the truncated series. Entry `k+1` of `state_coefficients` and `energy_coefficients` gives the coefficient of $g^k$. For $\hat H_0+g\hat V+g^2\hat W$, pass `(V, W)` as the second argument.
+
+Supply `Assumption(Δ, Nonzero())` for a symbolic gap when justified. At resonance, diagonalize the coupled states together. The [Kerr example](../examples/kerr.md) computes a dressed state and checks its shift against the effective Hamiltonian.
+
+## Resolve a resonant pair
+
+What if two orthogonal states start at the same energy? A flip couples them at first order. Following either state alone would require dividing by zero. Instead, the solver adds the partner to the retained block and diagonalizes the interaction there.
+
+```@example guide-effective
+@algebra Doublet begin
+    @operator H :hermitian
+    @operator X :hermitian
+    @operator Z :hermitian
+    @basis level(n ∈ 0:1) begin
+        @eigen H => 5
+        @eigen Z => 1 - 2n
+        @action X => level(1 - n)
+    end
+end
+
+pair = perturbation(Doublet.H, Doublet.X, Doublet.level(0); parameter=g, order=2)
+@assert pair.bare_states == (Doublet.level(0), Doublet.level(1)) # hide
+@assert pair.hamiltonian_coefficients[2] == [0 1; 1 0] # hide
+pair.effective_hamiltonian
+```
+
+The matrix uses the order of `pair.bare_states`. Supply a tuple of kets as the third argument to choose this order or retain nearby levels together. The symmetric and antisymmetric combinations have energies $5+g$ and $5-g$. The observable `Z` remains diagonal in the retained basis even though it exchanges the two eigenbranches.
+
+```@example guide-effective
+@assert transform(Doublet.Z, pair) == [1 0; 0 -1] # hide
+@assert length(pair.branches) == 2 # hide
+[(branch.energy, branch.state) for branch in pair.branches]
+```
+
+Each branch reports `energy_order` and `state_order`. A splitting at degree one can require the degree-three Hamiltonian to determine a second-order ket correction. Here the solve stops at degree two. Use `branch.next_order` to see what to request next. `transform(A, pair)` contracts the observable with the dressed columns through `pair.block_order`.
+
+Check `pair.discovery` before interpreting the spectrum. A finite search can miss a disconnected partner. Inspect `pair.conditions` for missing actions or gap assumptions and `pair.unresolved` for subspaces with no established individual eigenvectors.

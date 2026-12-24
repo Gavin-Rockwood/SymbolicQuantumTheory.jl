@@ -33,6 +33,16 @@ function equal_family_parameter(a, b)
     return iszero(basis_reduce(a - b))
 end
 
+function equal_family_parameter(a, b, relations)
+    equal_family_parameter(a, b) && return true
+    a isa Number && b isa Number || return false
+    is_concrete_scalar(a) && is_concrete_scalar(b) && return false
+    return any(relations.equations) do equation
+        isequal(a, equation.left) && isequal(b, equation.right) ||
+            isequal(a, equation.right) && isequal(b, equation.left)
+    end
+end
+
 function operator_family_atom(expr, adjointed)
     if adjointed
         expr.method === adjoint || return nothing
@@ -48,7 +58,7 @@ function operator_family_atom(expr, adjointed)
     return label
 end
 
-function bind_operator_pattern(bindings, pattern, expr, scope=expr.algebra)
+function bind_operator_pattern(bindings, pattern, expr, scope=expr.algebra, relations=Relations())
     label = operator_family_atom(expr, pattern.adjointed)
     label === nothing && return nothing
     operator_family_name(label) === pattern.name || return nothing
@@ -66,22 +76,22 @@ function bind_operator_pattern(bindings, pattern, expr, scope=expr.algebra)
     for (slot, index) in zip(pattern.indices, indices)
         if slot isa Symbol
             if haskey(bindings, slot)
-                equal_family_parameter(getproperty(bindings, slot), index) || return nothing
+                equal_family_parameter(getproperty(bindings, slot), index, relations) || return nothing
             else
                 bindings = merge(bindings, NamedTuple{(slot,)}((index,)))
             end
         else
-            equal_family_parameter(slot, index) || return nothing
+            equal_family_parameter(slot, index, relations) || return nothing
         end
     end
     return bindings
 end
 
-function bind_operator_patterns(patterns, terms, scope)
+function bind_operator_patterns(patterns, terms, scope, relations=Relations())
     length(patterns) == length(terms) || return nothing
     bindings = (;)
     for (pattern, term) in zip(patterns, terms)
-        bindings = bind_operator_pattern(bindings, pattern, term, scope)
+        bindings = bind_operator_pattern(bindings, pattern, term, scope, relations)
         bindings === nothing && return nothing
     end
     return bindings
@@ -180,18 +190,11 @@ function checked_quantum_identities(identities, space)
     return entries
 end
 
-function quantum_identity_step(expr, algebra, relations)
+function quantum_identity_at_node(expr, algebra)
     for identity in algebra.identities
         family_identity_match(expr, identity.left) || continue
         family_identity_match(expr, identity.right) && continue
         return retain_joint_scope(identity.right, expr.algebra)
-    end
-    expr.method === identity && return nothing
-    for (i, term) in pairs(expr.arguments)
-        reduced = quantum_identity_step(term, algebra, relations)
-        reduced === nothing && continue
-        candidate = quantum_rebuild(expr.method, Base.setindex(expr.arguments, reduced, i))
-        checked_quantum_replacement(expr, candidate, relations) && return candidate
     end
     return nothing
 end
