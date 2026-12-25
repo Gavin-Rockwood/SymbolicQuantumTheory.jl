@@ -1,18 +1,19 @@
 import LinearAlgebra
+import SparseArrays
 
-function compilation_is_identity(expr::CanonicalExpr)::Bool
-    atom = quantum_leaf(expr)
-    return atom !== nothing && canonical_role(atom) isa OperatorRole &&
-           !has_restricted_domain(atom) && is_identity_chain(atom)
-end
+compilation_binding_data(matrix::AbstractMatrix) = (matrix, nothing)
+compilation_binding_data(value) = throw(ArgumentError("each operator binding requires a numeric matrix"))
+
+compilation_backend(::Nothing, spaces, dimensions) = nothing
+compilation_wrap(::Nothing, matrix) = matrix
 
 function compilation_word_kind(expr::CanonicalExpr)
     if expr.method === identity
         atom = quantum_leaf(expr)
         atom !== nothing && canonical_role(atom) isa OperatorRole &&
             !has_restricted_domain(atom) || return nothing
-        is_identity_chain(atom) && return :identity
-        return atom.method === zero ? :zero : :operator
+        identity_operator_atom(atom) && return :identity
+        return zero_operator_atom(atom) ? :zero : :operator
     elseif expr.method === adjoint
         return compilation_word_kind(only(expr.arguments))
     elseif expr.method === (*)
@@ -49,7 +50,7 @@ function validate_compilation_endpoints(expr, positions)
     return endpoints.inputs
 end
 
-function compilation_binding(key, matrix, positions)
+function compilation_binding(key, value, positions)
     message = "operator bindings require single-space operator atoms, adjoints or scalar-free products"
     key isa CanonicalExpr || throw(ArgumentError(message))
     kind = compilation_word_kind(key)
@@ -60,10 +61,10 @@ function compilation_binding(key, matrix, positions)
     boundary = only(inputs)
     slot = get(positions, boundary.space, 0)
     slot > 0 || throw(DimensionMismatch("an operator binding uses a system missing from the compilation layout"))
-    matrix isa AbstractMatrix || throw(ArgumentError("each operator binding requires a numeric matrix"))
+    matrix, native_space = compilation_binding_data(value)
     size(matrix, 1) == size(matrix, 2) ||
         throw(DimensionMismatch("operator binding matrices must be square"))
-    return (; slot, boundary, kind)
+    return (; slot, boundary, kind, matrix, native_space)
 end
 
 function bind_compilation_dimension!(dimensions, slot, count)
@@ -83,6 +84,17 @@ function bind_compilation_boundary!(boundaries, slot, boundary)
     return nothing
 end
 
+function check_compilation_entry(entry, kind, diagonal)
+    entry isa Number && is_concrete_scalar(entry) && isfinite(entry) ||
+        throw(ArgumentError("operator matrices must contain finite concrete numbers"))
+    if kind === :identity
+        (diagonal ? isone(entry) : iszero(entry)) ||
+            throw(ArgumentError("an identity binding requires the identity matrix"))
+    elseif kind === :zero
+        iszero(entry) || throw(ArgumentError("a zero operator binding requires the zero matrix"))
+    end
+end
+
 function snapshot_compilation_matrix(matrix, kind)
     type = eltype(matrix)
     infer_type = !(isconcretetype(type) && type <: Number)
@@ -90,14 +102,7 @@ function snapshot_compilation_matrix(matrix, kind)
     infer_type && (type = Union{})
     for (column, col) in enumerate(axes(matrix, 2)), (row, idx) in enumerate(axes(matrix, 1))
         entry = matrix[idx, col]
-        entry isa Number && is_concrete_scalar(entry) && isfinite(entry) ||
-            throw(ArgumentError("operator matrices must contain finite concrete numbers"))
-        if kind === :identity
-            (row == column ? isone(entry) : iszero(entry)) ||
-                throw(ArgumentError("an identity binding requires the identity matrix"))
-        elseif kind === :zero
-            iszero(entry) || throw(ArgumentError("a zero operator binding requires the zero matrix"))
-        end
+        check_compilation_entry(entry, kind, row == column)
         snapshot[row, column] = isbits(entry) ? entry : deepcopy(entry)
         infer_type && (type = promote_type(type, typeof(entry)))
     end
@@ -106,6 +111,38 @@ function snapshot_compilation_matrix(matrix, kind)
         all(isfinite, promoted) && return promoted
     end
     return snapshot
+end
+
+function snapshot_sparse_compilation_matrix(matrix, kind)
+    snapshot = SparseArrays.sparse(matrix)
+    if !(snapshot isa SparseArrays.SparseMatrixCSC)
+        rows, columns, entries = SparseArrays.findnz(snapshot)
+        snapshot = SparseArrays.sparse(rows, columns, entries, size(matrix)...)
+    end
+    rows = SparseArrays.rowvals(snapshot)
+    entries = SparseArrays.nonzeros(snapshot)
+    for column in axes(snapshot, 2)
+        found_diagonal = false
+        for index in SparseArrays.nzrange(snapshot, column)
+            diagonal = rows[index] == column
+            entry = entries[index]
+            check_compilation_entry(entry, kind, diagonal)
+            isbits(entry) || (entries[index] = deepcopy(entry))
+            found_diagonal |= diagonal
+        end
+        kind === :identity && !found_diagonal &&
+            throw(ArgumentError("an identity binding requires the identity matrix"))
+    end
+    return snapshot
+end
+
+function snapshot_compilation_matrix(matrix, kind, storage)
+    if SparseArrays.issparse(matrix)
+        snapshot = snapshot_sparse_compilation_matrix(matrix, kind)
+        return storage === :sparse ? snapshot : Matrix(snapshot)
+    end
+    snapshot = snapshot_compilation_matrix(matrix, kind)
+    return storage === :sparse ? SparseArrays.sparse(snapshot) : snapshot
 end
 
 function embed_compilation_matrix(matrix, slot, dimensions, total)
@@ -130,7 +167,21 @@ function embed_compilation_matrix(matrix, slot, dimensions, total)
     return result
 end
 
-function compilation_layout(expr::CanonicalExpr, spaces, operators::AbstractDict)
+function embed_compilation_matrix(matrix::SparseArrays.SparseMatrixCSC, slot, dimensions, total)
+    total == 0 && return SparseArrays.spzeros(eltype(matrix), 0, 0)
+    left = prod(dimensions[1:slot-1])
+    right = prod(dimensions[slot+1:end])
+    left == right == 1 && return matrix
+    unit = LinearAlgebra.I
+    return kron(SparseArrays.sparse(unit, left, left), matrix, SparseArrays.sparse(unit, right, right))
+end
+
+function compilation_layout(expr::CanonicalExpr, spaces, operators::AbstractDict;
+                            storage=:auto, max_dims=1000)
+    storage isa Symbol && storage in (:auto, :dense, :sparse) ||
+        throw(ArgumentError("storage must be :auto, :dense or :sparse"))
+    max_dims isa Integer && !(max_dims isa Bool) && max_dims > 0 ||
+        throw(ArgumentError("max_dims must be a positive integer"))
     relations = Relations()
     ordered = spaces isa Union{Tuple,AbstractVector} ? Tuple(spaces) : (spaces,)
     systems = map(value -> compilation_space(value, relations), ordered)
@@ -151,25 +202,41 @@ function compilation_layout(expr::CanonicalExpr, spaces, operators::AbstractDict
     end
 
     bindings = Tuple{CanonicalExpr,AbstractMatrix,Int,Symbol}[]
-    for (key, matrix) in operators
-        (; slot, boundary, kind) = compilation_binding(key, matrix, positions)
+    native_spaces = Any[nothing for _ in systems]
+    for (key, value) in operators
+        (; slot, boundary, kind, matrix, native_space) = compilation_binding(key, value, positions)
         bind_compilation_boundary!(boundaries, slot, boundary)
         bind_compilation_dimension!(dimensions, slot, size(matrix, 1))
+        if native_space !== nothing
+            current = native_spaces[slot]
+            current === nothing || current == native_space ||
+                throw(DimensionMismatch("native operator bindings on a system must use the same tensor dimensions"))
+            native_spaces[slot] = native_space
+        end
         push!(bindings, (key, matrix, slot, kind))
     end
     any(isnothing, dimensions) &&
         throw(ArgumentError("each compilation system needs a declared dimension or an operator matrix"))
     shape = Tuple(Int(dimension) for dimension in dimensions)
     total = prod(big, shape)
-    total <= isqrt(div(typemax(Int), sizeof(Int))) ||
-        throw(ArgumentError("the compilation layout is too large for a dense matrix"))
+    total <= max_dims ||
+        throw(ArgumentError("the compilation dimension $total exceeds max_dims=$max_dims"))
+    if storage === :auto
+        storage = !isempty(bindings) && all(binding -> SparseArrays.issparse(binding[2]), bindings) ?
+                  :sparse : :dense
+    end
+    limit = storage === :dense ? isqrt(div(typemax(Int), sizeof(Int))) : typemax(Int) - 1
+    total <= limit || throw(ArgumentError("the compilation layout is too large for $storage storage"))
     joint_dimension = Int(total)
+    native = findfirst(!isnothing, native_spaces)
+    backend = compilation_backend(native === nothing ? nothing : native_spaces[native], Tuple(native_spaces), shape)
 
-    snapshots = [snapshot_compilation_matrix(matrix, kind) for (_, matrix, _, kind) in bindings]
-    embedded = Dict{CanonicalExpr,Matrix}()
+    snapshots = [snapshot_compilation_matrix(matrix, kind, storage) for (_, matrix, _, kind) in bindings]
+    embedded = Dict{CanonicalExpr,AbstractMatrix}()
     for ((key, _, slot, _), snapshot) in zip(bindings, snapshots)
         embedded[key] = embed_compilation_matrix(snapshot, slot, shape, joint_dimension)
     end
-    unit = Matrix{Int}(LinearAlgebra.I, joint_dimension, joint_dimension)
-    return (; spaces=systems, dimensions=shape, operators=embedded, unit)
+    unit = storage === :sparse ? SparseArrays.spdiagm(0 => ones(Int, joint_dimension)) :
+           Matrix{Int}(LinearAlgebra.I, joint_dimension, joint_dimension)
+    return (; spaces=systems, dimensions=shape, operators=embedded, unit, storage, backend)
 end

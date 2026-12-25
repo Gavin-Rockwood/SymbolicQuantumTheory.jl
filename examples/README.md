@@ -103,7 +103,7 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 - [Ordered products and held integrals](held_dynamics.ipynb) compares two gate orders on a qubit and binds the times in a nested operator integral.
 - [Qubit propagators and a driven X gate](propagators.ipynb) builds ordered Dyson and Magnus integrals, checks the pulse-order sign, and derives a resonant gate in a rotating frame.
 - [Reusable qubit pulse coefficients](pulse_coefficients.ipynb) integrates a two-axis drive once and evaluates the resulting gate as the amplitude and duration vary.
-- [Compiling a two-qubit Hamiltonian](compile_operators.ipynb) reuses one numerical plan across parameter values and checks how system order changes the matrix.
+- [Compiling a two-qubit Hamiltonian](compile_operators.ipynb) checks tensor order, reuses a sparse output buffer across a pulse and shows how to pass native QuantumToolbox operators to `QobjEvo`.
 - [Reusable procedures](procedures.ipynb) applies one approximation to two transmon instances. Inspect the oscillator and coefficient definitions in each call’s history, then save and reload the [YAML recipe](transmon_procedure.yaml).
 - [Changing Hamiltonian frames](hamiltonian_frames.ipynb) includes the derivative of a rotating frame and checks a second-order commutator expansion.
 - [Commutator closure](commutator_closure.ipynb) derives a spin rotation, compares automatic and explicit frame derivatives, and applies displacement and squeezing to an oscillator.

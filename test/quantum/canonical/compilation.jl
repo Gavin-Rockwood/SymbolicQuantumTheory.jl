@@ -1,5 +1,13 @@
 using LinearAlgebra: Diagonal, I, kron
+using SparseArrays: SparseMatrixCSC, issparse, nnz, nonzeros, rowvals, sparse, spdiagm, spzeros
 using Symbolics: @variables
+
+struct UnreadableCompilationMatrix <: AbstractMatrix{Float64}
+    dimension::Int
+end
+
+Base.size(matrix::UnreadableCompilationMatrix) = (matrix.dimension, matrix.dimension)
+Base.getindex(::UnreadableCompilationMatrix, ::Int, ::Int) = error("dimension validation must precede matrix reads")
 
 @testset "Compiling numerical operators with an ordered layout" begin
     @variables g w t
@@ -365,4 +373,113 @@ end
         @test evaluate!(buffer, plan, value) === buffer
         @test buffer ≈ expected
     end
+end
+
+@testset "Compilation checks the total dimension before reading matrices" begin
+    left = HilbertSpace(:compile_limited_left; dimension=32)
+    right = HilbertSpace(:compile_limited_right; dimension=32)
+    X = operator(:X, left)
+    @test_throws ArgumentError compile(X, (left, right), Dict(X => UnreadableCompilationMatrix(32)))
+
+    binding = Dict(X => spdiagm(0 => ones(32)))
+    plan = compile(X, (left, right), binding; max_dims=1024)
+    @test plan.dimensions == (32, 32)
+    @test plan() == spdiagm(0 => ones(1024))
+    @test issparse(plan())
+    exact_left = HilbertSpace(:compile_exact_limit_left; dimension=25)
+    exact_right = HilbertSpace(:compile_exact_limit_right; dimension=40)
+    identity = operator(identitymap(exact_left))
+    exact = compile(identity, (exact_left, exact_right), Dict(); storage=:sparse)
+    @test exact() isa SparseMatrixCSC
+    @test exact() == spdiagm(0 => ones(Int, 1000))
+    for invalid in (0, -1, true, 1024.0)
+        @test_throws ArgumentError compile(X, left, binding; max_dims=invalid)
+    end
+    @test_throws ArgumentError compile(X, left, binding; storage=:unknown)
+    @test_throws ArgumentError compile(X, left, Dict(X => sparse([1], [1], [Inf], 32, 32)))
+    @test_throws ArgumentError compile(identity, exact_left, Dict(identity => spzeros(25, 25)))
+    zero_operator = simplify(0 * X)
+    @test_throws ArgumentError compile(zero_operator, left, Dict(zero_operator => binding[X]))
+end
+
+@testset "Sparse compilation preserves projected products and tensor order" begin
+    @variables g
+    left = HilbertSpace(:compile_sparse_left; dimension=2)
+    right = HilbertSpace(:compile_sparse_right; dimension=3)
+    a, B = operator(:a, left), operator(:B, right)
+    matrix_a = sparse([0 1; 0 0])
+    matrix_B = sparse([0 0 1; 0 2 0; 1 0 0])
+    projected = spdiagm(0 => [1, 2])
+    bindings = Dict(a => matrix_a, B => matrix_B, a * a' => projected)
+    H = g * a * B * a' + a'
+    identity3 = spdiagm(0 => ones(Int, 3))
+    constant = kron(matrix_a', identity3)
+    driven = kron(projected, matrix_B)
+    plan = compile(H, (left, right), bindings)
+    @test plan(2) isa SparseMatrixCSC
+    @test plan(2) == constant + 2driven
+    reversed = compile(H, (right, left), bindings; storage=:sparse)
+    @test reversed(2) == kron(identity3, matrix_a') + 2kron(matrix_B, projected)
+    fallback = compile(H, (left, right), Dict(a => matrix_a, B => matrix_B))
+    @test fallback(2) == constant + 2kron(matrix_a * matrix_a', matrix_B)
+
+    dense = compile(H, (left, right), bindings; storage=:dense)
+    @test dense(2) isa Matrix
+    @test dense(2) == plan(2)
+    mixed = merge(bindings, Dict(B => Matrix(matrix_B)))
+    @test compile(H, (left, right), mixed)(2) isa Matrix
+    @test compile(H, (left, right), mixed; storage=:sparse)(2) isa SparseMatrixCSC
+    @test_throws ArgumentError compile(exp(g * (a * a')), left, Dict(a * a' => projected); storage=:sparse)
+
+    parts = compiled_terms(plan)
+    term_matrix, coefficient = only(parts.terms)
+    @test parts.constant isa SparseMatrixCSC
+    @test term_matrix isa SparseMatrixCSC
+    @test parts.constant == constant
+    @test term_matrix == driven
+    @test coefficient(Dict(g => (t -> t - 1)), 2) == 1
+    matrix_a[1, 2] = 9
+    projected[1, 1] = 9
+    parts.constant[2, 1] = 8
+    term_matrix[1, 3] = 8
+    output = plan(2)
+    output[1, 3] = 7
+    @test plan(2) == constant + 2driven
+
+    buffer = spzeros(Float64, 6, 6)
+    buffer[1, 1] = 10
+    dense_buffer = zeros(6, 6)
+    waveform = Dict(g => (t -> t - 1))
+    evaluate!(buffer, plan, waveform, 2)
+    stored_values, stored_rows = nonzeros(buffer), rowvals(buffer)
+    for t in (2, 1, 0, 2)
+        expected = constant + (t - 1) * driven
+        @test plan(waveform, t) == expected
+        @test evaluate!(buffer, plan, waveform, t) === buffer
+        @test buffer == expected
+        @test buffer[1, 1] == 0
+        @test nnz(buffer) == nnz(constant + driven)
+        @test nonzeros(buffer) === stored_values && rowvals(buffer) === stored_rows
+        @test evaluate!(dense_buffer, plan, waveform, t) == expected
+    end
+end
+
+@testset "Sparse Hermiticity cleanup keeps sparse matrices" begin
+    @variables g
+    space = HilbertSpace(:compile_sparse_cleanup; dimension=2)
+    X = operator(:X, space)
+    matrix = sparse(ComplexF64[(1 + 4e-7im) 0; 0 (2 - 4e-7im)])
+    cleaned = spdiagm(0 => [1, 2])
+    unchecked = compile((1 + g) * X, space, Dict(X => matrix))
+    retained = compile((1 + g) * X, space, Dict(X => matrix); herm_check=1.3e-6)
+    checked = compile((1 + g) * X, space, Dict(X => matrix); herm_check=2e-6)
+    @test unchecked(2) == 3matrix
+    @test retained(2) isa SparseMatrixCSC
+    @test retained(2) == 3matrix
+    @test checked(2) == 3cleaned
+    parts = compiled_terms(checked)
+    @test parts.constant isa SparseMatrixCSC
+    @test first(only(parts.terms)) isa SparseMatrixCSC
+    @test parts.constant == first(only(parts.terms)) == cleaned
+    @test matrix[1, 1] == 1 + 4e-7im
 end

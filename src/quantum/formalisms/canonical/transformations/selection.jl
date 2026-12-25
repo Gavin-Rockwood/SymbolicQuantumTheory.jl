@@ -110,12 +110,23 @@ ignored. No rewriting occurs.
 find(expr::CanonicalExpr, selector::QuantumSelector) =
     find_quantum_nodes!(CanonicalExpr[], expr, selector, nothing)
 
+function zero_operator_factor(expr::CanonicalExpr)
+    expr.method === adjoint && return zero_operator_factor(only(expr.arguments))
+    return zero_operator_atom(quantum_leaf(expr))
+end
+
 function quantum_term_coefficient(term)
+    relations = Relations()
     if term.method === identity
         atom = only(term.arguments)
-        is_additive_zero(atom) && return 0, CanonicalExpr[]
+        is_additive_zero(atom) && isempty(joint_domain_conditions(term, relations)) &&
+            return 0, CanonicalExpr[]
     end
-    return ordered_weight_and_word(term, Relations())
+    weight, word = ordered_weight_and_word(term, relations)
+    if any(zero_operator_factor, word) && isempty(joint_domain_conditions(term, relations))
+        return 0, word
+    end
+    return weight, word
 end
 
 function quantum_word_selection_match(weight, word, selectors, scope)
@@ -128,7 +139,9 @@ end
     coefficient(term::QExpr)
 
 Return the scalar prefactor of an individual term, including any unary
-minus. Use `terms` first to inspect the summands of an operator sum.
+minus. A term containing a typed zero operator returns zero when its
+domain conditions are established. Use `terms` first to inspect the
+summands of an operator sum.
 """
 function coefficient(term::CanonicalExpr)
     term.method === (+) && !scalar_weight_syntax(term) &&
@@ -137,6 +150,97 @@ function coefficient(term::CanonicalExpr)
 end
 
 coefficient(value::ScalarValue) = value
+
+"""
+    operator_properties(atom::QExpr)
+
+Return the immutable tuple of declared properties on a named operator,
+including a member of a parameterized operator family. Declarations are
+normalized, so a unitary declaration appears as isometry and coisometry.
+Inspect each returned `Property` through its public `.predicate` and
+`.parameters` fields. An explicit adjoint must first be unwrapped with
+`atom'`.
+"""
+operator_properties(value) = throw(ArgumentError("operator_properties requires a named operator atom"))
+
+function operator_properties(expr::CanonicalExpr)
+    atom = quantum_leaf(expr)
+    if atom !== nothing && canonical_role(atom) isa Union{OperatorRole,RestrictedOperatorRole} &&
+       canonical_label(atom) isa Union{Symbol,OperatorFamilyLabel}
+        return atom.properties
+    end
+    throw(ArgumentError("operator_properties requires a named operator atom"))
+end
+
+"""
+    is_identity_operator(factor)
+
+Test whether a factor is a typed operator identity. Its explicit adjoint
+also counts as an identity.
+"""
+is_identity_operator(value) = false
+
+function is_identity_operator(expr::CanonicalExpr)
+    expr.method === adjoint && return is_identity_operator(only(expr.arguments))
+    return identity_operator_atom(quantum_leaf(expr))
+end
+
+function local_inspection_operator(expr::CanonicalExpr)
+    atom = quantum_leaf(expr)
+    return atom !== nothing && canonical_role(atom) isa OperatorRole &&
+           !has_restricted_domain(atom) && length(canonical_expression_systems(expr)) == 1
+end
+
+"""
+    is_adjoint_factor(factor)
+
+Test whether a factor is an explicit adjoint of one local operator atom.
+Use `factor'` to recover the atom and inspect its declared properties.
+"""
+is_adjoint_factor(value) = false
+
+function is_adjoint_factor(expr::CanonicalExpr)
+    expr.method === adjoint || return false
+    operand = only(expr.arguments)
+    return operand isa CanonicalExpr && local_inspection_operator(operand) &&
+           structural_adjoint_path(operand)
+end
+
+function inspected_operator_factor(factor, scope)
+    if local_inspection_operator(factor) || is_adjoint_factor(factor)
+        return selected_quantum_scope(factor, scope)
+    elseif factor.method === (+)
+        throw(ArgumentError("operator_factors requires one expanded term. Use terms to select summands"))
+    elseif factor.method === adjoint
+        throw(ArgumentError("operator_factors requires individual adjoint factors. Use the ordinary adjoint on the operand first"))
+    elseif factor.method === (^)
+        throw(ArgumentError("operator_factors cannot inspect a held power. Substitute a nonnegative integer exponent first"))
+    end
+    throw(ArgumentError("operator_factors requires local operator atoms and their adjoints"))
+end
+
+"""
+    operator_factors(term)
+
+Return the local operator factors of one expanded term as a tuple in written
+order. Use [`coefficient`](@ref) separately to obtain its scalar prefactor.
+A scalar has no operator factors. Repeated factors, explicit identities
+and typed zeros remain in the tuple so their support stays available.
+Call `expand` before inspecting products of operator sums. Apply the ordinary
+adjoint before inspecting the adjoint of a product.
+"""
+operator_factors(value) = throw(ArgumentError("operator_factors requires a canonical operator term or scalar"))
+
+function operator_factors(value::ScalarValue)
+    belongs(value, ComplexField()) ||
+        throw(ArgumentError("operator_factors requires a canonical operator term or scalar"))
+    return ()
+end
+
+function operator_factors(term::CanonicalExpr)
+    _, word = ordered_weight_and_word(term, Relations())
+    return Tuple(inspected_operator_factor(factor, term.algebra) for factor in word)
+end
 
 """
     terms(expr::QExpr; proportional_to=nothing)

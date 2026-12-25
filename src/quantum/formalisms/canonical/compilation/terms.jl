@@ -153,7 +153,7 @@ end
 
 function collect_affine_compilation!(terms, expression, negative=false, conjugate=false)
     if expression isa AbstractMatrix
-        matrix = conjugate ? adjoint(expression) : expression
+        matrix = conjugate ? compilation_adjoint(expression) : expression
         push!(terms, (negative ? -matrix : matrix, nothing))
         return true
     end
@@ -163,7 +163,7 @@ function collect_affine_compilation!(terms, expression, negative=false, conjugat
         return all(term -> collect_affine_compilation!(terms, term, negative, conjugate), arguments)
     elseif operation === (-)
         return collect_affine_compilation!(terms, only(arguments), !negative, conjugate)
-    elseif operation === adjoint
+    elseif operation === adjoint || operation === compilation_adjoint
         return collect_affine_compilation!(terms, only(arguments), negative, !conjugate)
     elseif operation in ((*), compilation_product)
         matrices = filter(term -> term isa AbstractMatrix, arguments)
@@ -179,7 +179,7 @@ function collect_affine_compilation!(terms, expression, negative=false, conjugat
             residual === nothing && (offset = add_compilation_offset(offset, dynamic_factor))
         end
         if conjugate
-            matrix, factor, offset = adjoint(matrix), conj(factor), conj(offset)
+            matrix, factor, offset = compilation_adjoint(matrix), conj(factor), conj(offset)
             dynamic_factor = conj(dynamic_factor)
             residual = residual === nothing ? nothing : compilation_call(conj, (residual,))
         end
@@ -202,7 +202,20 @@ function compilation_hermiticity(matrix, threshold)
     iszero(threshold) && return matrix
     LinearAlgebra.ishermitian(matrix) && return matrix
     defect = matrix - adjoint(matrix)
-    return sum(LinearAlgebra.svdvals(defect)) < threshold ? (matrix + adjoint(matrix)) / 2 : matrix
+    return compilation_trace_norm_below(defect, threshold) ? (matrix + compilation_adjoint(matrix)) / 2 : matrix
+end
+
+compilation_trace_norm_below(defect, threshold) = sum(LinearAlgebra.svdvals(defect)) < threshold
+
+function compilation_trace_norm_below(defect::SparseArrays.SparseMatrixCSC, threshold)
+    values = SparseArrays.nonzeros(defect)
+    LinearAlgebra.norm(values) >= threshold && return false
+    sum(abs, values) < threshold && return true
+    rows, columns, _ = SparseArrays.findnz(defect)
+    nonzero = findall(!iszero, values)
+    support_rows = sort!(unique!(rows[nonzero]))
+    support_columns = sort!(unique!(columns[nonzero]))
+    return compilation_trace_norm_below(Matrix(defect[support_rows, support_columns]), threshold)
 end
 
 function finish_compilation(expression, unit, scalar, shift, threshold)
@@ -213,7 +226,7 @@ function finish_compilation(expression, unit, scalar, shift, threshold)
         shifted = iszero(shift) ? expression : compilation_call(+, (expression, -shift * unit))
         return isone(scalar) ? shifted : compilation_call(*, (scalar, shifted))
     end
-    constant = -shift * unit
+    constant = compilation_shifted_zero(unit, shift)
     dynamic = Tuple{AbstractMatrix,Any}[]
     for (matrix, coefficient) in terms
         if coefficient === nothing
@@ -224,6 +237,13 @@ function finish_compilation(expression, unit, scalar, shift, threshold)
         end
     end
     return AffineCompilation(compilation_hermiticity(scalar * constant, threshold), Tuple(dynamic))
+end
+
+compilation_shifted_zero(unit, shift) = -shift * unit
+
+function compilation_shifted_zero(unit::SparseArrays.SparseMatrixCSC, shift)
+    iszero(shift) || return -shift * unit
+    return SparseArrays.spzeros(Base.promote_op(*, typeof(shift), eltype(unit)), size(unit)...)
 end
 
 compilation_positions!(positions, value) = positions
@@ -241,6 +261,29 @@ function compiled_term_callback(coefficient, inputs)
     return (parameters, time) -> evaluate_compilation(coefficient, runtime_variables(inputs, parameters, time, positions))
 end
 
+snapshot_compiled_term(matrix) = deepcopy(Matrix(matrix))
+snapshot_compiled_term(matrix::Union{Matrix,SparseArrays.SparseMatrixCSC}) = deepcopy(matrix)
+
+compiled_term_eltype(backend, constant, terms) = nothing
+
+snapshot_compiled_term(matrix, ::Nothing) = snapshot_compiled_term(matrix)
+
+function snapshot_compiled_term(matrix, ::Type{T}) where {T}
+    eltype(matrix) === T && return snapshot_compiled_term(matrix)
+    converted = Matrix{T}(matrix)
+    return isbitstype(T) ? converted : deepcopy(converted)
+end
+
+function snapshot_compiled_term(matrix::SparseArrays.SparseMatrixCSC, ::Type{T}) where {T}
+    eltype(matrix) === T && return snapshot_compiled_term(matrix)
+    values = Vector{T}(undef, length(matrix.nzval))
+    for (index, value) in pairs(matrix.nzval)
+        converted = convert(T, value)
+        values[index] = isbitstype(T) ? converted : deepcopy(converted)
+    end
+    return SparseArrays.SparseMatrixCSC(size(matrix)..., copy(matrix.colptr), copy(matrix.rowval), values)
+end
+
 """
     compiled_terms(plan)
 
@@ -251,14 +294,20 @@ coefficient. The matrices are copies and can be modified independently of the
 plan. Nonseparable operations such as parameter-dependent matrix exponentials
 remain callable as plans. For distributed products, supply complete matrix
 words for the resulting operator terms when projection changes a product.
+For a time-dependent QuantumToolbox plan, the exported matrices share a
+complex floating-point element type so `QobjEvo` can accept fractional and
+complex coefficients. Static plans and ordinary matrix exports preserve
+their original element types.
 """
 function compiled_terms(plan::MatrixCompilationPlan)
     expression = plan.expression
     expression isa AffineCompilation ||
         throw(ArgumentError("the compiled plan has no fixed-matrix term decomposition"))
-    constant = deepcopy(Matrix(expression.constant))
+    type = compiled_term_eltype(plan.backend, expression.constant, expression.terms)
+    constant = compilation_wrap(plan.backend, snapshot_compiled_term(expression.constant, type))
     terms = map(expression.terms) do (matrix, coefficient)
-        return deepcopy(Matrix(matrix)), compiled_term_callback(coefficient, plan.inputs)
+        return compilation_wrap(plan.backend, snapshot_compiled_term(matrix, type)),
+               compiled_term_callback(coefficient, plan.inputs)
     end
     return (; constant, terms)
 end

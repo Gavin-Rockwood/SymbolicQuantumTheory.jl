@@ -8,7 +8,7 @@ struct CompiledMatrixOperation{F,A}
     arguments::A
 end
 
-struct MatrixCompilationPlan{P,K,S,D,I,E,V}
+struct MatrixCompilationPlan{P,K,S,D,I,E,V,B}
     parameters::P
     keys::K
     spaces::S
@@ -16,11 +16,13 @@ struct MatrixCompilationPlan{P,K,S,D,I,E,V}
     inputs::I
     expression::E
     evaluation::V
+    storage::Symbol
+    backend::B
 end
 
-function MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression)
+function MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression, storage, backend)
     evaluation = prepare_compilation_evaluation(expression)
-    return MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression, evaluation)
+    return MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression, evaluation, storage, backend)
 end
 
 const CompilationLiteral = Union{Number,AbstractMatrix}
@@ -164,8 +166,11 @@ function lookup_compilation_matrix(expr, layout)
     matrix === nothing || return matrix
     partner = adjoint(expr)
     matrix = get(layout.operators, partner, nothing)
-    return matrix === nothing ? nothing : adjoint(matrix)
+    return matrix === nothing ? nothing : compilation_adjoint(matrix)
 end
+
+compilation_adjoint(matrix) = adjoint(matrix)
+compilation_adjoint(matrix::SparseArrays.SparseMatrixCSC) = copy(adjoint(matrix))
 
 function compilation_local_products(factors, context)
     layout = context.layout
@@ -209,7 +214,7 @@ function lower_compilation(expr, context)
     end
     if method === identity
         value = only(expr.arguments)
-        compilation_is_identity(expr) && return layout.unit
+        identity_operator_atom(value) && return layout.unit
         value isa CanonicalLeaf && value.method === zero && return zero(layout.unit)
         throw(ArgumentError("no matrix binding for operator $expr"))
     elseif method === (*)
@@ -224,7 +229,13 @@ function lower_compilation(expr, context)
         degree isa Integer && !(degree isa Bool) && degree >= 0 ||
             throw(ArgumentError("matrix compilation requires a nonnegative integer operator power"))
         return compilation_call(^, (lower_compilation(base, context), degree))
-    elseif method in ((-), adjoint, exp, sin, cos)
+    elseif method === adjoint
+        return compilation_call(compilation_adjoint, (lower_compilation(only(expr.arguments), context),))
+    elseif method in (exp, sin, cos)
+        layout.storage === :sparse &&
+            throw(ArgumentError("matrix exp, sin and cos require storage=:dense"))
+        return compilation_call(method, (lower_compilation(only(expr.arguments), context),))
+    elseif method === (-)
         return compilation_call(method, (lower_compilation(only(expr.arguments), context),))
     end
     throw(ArgumentError("unsupported operator operation in matrix compilation"))
@@ -264,7 +275,8 @@ end
 """
     compile(expr::CanonicalExpr, spaces, operators; parameters=nothing,
             free_parameters=nothing, auto_time_dependence=true, scalar=1,
-            energy_shift=0, herm_check=0, max_terms=4096)
+            energy_shift=0, herm_check=0, max_terms=4096, storage=:auto,
+            max_dims=1000)
 
 Compile a canonical expression to a callable numerical matrix plan. `spaces`
 sets tensor order, with its first space varying slowest. `operators` maps
@@ -275,6 +287,12 @@ factors on each space. The plan snapshots the matrices and returns a fresh
 matrix on each call. Products of sums distribute before complete-word
 lookup, including inside operator functions. `max_terms` bounds the
 number of summands in a distributive expansion.
+`storage` selects `:dense`, `:sparse`, or automatic storage from the
+supplied bindings. `max_dims` bounds the total dimension. Matrix `exp`,
+`sin`, and `cos` require dense storage.
+With QuantumToolbox loaded, operator bindings may mix matrices and
+`QuantumObject` operators. A plan with a `QuantumObject` binding returns
+operators with subsystem dimensions in the requested tensor order.
 
 Call the plan with finite real values in `plan.parameters` order, or pass a
 dictionary keyed by `plan.keys`. Passing `parameters` as a dictionary fixes
@@ -294,6 +312,8 @@ For a fixed-matrix term decomposition, `herm_check > 0` symmetrizes each
 final scaled matrix whose Hermiticity defect has trace norm below the
 threshold. Use [`compiled_terms`](@ref) to obtain those matrices and their
 scalar callbacks.
+With sparse storage, a positive threshold may require a dense SVD of the
+nonzero defect support when sparse norm bounds cannot decide the comparison.
 
 Supports scalar coefficients, ordered sums and products, adjoints, and matrix
 `exp`, `sin`, and `cos`. Substitute operator labels and evaluate held expressions
@@ -304,7 +324,8 @@ before compilation.
 """
 function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameters=nothing,
                  free_parameters=nothing, auto_time_dependence=true, scalar=1,
-                 energy_shift=0, herm_check=0, max_terms=4096)
+                 energy_shift=0, herm_check=0, max_terms=4096, storage=:auto,
+                 max_dims=1000)
     contains_held_binding(expr) && throw(ArgumentError("evaluate held expressions before compiling"))
     relations = Relations()
     quantum_role(expr, relations) === :operator ||
@@ -319,9 +340,10 @@ function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameter
         throw(ArgumentError("max_terms must be a positive machine-sized integer"))
     inputs = compilation_inputs(expr, parameters, free_parameters, auto_time_dependence)
     expanded = expand_compilation_expression(expr, relations, Int(max_terms))
-    layout = compilation_layout(expanded, spaces, operators)
+    layout = compilation_layout(expanded, spaces, operators; storage, max_dims)
     context = (; layout, inputs, coefficients=Dict{Number,Any}())
     expression = lower_compilation(expanded, context)
     result = finish_compilation(expression, layout.unit, scalar, energy_shift, herm_check)
-    return MatrixCompilationPlan(inputs.parameters, inputs.keys, layout.spaces, layout.dimensions, inputs, result)
+    return MatrixCompilationPlan(inputs.parameters, inputs.keys, layout.spaces, layout.dimensions,
+                                 inputs, result, layout.storage, layout.backend)
 end

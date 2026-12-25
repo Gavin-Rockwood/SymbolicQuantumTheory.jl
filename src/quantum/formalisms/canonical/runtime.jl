@@ -2,6 +2,14 @@
 quantum_leaf(expr) = expr.method === identity && only(expr.arguments) isa CanonicalLeaf ?
                      only(expr.arguments) : nothing
 
+identity_operator_atom(value) = false
+identity_operator_atom(atom::CanonicalLeaf) =
+    canonical_role(atom) isa OperatorRole && !has_restricted_domain(atom) && is_identity_chain(atom)
+
+zero_operator_atom(value) = false
+zero_operator_atom(atom::CanonicalLeaf) =
+    canonical_role(atom) isa OperatorRole && !has_restricted_domain(atom) && atom.method === zero
+
 # Imported leaves keep their original realization. Metadata queries use
 # an atom view so a core property proof cannot trigger a new realization.
 runtime_leaf(atom::CanonicalAtom) = atom

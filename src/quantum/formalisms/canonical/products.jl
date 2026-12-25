@@ -254,6 +254,24 @@ end
 satisfies(expr::CanonicalExpr, property::Property, relations::Relations=Relations()) =
     quantum_property(expr, property, relations)
 
+"""
+    is_unitary(A::QExpr, [relations])
+
+Check whether the available declarations and relations establish that `A`
+is unitary. A result of `false` means the property is unproven.
+"""
+is_unitary(A::CanonicalExpr, relations::Relations=Relations()) =
+    satisfies(A, Unitary(), relations)
+
+"""
+    is_hermitian(A::QExpr, [relations])
+
+Check whether the available declarations and relations establish that `A`
+is self-adjoint. A result of `false` means the property is unproven.
+"""
+is_hermitian(A::CanonicalExpr, relations::Relations=Relations()) =
+    satisfies(A, SelfAdjoint(), relations)
+
 function hasprop(expr::CanonicalExpr, property::Property)
     expr.method === identity && only(expr.arguments) isa CanonicalLeaf &&
         return hasprop(only(expr.arguments), property)

@@ -210,6 +210,80 @@ result to keep a particular sample before overwriting the buffer.
 Matrix functions such as a time-dependent exponential can still
 allocate intermediate matrices.
 
+### Check the joint dimension before compiling
+
+Three oscillators with ten levels each give a joint dimension of
+$10^3 = 1000$. Adding a two-level spectator doubles it, even when the
+Hamiltonian acts only on the oscillators. By default, `compile` accepts
+the first layout and rejects the second before copying the bindings or
+building any joint matrices. To allow the larger layout deliberately,
+pass `max_dims=2000`.
+
+The default `max_dims=1000` limits the product of the local dimensions for
+dense and sparse storage. For a memory estimate, a single dense
+`ComplexF64` matrix at dimension 2000 takes about 64 MB. A driven model
+can retain several such matrices.
+
+### Choose storage for a sweep
+
+With `storage=:auto`, supplying only sparse matrices gives a sparse plan.
+A mix of dense and sparse matrices gives a dense plan. Set
+`storage=:sparse` or `storage=:dense` to choose explicitly, and inspect
+`plan.storage` to see the result.
+
+During a pulse, a coupling may pass through zero and become nonzero
+again. For a sparse sum of fixed operators, the compiler records all
+positions that can contribute. Reuse a buffer from the first sample with
+`evaluate!` to update the values at those positions. The buffer can
+contain stored zeros when a drive is off.
+
+Matrix functions such as `exp(g * q1.X)` can fill an entire matrix.
+Choose `storage=:dense` for matrix `exp`, `sin` or `cos`. A scalar pulse
+such as `sin(g) * q1.X` works with sparse storage.
+
+The optional `herm_check` compares the trace norm of each matrix's
+Hermiticity defect with a tolerance. The default of zero skips the check.
+With a positive tolerance the compiler first tries inexpensive sparse
+bounds. If they are inconclusive, it computes singular values on a dense
+copy of the affected rows and columns. That can be the full matrix.
+
+### Pass operators from QuantumToolbox
+
+Load QuantumToolbox alongside SymbolicQuantumTheory to activate the
+extension. Use the local operators directly in the dictionary. For
+example, binding `q1.X` to `QT.sigmax()` lets the compiler place it on
+the first qubit and include the identity on the second.
+
+When any binding is a QuantumToolbox operator, the plan and
+`compiled_terms` return operators with the subsystem dimensions in the
+chosen order. A dictionary containing only Julia matrices still gives
+Julia matrices. You can reuse a compatible operator as the destination
+for `evaluate!`.
+
+Here the drive changes the strength of $X_1 Z_2$ while a detuning
+acts on the first qubit. You can sample the operator directly or pass
+the same fixed operators and pulse callbacks to `QT.QobjEvo`.
+
+```julia
+import QuantumToolbox as QT
+
+bindings = Dict(q1.X => QT.sigmax(), q1.Z => QT.sigmaz(), q2.Z => QT.sigmaz())
+drive = compile(0.5 * q1.Z + g * joint, (q1, q2), bindings)
+envelope = Dict(g => t -> sin(t))
+sample = drive(envelope, 0.25)
+
+parts = compiled_terms(drive)
+evolution = QT.QobjEvo((parts.constant, parts.terms...))
+@assert evolution(envelope, 0.25) ≈ sample
+```
+
+For a driven QuantumToolbox plan, `compiled_terms` gives the solver
+matrices with a common complex floating-point element type. This matters
+even for real pulses. Expanding $(N-n_g I)^2$ produces a term $n_g^2 I$,
+and an integer identity cannot store a fractional coefficient. You can
+leave the identity out of the bindings. The compiler supplies it and
+keeps sparse storage when the plan is sparse.
+
 ### Keep paths through discarded states
 
 Return to the charge cutoff above. If you supply only `Charge.S => T`,
@@ -219,6 +293,9 @@ supply the complete product as well, using
 `(Charge.S' * Charge.S) => whole_product`. This entry takes precedence
 when the complete local product matches. It does not change the
 matrix used for a single shift.
+
+To discover products programmatically, use
+[`operator_factors` on each expanded summand](rewriting.md#Inspect-one-product-before-projection).
 
 ```@example guide-representations
 shift_product = Charge.S' * Charge.S

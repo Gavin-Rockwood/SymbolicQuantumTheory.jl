@@ -56,6 +56,22 @@ function quantum_product_property(expr, property, relations)
     return all(factor -> quantum_structural_property(factor, Property(predicate), relations), factors)
 end
 
+# Addition may be reordered, while each summand keeps its operator word.
+function same_quantum_summands(left, right)
+    left.method === (+) && right.method === (+) &&
+        length(left.arguments) == length(right.arguments) || return false
+    counts = Dict{CanonicalExpr,Int}()
+    for term in left.arguments
+        counts[term] = get(counts, term, 0) + 1
+    end
+    for term in right.arguments
+        count = get(counts, term, 0)
+        count > 0 || return false
+        counts[term] = count - 1
+    end
+    return true
+end
+
 # Structural guarantees used without recursively calling the simplifier.
 function quantum_structural_property(expr, property, relations)
     assumes_quantum_expression(expr, property, relations) && return true
@@ -105,7 +121,16 @@ function quantum_structural_property(expr, property, relations)
         end
     elseif name === :self_adjoint
         full_quantum_operator_domain(expr) || return false
-        isequal(auto_quantum_adjoint(expr), expr) && return true
+        if expr.method === adjoint || quantum_identity(expr, relations)
+            endpoints = quantum_endpoint_data(expr)
+            if same_joint_boundaries(endpoints.inputs, endpoints.outputs) &&
+               isempty(joint_domain_conditions(expr, relations))
+                expr.method !== adjoint && return true
+                quantum_structural_property(only(expr.arguments), property, relations) && return true
+            end
+        end
+        dual = auto_quantum_adjoint(expr)
+        (isequal(dual, expr) || same_quantum_summands(dual, expr)) && return true
         return quantum_dyad_state(expr, relations) !== nothing
     elseif name in (:idempotent, :orthogonal_projection, :positive)
         name === :idempotent && assumes_quantum_expression(expr, OrthogonalProjection(), relations) &&

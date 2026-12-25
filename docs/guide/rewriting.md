@@ -164,6 +164,81 @@ coefficient(polynomial, left.N)
 
 To name several coefficients and keep their formulas, use `parameterize` in a [reusable procedure](procedures.md).
 
+## Inspect one product before projection
+
+A finite basis can hide an intermediate state. For instance, creation
+can take the highest retained oscillator state outside the basis, and
+annihilation can bring it back. To look up the matrix of that complete
+product, you need to know exactly which factors occur and in what order.
+
+Use `coefficient(term)` for the scalar and `operator_factors(term)` for
+the ordered tuple. The rightmost operator acts first. Reading the tuple
+leaves repeated factors and adjoints in place.
+
+```@example guide-rewriting
+term = 3 * Boson.a * Boson.a'
+word = operator_factors(term)
+@assert word == (Boson.a, Boson.a') # hide
+@assert coefficient(term) == 3 # hide
+@assert coefficient(term) * prod(word) == term # hide
+(coefficient(term), word)
+```
+
+For a Hamiltonian, first call `terms(expand(H))` and inspect each
+summand separately. A scalar has no operator factors. A typed identity,
+including `Boson.a^0`, keeps its space. A typed zero also keeps its
+space. Once domain conditions are resolved, you can skip terms with
+zero coefficients before looking up operators. For example, a zero
+multiplied by a guarded reciprocal still needs a nonzero denominator.
+Substitute a nonnegative integer for a symbolic exponent before
+inspecting a power.
+
+### Read an operator's declarations
+
+To check whether an operator is unitary or Hermitian, ask SQT directly.
+The algebra at the start of this article declares both properties for
+`Boson.X`. The product below is also unitary because its scalar
+prefactor has modulus one.
+
+```@example guide-rewriting
+@assert is_unitary(Boson.X) && is_hermitian(Boson.X)
+@assert is_unitary(im * Boson.X)
+@assert !is_hermitian(im * Boson.X)
+@assert is_hermitian(Boson.a + Boson.a')
+(is_unitary(Boson.a), is_hermitian(Boson.a))
+```
+
+Both checks return `false` when SQT cannot establish the property.
+You can supply additional evidence with `is_unitary(A, facts)` or
+`is_hermitian(A, facts)`, where `facts` is a `Relations` object.
+Taking the adjoint of $a+a^\dagger$ exchanges the two summands, leaving
+the sum unchanged. For a product, factor order still matters. Two
+Hermitian factors can have a non-Hermitian product.
+
+Two components may both call their annihilation operator `a`. A custom
+property can record which component owns each operator. Here the first
+parameter identifies the component and the second names the local operator.
+
+```@example guide-rewriting
+mode = HilbertSpace(:mode)
+lowering = operator(:a, mode; properties=(Property(:owner, :resonator, :a),))
+factor = first(operator_factors(lowering' * lowering))
+atom = is_adjoint_factor(factor) ? factor' : factor
+owner = only(p for p in operator_properties(atom) if p.predicate === :owner)
+@assert owner.parameters == (:resonator, :a) # hide
+@assert is_identity_operator(lowering^0) # hide
+owner.parameters
+```
+
+Use `is_identity_operator` to recognize an identity before reading
+declarations. `operator_properties` accepts a named operator and returns
+an immutable tuple of the declarations stored by SQT. For instance,
+`:unitary` gives both `:isometry` and `:coisometry`. Custom tags keep
+their predicate and ordered parameters. An explicit adjoint needs
+unwrapping, as above.
+Keep the original factor for the [projected product](representations.md#Keep-paths-through-discarded-states)
+so that the lookup still distinguishes creation from annihilation.
+
 ## Group terms with a shared coefficient
 
 In a [capacitive coupling](../examples/transmon-expansion.md), the same strength $g$ multiplies four different products. Add a detuning $\Delta$ on the left oscillator and expand. Which terms share a coefficient?

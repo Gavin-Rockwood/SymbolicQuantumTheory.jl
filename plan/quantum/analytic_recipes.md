@@ -357,6 +357,24 @@ states. QD can reuse the callable while the basis and the supplied
 matrices stay fixed. If a parameter changes either, QD needs the
 dependency information from step 1 to invalidate the affected products.
 
+### Inspect products for the QuantumDevices projection cache
+
+Use the [inspection API](../../docs/guide/rewriting.md#Inspect-one-product-before-projection)
+before constructing projected matrices. For each summand from
+`terms(expand(H))`, read the scalar with `coefficient(term)` and keep
+the tuple from `operator_factors(term)` in order. For `g * A * B' * A`,
+both occurrences of `A` and the adjoint on `B` participate in the
+projected product. A locally truncated product can miss intermediate
+states. Supply the complete product as a binding when that matters.
+
+Skip zero coefficients and handle identities with `is_identity_operator`.
+An explicit adjoint factor `f` has `is_adjoint_factor(f) == true`.
+Read `operator_properties(f')` in that case and `operator_properties(f)`
+otherwise. QuantumDevices interprets the `predicate` and `parameters`
+of its own ownership tags. Keep the original factor in the cache key.
+The [inspection tests](../../test/quantum/canonical/operator_inspection.jl)
+cover the contract between the two packages.
+
 ## What QD could do with the result
 
 For one bare transmon in the quartic approximation, the inverse is explicit.

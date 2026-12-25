@@ -21,10 +21,15 @@ end
 
 @inline function (plan::MatrixCompilationPlan)(args::Vararg{Any,N}) where {N}
     values = compilation_call_values(plan, args)
-    return allocate_compilation_result(plan.evaluation, values)
+    return compilation_wrap(plan.backend, allocate_compilation_result(plan.evaluation, values))
 end
 
-allocate_compilation_result(expression, values) = Matrix(evaluate_compilation(expression, values))
+function allocate_compilation_result(expression, values)
+    return copy_compilation_matrix(evaluate_compilation(expression, values))
+end
+
+copy_compilation_matrix(matrix) = Matrix(matrix)
+copy_compilation_matrix(matrix::SparseArrays.SparseMatrixCSC) = copy(matrix)
 
 struct CompiledEntrySum{M,A,C}
     constant::M
@@ -35,8 +40,11 @@ end
 prepare_compilation_evaluation(expression) = expression
 
 function prepare_compilation_evaluation(expression::AffineCompilation)
-    return CompiledEntrySum(expression.constant, map(first, expression.terms), map(last, expression.terms))
+    entries = CompiledEntrySum(expression.constant, map(first, expression.terms), map(last, expression.terms))
+    return prepare_compilation_entries(entries)
 end
+
+prepare_compilation_entries(entries::CompiledEntrySum) = entries
 
 @inline function compilation_weights(expression::CompiledEntrySum, values)
     coefficients = expression.coefficients
@@ -132,7 +140,10 @@ the compiled square matrix's size, and share no storage with the plan's matrices
 Each completed entry is converted to the destination element type.
 
 Plans with a fixed-matrix term decomposition write their result directly to the
-destination. Other plans, such as parameter-dependent matrix exponentials,
+destination. Sparse destinations for sparse plans use the union of all their
+term patterns. Entries outside that pattern are removed, and positions within
+it are retained even when their values vanish. Other plans, such as
+parameter-dependent matrix exponentials,
 compute the intermediate matrix operations before copying their result.
 """
 @inline function evaluate!(destination::AbstractMatrix, plan::MatrixCompilationPlan, args::Vararg{Any,N}) where {N}
@@ -144,3 +155,5 @@ compute the intermediate matrix operations before copying their result.
     values = compilation_call_values(plan, args)
     return write_compilation_result!(destination, plan.evaluation, values)
 end
+
+include("sparse_evaluation.jl")

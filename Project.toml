@@ -7,6 +7,7 @@ LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
 Latexify = "23fbe1c1-3f47-55db-b15f-69d7ec21a316"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
 SymbolicUtils = "d1185830-fcd6-423d-90d6-eec64667417b"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
@@ -15,15 +16,18 @@ YAML = "ddb6d928-2868-570f-bddf-ab3f9cf99eb6"
 
 [weakdeps]
 IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
+QuantumToolbox = "6c2fb7c5-b903-41d2-bc5e-5a7c320b9fab"
 
 [extensions]
 SymbolicQuantumTheoryIJuliaExt = "IJulia"
+SymbolicQuantumTheoryQuantumToolboxExt = "QuantumToolbox"
 
 [compat]
 IJulia = "1"
 LaTeXStrings = "1.4.1"
 Latexify = "0.16.12"
 OrderedCollections = "1, 2"
+QuantumToolbox = "0.50, 0.51, 0.52"
 SpecialFunctions = "2.9"
 SymbolicUtils = "=4.51.0"
 Symbolics = "=7.46.0"
