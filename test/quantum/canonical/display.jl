@@ -341,3 +341,14 @@ end
     @test occursin(" ground", plain)
     @test !occursin(raw"\begin{bmatrix}", plain)
 end
+
+@testset "Symbolic products avoid tilde spacing in LaTeX" begin
+    H = HilbertSpace(:products)
+    @variables g ω t κ
+    states = [ket(Symbol(:s, k), H) for k in 1:8]
+    total = sum(k * g^2 * ω * t * κ / (2ω) * state for (k, state) in enumerate(states))
+    rendered = repr(MIME"text/latex"(), total)
+    # KaTeX counts each ~ as a macro expansion and refuses output with more than 1000.
+    @test !occursin('~', rendered)
+    @test occursin(raw"\ ", rendered)
+end

@@ -1,26 +1,42 @@
-import LinearAlgebra: Hermitian, eigen
+# The parts of a reduced value are not known to be reduced themselves.
+perturbation_reim(z, reduce) = z isa Complex ? (reduce(real(z)), reduce(imag(z))) : (z, 0)
+
+function perturbation_assume!(assumptions, kind, gap)
+    any(x -> x.kind === kind && isequal(x.gap, gap), assumptions) ||
+        push!(assumptions, (; kind, gap))
+    return assumptions
+end
 
 # For a Hermitian doublet choose the column with the larger first component.
 # The sign of a real exchange can be kept symbolic at exact resonance.
-function perturbation_doublet(A, ctx)
+function perturbation_doublet(A, ctx, assumed)
     center = ctx.reduce((A[1,1] + A[2,2]) * (1//2))
-    δ = real(ctx.reduce((A[1,1] - A[2,2]) * (1//2)))
+    δ = first(perturbation_reim(ctx.reduce((A[1,1] - A[2,2]) * (1//2)), ctx.reduce))
     b = A[2,1]
-    x, y = reim(b)
-    known = ctx.classify(x) === :nonzero || ctx.classify(y) === :nonzero
-    if iszero(δ) && (iszero(x) || iszero(y))
-        known || return nothing
+    x, y = perturbation_reim(b, ctx.reduce)
+    numeric = δ isa Union{Integer,Rational}
+    resonant = iszero(δ) && (iszero(x) || iszero(y))
+    # A proven nonzero exchange allows either pivot. With an unknown
+    # exchange we need a definite sign of δ to avoid a vanishing pivot.
+    if resonant || !(numeric && !iszero(δ))
+        sx = ctx.classify(x)
+        sy = sx === :nonzero ? :unused : ctx.classify(y)
+        if sx !== :nonzero && sy !== :nonzero
+            ctx.assume && !(sx === :zero && sy === :zero) || return nothing
+            exchange = iszero(y) ? x : iszero(x) ? y : ctx.reduce(x^2 + y^2)
+            perturbation_assume!(assumed, :exchange, exchange)
+        end
+    end
+    if resonant
         shift = iszero(y) ? x : y
         c = ctx.root(1//2)
         v = iszero(y) ? c : im * c
     else
-        # A proven nonzero exchange allows either pivot. With an unknown
-        # exchange we need a definite sign of δ to avoid a vanishing pivot.
-        numeric = δ isa Union{Integer,Rational,AbstractFloat}
-        known || (numeric && !iszero(δ)) || return nothing
         radius = ctx.root(ctx.reduce(δ^2 + x^2 + y^2))
         shift = numeric && δ < 0 ? -radius : radius
         pivot = ctx.reduce(δ + shift)
+        # Rounded input can cancel the pivot, which leaves no usable column.
+        iszero(pivot) && return nothing
         c = ctx.root(ctx.divide(pivot, 2shift))
         v = ctx.divide(b * c, pivot)
     end
@@ -69,56 +85,57 @@ function perturbation_rank_one(A, ctx)
         scale = ctx.root(ctx.divide(1, real(v' * v)))
         R[:,j] = scale .* v
     end
-    return Number[sum(A[i,i] for i in 1:n); zeros(Int, n-1)], R
+    return Number[ctx.reduce(sum(A[i,i] for i in 1:n)); zeros(Int, n-1)], R
 end
 
-function perturbation_spectrum(A, ctx)
+# Only exact splittings are returned. Other sectors stay unresolved.
+function perturbation_spectrum(A, ctx, assumed)
     n = size(A, 1)
     n == 1 && return (Number[A[1,1]], ones(Number, 1, 1))
-    n == 2 && return perturbation_doublet(A, ctx)
+    n == 2 && return perturbation_doublet(A, ctx, assumed)
     exact(x) = x isa Union{Integer,Rational}
-    machine(x) = exact(x) || x isa Union{Float32,Float64}
-    if all(x -> exact(real(x)) && exact(imag(x)), A)
-        rank_one = perturbation_rank_one(A, ctx)
-        rank_one === nothing || return rank_one
-    elseif !all(x -> machine(real(x)) && machine(imag(x)), A)
-        return nothing
-    end
-    numeric = complex.(Float64.(real.(A)), Float64.(imag.(A)))
-    all(isfinite, numeric) || return nothing
-    spectrum = eigen(Hermitian(numeric))
-    # Eigensolver roundoff cannot certify distinct branches near a multiple
-    # root. Never invert an apparent gap on the scale of the backward error.
-    bound = 8n * eps(maximum(abs, spectrum.values))
-    any(d -> d <= bound, diff(spectrum.values)) && return :ambiguous_spectrum
-    return spectrum.values, spectrum.vectors
+    all(x -> exact(real(x)) && exact(imag(x)), A) || return nothing
+    return perturbation_rank_one(A, ctx)
 end
 
 function perturbation_split(A, ctx)
     n = size(A, 1)
     values, rotation = zeros(Number, n), zeros(Number, n, n)
+    # Assumptions count only if the whole splitting is used.
+    assumed = NamedTuple[]
+    function accept(groups)
+        for (; kind, gap) in assumed
+            perturbation_assume!(ctx.assumptions, kind, gap)
+        end
+        return values, rotation, groups
+    end
     for sector in perturbation_components(A)
-        split = perturbation_spectrum(A[sector, sector], ctx)
+        split = perturbation_spectrum(A[sector, sector], ctx, assumed)
         split === nothing && return :unresolved_splitting
-        split isa Symbol && return split
         values[sector], rotation[sector, sector] = split
-        n == length(sector) == 2 && return values, rotation, [[1], [2]]
+        n == length(sector) == 2 && return accept([[1], [2]])
     end
     groups = Vector{Int}[]
     for i in 1:n
         joined = false
+        undecided = Number[]
         for group in groups
-            status = ctx.classify(ctx.reduce(values[i] - values[first(group)]))
-            status === :unknown && return :unresolved_splitting
+            difference = ctx.reduce(values[i] - values[first(group)])
+            status = ctx.classify(difference)
+            status === :unknown && !ctx.assume && return :unresolved_splitting
             if status === :zero
                 push!(group, i)
                 joined = true
                 break
             end
+            status === :unknown && push!(undecided, difference)
         end
-        joined || push!(groups, [i])
+        joined && continue
+        # A value matching a later group needs no assumption about earlier ones.
+        push!(groups, [i])
+        foreach(gap -> perturbation_assume!(assumed, :splitting, gap), undecided)
     end
-    return values, rotation, groups
+    return accept(groups)
 end
 
 function perturbation_compose(columns, rotation, internal, ctx)
@@ -168,11 +185,13 @@ function perturbation_phase(original, ctx)
         overlap = ctx.reduce(perturbation_overlap(first(states), component))
         factor = ctx.reduce((-1//2) * norm - im * imag(overlap))
         push!(phase, factor)
-        iszero(factor) && continue
-        for (key, value) in first(states)
-            perturbation_add!(component, key, factor * value, ctx.limit)
+        if !iszero(factor)
+            for (key, value) in first(states)
+                perturbation_add!(component, key, factor * value, ctx.limit)
+            end
         end
-        perturbation_reduce_column!(component, ctx.reduce)
+        # Earlier phases may have added terms even when this factor vanishes.
+        all(iszero, view(phase, 2:n+1)) || perturbation_reduce_column!(component, ctx.reduce)
     end
     return states
 end
@@ -223,9 +242,10 @@ function perturbation_resolve!(ctx, columns, matrices, prefix)
 end
 
 function perturbation_branches(block, classify, divide, reduce, limit;
-                               root=x -> exact_scalar_call(sqrt, x))
-    branches, unresolved = NamedTuple[], NamedTuple[]
-    ctx = (; keys=block.keys, branches, unresolved, classify, divide, reduce, limit, root)
+                               root=x -> exact_scalar_call(sqrt, x), assume::Bool=false)
+    branches, unresolved, assumptions = NamedTuple[], NamedTuple[], NamedTuple[]
+    ctx = (; keys=block.keys, branches, unresolved, assumptions, classify, divide, reduce, limit,
+             root, assume)
     perturbation_resolve!(ctx, block.columns, block.matrices, Number[])
-    return (; branches, unresolved)
+    return (; branches, unresolved, assumptions)
 end

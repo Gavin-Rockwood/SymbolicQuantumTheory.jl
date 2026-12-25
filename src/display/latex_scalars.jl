@@ -87,7 +87,9 @@ function show_latex_atom(io::IO, value::LatexComplexScalar)
     show_latex_imaginary(io, latex_magnitude(b))
 end
 
-show_latex_atom(io::IO, value::Symbolics.Num) = print(io, Latexify.latexify(value; env=:raw))
+# KaTeX counts each ~ (Latexify's default product space) as a macro expansion and refuses more than 1000.
+show_latex_atom(io::IO, value::Symbolics.Num) =
+    print(io, Latexify.latexify(value; env=:raw, mult_symbol="\\ "))
 
 latex_symbolic_negative(value::Symbolics.Num) = latex_symbolic_negative(scalar_raw(value))
 

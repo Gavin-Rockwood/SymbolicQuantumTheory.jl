@@ -246,3 +246,66 @@ factor_left(expr::CanonicalExpr, relations::Relations=Relations()) = factor_quan
 
 """Factor the common rightmost word of a canonical quantum sum."""
 factor_right(expr::CanonicalExpr, relations::Relations=Relations()) = factor_quantum_sum(expr, false, relations)
+
+"""
+    coefficients(expr, relations=Relations(); max_terms=4096)
+
+Expand `expr`, distributing every product over its sums, and return an ordered
+dictionary from each coefficient-free term to its scalar coefficient, in order
+of first appearance.
+
+```julia
+coefficients(k0 + λ * (2 * k1 - k0))    # k0 => 1 - λ, k1 => 2λ
+```
+
+The written order of operators is kept: `a * a'` and `a' * a` are separate
+terms, and no commutator or action is applied. Factors on different systems may
+be written in either order when looking a term up. Repeated terms add, and a
+total that is exactly zero is dropped. Coefficients are not simplified, so a
+symbolic zero that needs rearranging is kept. Sums, integrals and operator
+functions that stay held are single terms.
+
+A scalar term belongs to the identity on the systems of the operator terms,
+including terms that cancel. Look it up as `a^0`, or as `a^0 * b^0` for two
+systems. It belongs to `1` when there is no such identity, as for a number on
+its own or beside an overlap. `max_terms` limits the expansion as in
+[`expand`](@ref).
+
+    coefficients(series::Tuple, relations=Relations(); max_terms=4096)
+
+Return one tuple per term, with an entry for each expression in `series` and `0`
+where the term is absent.
+"""
+function coefficients(expr::CanonicalExpr, relations::Relations=Relations(); max_terms::Integer=4096)
+    expanded = as_quantum_expression(expand(expr, relations; max_terms))
+    # `expand` leaves some products factored, such as `(a + 1) * ψ`.
+    expansion_term_count(expanded, max_terms)
+    terms = expanded_quantum_terms(expanded, false, relations)
+    split = map(filter(!quantum_zero_syntax, terms)) do term
+        weight, word = ordered_weight_and_word(term, relations)
+        key = isempty(word) ? nothing : length(word) == 1 ? only(word) : quantum_rebuild(*, word)
+        return key, weight
+    end
+    neutral = nothing
+    if any(isnothing ∘ first, split)
+        others = Tuple(key for (key, _) in split if key !== nothing)
+        neutral = isempty(others) ? nothing : ordered_remainder_identity(others, relations)
+        neutral = something(neutral, CanonicalExpr(1))
+    end
+    result = OrderedDict{CanonicalExpr,ScalarValue}()
+    for (word, weight) in split
+        key = something(word, neutral)
+        result[key] = haskey(result, key) ? add_quantum_scalars(result[key], weight, relations) : weight
+    end
+    return filter!(entry -> !is_additive_zero(last(entry)), result)
+end
+
+function coefficients(series::Tuple{Vararg{CanonicalExpr}}, relations::Relations=Relations();
+                      max_terms::Integer=4096)
+    tables = map(expr -> coefficients(expr, relations; max_terms), series)
+    result = OrderedDict{CanonicalExpr,NTuple{length(series),ScalarValue}}()
+    for table in tables, key in keys(table)
+        haskey(result, key) || (result[key] = map(found -> get(found, key, 0), tables))
+    end
+    return result
+end

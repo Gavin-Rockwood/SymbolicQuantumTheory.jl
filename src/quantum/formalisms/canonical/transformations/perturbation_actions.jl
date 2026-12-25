@@ -1,33 +1,5 @@
 const PerturbationColumn = OrderedDict{CanonicalExpr,Number}
 
-function perturbation_scalar(value)
-    reduced = basis_reduce(value)
-    is_concrete_scalar(reduced) && !isfinite(reduced) &&
-        throw(ArgumentError("perturbation requires finite scalar coefficients"))
-    return reduced
-end
-
-function perturbation_classify(value, relations)
-    gap = transition_scalar(value, relations)
-    iszero(gap) && return :zero
-    if is_concrete_scalar(gap)
-        isfinite(gap) || throw(ArgumentError("a perturbative energy gap must be finite"))
-        return :nonzero
-    end
-    transition_nonzero(gap, relations) || exact_scalar_nonzero(gap, relations) === Established ||
-        return :unknown
-    return :nonzero
-end
-
-function perturbation_divide(value, raw, relations)
-    gap = transition_scalar(raw, relations)
-    # External gaps are classified before this callback. The internal
-    # eigenproblem also has pivots certified by its choice of eigenvectors.
-    iszero(gap) && throw(ArgumentError("zero divisor in perturbative reduction"))
-    factor = gap isa Union{Integer,Rational} ? inv(basis_widen(gap) // 1) : inv(gap)
-    return perturbation_scalar(value * factor)
-end
-
 function perturbation_parts(state)
     parts = state.method === (*) ? state.arguments : (state,)
     all(parts) do part
@@ -82,19 +54,40 @@ function perturbation_check_overlap(left, right, ctx)
         end
     end
     if known
-        iszero(perturbation_scalar(overlap - expected)) ||
+        perturbation_iszero(ctx.scalars, overlap - expected) ||
             throw(ArgumentError("inconsistent overlap of $left and $right"))
     elseif !declared
         throw(ArgumentError("unresolved norm or overlap between $left and $right. Supply orthonormal kets"))
     end
 end
 
+# Distinct literal kets of the same orthonormal families are orthogonal by declaration.
+# Their family references name the group; `nothing` collects every other state.
+function perturbation_group(state, ctx)
+    isempty(ctx.relations.equations) || return nothing
+    references = map(perturbation_parts(state)) do part
+        label = canonical_label(only(part.arguments))
+        label isa BasisKetLabel &&
+            all(index -> index isa Union{Integer,Rational}, basis_indices(label)) || return nothing
+        family = declared_label_family(part.algebra, label)
+        family isa DeclaredBasisFamily && family.orthonormal &&
+            !(family isa DeclaredBasisFamily{OccupationCheck}) || return nothing
+        return basis_reference(label)
+    end
+    return any(isnothing, references) ? nothing : Tuple(references)
+end
+
 function perturbation_register!(state, ctx)
     state in ctx.known && return
     perturbation_check_overlap(state, state, ctx)
-    for previous in ctx.known
-        perturbation_check_overlap(previous, state, ctx)
+    group = perturbation_group(state, ctx)
+    for (other, members) in ctx.groups
+        group !== nothing && isequal(group, other) && continue
+        for previous in members
+            perturbation_check_overlap(previous, state, ctx)
+        end
     end
+    push!(get!(() -> CanonicalExpr[], ctx.groups, group), state)
     push!(ctx.known, state)
 end
 
@@ -104,7 +97,7 @@ function perturbation_words(A, ctx)
     expansion_term_count(A, ctx.limit)
     return map(expanded_quantum_terms(A, false, ctx.relations)) do term
         factors = CanonicalExpr[]
-        coefficient = perturbation_scalar(transition_weight!(factors, term, 1))
+        coefficient = perturbation_scalar(ctx.scalars, transition_weight!(factors, term, 1))
         all(f -> length(canonical_expression_systems(f)) == 1, factors) ||
             throw(ArgumentError("unresolved operator word in perturbation: $term"))
         words = contraction_words!([CanonicalExpr[] for _ in ctx.systems], factors, ctx.systems)
@@ -118,14 +111,14 @@ function perturbation_words(A, ctx)
 end
 
 function perturbation_entries(value, ctx)
-    value isa Number && iszero(value) && return PerturbationColumn()
+    value isa Number && perturbation_iszero(ctx.scalars, value) && return PerturbationColumn()
     value isa CanonicalExpr || throw(ArgumentError("operator action must return a ket"))
     expansion_term_count(value, ctx.limit)
     column = PerturbationColumn()
     for term in expanded_quantum_terms(value, false, ctx.relations)
         quantum_zero_syntax(term) && continue
         word = CanonicalExpr[]
-        weight = perturbation_scalar(transition_weight!(word, term, 1))
+        weight = perturbation_scalar(ctx.scalars, transition_weight!(word, term, 1))
         iszero(weight) && continue
         length(word) == 1 && only(word).method === identity || return nothing
         target = only(word)
@@ -137,9 +130,9 @@ function perturbation_entries(value, ctx)
     return column
 end
 
-function perturbation_same_column(left, right)
+function perturbation_same_column(left, right, ctx)
     return all(union(keys(left), keys(right))) do target
-        iszero(perturbation_scalar(get(left, target, 0) - get(right, target, 0)))
+        perturbation_iszero(ctx.scalars, get(left, target, 0) - get(right, target, 0))
     end
 end
 
@@ -149,11 +142,16 @@ function perturbation_declared_action(word, ket, ctx)
         rule isa BasisActionRule && rule.operator !== nothing || continue
         labels = match_basis_action(rule, word)
         labels === nothing && continue
-        value = basis_action_result(rule, labels, ket, nothing, ctx.relations)
+        # A float eigenvalue can vanish from the product with its ket, so check it first.
+        cache = new_basis_cache()
+        perturbation_require_exact_input(ctx.scalars,
+            basis_action_value(rule, labels, cache, ctx.relations), "actions")
+        value = basis_action_result(rule, labels, ket, cache, ctx.relations)
         value === nothing && continue
+        perturbation_require_exact_input(ctx.scalars, value, "actions")
         column = perturbation_entries(value, ctx)
         column === nothing && continue
-        result === nothing || perturbation_same_column(column, result) ||
+        result === nothing || perturbation_same_column(column, result, ctx) ||
             throw(ArgumentError("inconsistent basis actions for $word"))
         result = column
     end
@@ -170,10 +168,12 @@ function perturbation_local_action(op, ket, ctx)
             return declared
         elseif actual === nothing && (op.method !== (*) ||
                 any(f -> first(quantum_coverage_operand(f)) === :ket, op.arguments))
-            actual = perturbation_entries(simplify(word, ctx.relations), ctx)
+            value = simplify(word, ctx.relations)
+            perturbation_require_exact_input(ctx.scalars, value, "actions")
+            actual = perturbation_entries(value, ctx)
         end
         if declared !== nothing
-            actual === nothing || perturbation_same_column(declared, actual) ||
+            actual === nothing || perturbation_same_column(declared, actual, ctx) ||
                 throw(ArgumentError("conflicting action declarations for $word"))
             return declared
         end
@@ -214,7 +214,7 @@ function perturbation_column(terms, state, ctx)
         end
     end
     for (target, weight) in column
-        column[target] = perturbation_scalar(weight)
+        column[target] = perturbation_scalar(ctx.scalars, weight)
     end
     filter!(item -> !iszero(last(item)), column)
     return column
@@ -228,6 +228,8 @@ function perturbation_operator(A, name, ctx)
     direct = perturbation_words(A, ctx)
     dual = name === nothing ? nothing : perturbation_words(transition_adjoint(A), ctx)
     seen = Dict{CanonicalExpr,PerturbationColumn}()
+    # For each target, the applied states whose columns reach it.
+    reached = Dict{CanonicalExpr,Vector{CanonicalExpr}}()
     function apply(state)
         haskey(seen, state) && return seen[state]
         column = perturbation_column(direct, state, ctx)
@@ -242,14 +244,20 @@ function perturbation_operator(A, name, ctx)
             column
         end
         diagonal = get(column, state, 0)
-        iszero(perturbation_scalar(diagonal - conj(diagonal))) &&
-            perturbation_same_column(column, reverse) ||
+        perturbation_iszero(ctx.scalars, diagonal - conj(diagonal)) &&
+            perturbation_same_column(column, reverse, ctx) ||
             throw(ArgumentError("$name must be Hermitian at $state"))
-        for (other, previous) in seen
-            iszero(perturbation_scalar(get(previous, state, 0) - conj(get(column, other, 0)))) ||
+        # Every other earlier state has a zero matrix element in both directions.
+        sources = get(reached, state, CanonicalExpr[])
+        targets = Iterators.filter(target -> haskey(seen, target), keys(column))
+        for other in union(sources, targets)
+            perturbation_iszero(ctx.scalars, get(seen[other], state, 0) - conj(get(column, other, 0))) ||
                 throw(ArgumentError("$name has inconsistent Hermitian actions at $state and $other"))
         end
         seen[state] = column
+        for target in keys(column)
+            push!(get!(() -> CanonicalExpr[], reached, target), state)
+        end
         return column
     end
     return (; apply, seen)

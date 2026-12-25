@@ -109,9 +109,9 @@ $$
 +\frac{g}{\Delta}|0,1\rangle + O(g^3).
 $$
 
-The quadratic term keeps the state normalized through second order. Read `result.state` and `result.energy` for the truncated series. Entry `k+1` of `state_coefficients` and `energy_coefficients` gives the coefficient of $g^k$. For $\hat H_0+g\hat V+g^2\hat W$, pass `(V, W)` as the second argument.
+The quadratic term keeps the state normalized through second order. Read `result.state` and `result.energy` for the truncated series. Entry `k+1` of `state_coefficients` and `energy_coefficients` gives the coefficient of $g^k$. Coefficients must be exact, so write rationals or symbols and substitute numbers into the result afterwards. For $\hat H_0+g\hat V+g^2\hat W$, pass `(V, W)` as the second argument.
 
-Supply `Assumption(Δ, Nonzero())` for a symbolic gap when justified. At resonance, diagonalize the coupled states together. The [Kerr example](../examples/kerr.md) computes a dressed state and checks its shift against the effective Hamiltonian.
+A symbolic gap is assumed nonzero by default and listed in `result.assumptions`. The result holds only where every listed gap is nonzero. With `gaps=:require` the solve stops unless you assert the gap with `Assumption(Δ, Nonzero())` in `relations`. A stopped solve refuses `state` and `energy` and says why. At resonance, diagonalize the coupled states together. The [Kerr example](../examples/kerr.md) computes a dressed state and checks its shift against the effective Hamiltonian.
 
 ## Resolve a resonant pair
 
@@ -145,4 +145,4 @@ The matrix uses the order of `pair.bare_states`. Supply a tuple of kets as the t
 
 Each branch reports `energy_order` and `state_order`. A splitting at degree one can require the degree-three Hamiltonian to determine a second-order ket correction. Here the solve stops at degree two. Use `branch.next_order` to see what to request next. `transform(A, pair)` contracts the observable with the dressed columns through `pair.block_order`.
 
-Check `pair.discovery` before interpreting the spectrum. A finite search can miss a disconnected partner. Inspect `pair.conditions` for missing actions or gap assumptions and `pair.unresolved` for subspaces with no established individual eigenvectors.
+Check `pair.discovery` before interpreting the spectrum. A finite search can miss a disconnected partner. Inspect `pair.assumptions` for the gaps taken to be nonzero, `pair.conditions` for what stopped a solve and `pair.unresolved` for subspaces with no established individual eigenvectors.

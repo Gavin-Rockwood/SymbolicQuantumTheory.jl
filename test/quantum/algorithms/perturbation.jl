@@ -1,13 +1,13 @@
 using OrderedCollections: OrderedDict
 using LinearAlgebra: Diagonal, I
-using Symbolics: @variables
+using Symbolics: Symbolics, @variables
 
 @testset "Sparse block perturbation and resolved branches" begin
     sqt = SymbolicQuantumTheory
     status(x) = iszero(x) ? :zero : :nonzero
     divide(x, gap) = gap isa Union{Integer,Rational} ? x * inv(gap // 1) : x / gap
     clean(x) = sqt.reduce_exact_scalar(x)
-    function solve(E, Vs, seeds, degree; limit=4096, classify=status)
+    function solve(E, Vs, seeds, degree; limit=4096, classify=status, assume=false)
         calls = Dict{Tuple{Int,Int},Int}()
         function action(j, key)
             calls[(j,key)] = get(calls, (j,key), 0) + 1
@@ -15,9 +15,9 @@ using Symbolics: @variables
                                             if !iszero(Vs[j][i,key]))
         end
         block = sqt.perturbation_block(seeds, degree, length(Vs), i -> E[i],
-                                      action, classify, divide, clean, limit)
+                                      action, classify, divide, clean, limit; assume)
         @test all(isone, values(calls))
-        branches = sqt.perturbation_branches(block, classify, divide, clean, limit)
+        branches = sqt.perturbation_branches(block, classify, divide, clean, limit; assume)
         return block, branches
     end
 
@@ -109,7 +109,7 @@ using Symbolics: @variables
         check_series(zeros(Int,3), ops, block, split)
     end
 
-    @testset "Exact and numerical triplets" begin
+    @testset "Exact triplets" begin
         E = zeros(Int, 3)
         V = ones(Int, 3, 3)
         block, exact = solve(E, (V,), [1], 1)
@@ -117,17 +117,19 @@ using Symbolics: @variables
         @test only(exact.unresolved).multiplicity == 2
         @test only(exact.unresolved).energy_coefficients == [0,0]
         check_series(E, (V,), block, exact)
-        _, rounded = solve(E, (float.(V),), [1], 1)
-        @test only(rounded.unresolved).reason === :ambiguous_spectrum
-        @test isempty(rounded.branches)
         reducible = [0 0 1; 0 3 0; 1 0 0]
         _, exact = solve(E, (reducible,), [1,2,3], 1)
         @test all(b -> b.energy_coefficients[2] isa Integer, exact.branches)
         @test sort([b.energy_coefficients[2] for b in exact.branches]) == [-1,1,3]
-        numeric = [0.0 1 2; 1 3 4; 2 4 5]
-        block, solved = solve(E, (numeric,), [1], 2)
-        @test length(solved.branches) == 3
-        check_series(E, (numeric,), block, solved)
+        connected = [0 1 2; 1 3 4; 2 4 5]
+        block, held = solve(E, (connected,), [1], 2)
+        @test isempty(held.branches)
+        sector = only(held.unresolved)
+        @test sector.reason === :unresolved_splitting && sector.multiplicity == 3
+        @test first(sector.matrices) == block.matrices[2] == connected
+        _, rounded = solve(E, (float.(V),), [1], 1)
+        @test only(rounded.unresolved).reason === :unresolved_splitting
+        @test isempty(rounded.branches)
     end
 
     @testset "Unknown gaps preserve lower orders" begin
@@ -141,5 +143,96 @@ using Symbolics: @variables
         @test joint.block_order == 2
         @test isempty(unresolved.branches)
         @test only(unresolved.unresolved).reason === :unresolved_splitting
+    end
+
+    # Only literal numbers are decidable, as for unconstrained symbols.
+    undecided(x) = iszero(x) ? :zero :
+        x isa Union{Integer,Rational,Complex{<:Union{Integer,Rational}}} ? :nonzero : :unknown
+
+    function substituted(block, solution, values)
+        value(x) = sqt.reduce_exact_scalar(x isa Complex ?
+            complex(value(real(x)), value(imag(x))) : Symbolics.substitute(x, values))
+        column(c) = OrderedDict{Int,Number}(k => value(v) for (k,v) in c)
+        columns = [map(column, layer) for layer in block.columns]
+        matrices = [map(value, A) for A in block.matrices]
+        branches = map(solution.branches) do b
+            (; b.state_order, state_coefficients=map(column, b.state_coefficients),
+               energy_coefficients=map(value, b.energy_coefficients))
+        end
+        return (; block..., columns, matrices), (; solution..., branches)
+    end
+
+    @testset "Every unknown gap of a degree is reported" begin
+        @variables a b
+        V = [0 1 1; 1 0 0; 1 0 0]
+        block, solution = solve([0, a, b], (V,), [1], 3; classify=undecided)
+        @test block.block_order == 0 && block.discovery === :incomplete
+        @test [(c.reason, c.seed, c.target, c.degree) for c in block.conditions] ==
+            [(:unknown_gap, 1, 2, 1), (:unknown_gap, 1, 3, 1)]
+        @test all(isequal.([c.gap for c in block.conditions], [-a, -b]))
+        @test isempty(block.assumptions) && isempty(solution.assumptions)
+    end
+
+    @testset "Assumed gaps agree with a dense numeric check" begin
+        @variables a b c
+        E = [0, a, b, c]
+        V = [1 1 2im 0; 1 0 1 1; -2im 1 -1 1; 0 1 1 2]
+        block, solution = solve(E, (V,), [1], 4; classify=undecided, assume=true)
+        @test block.block_order == 4 && isempty(block.conditions)
+        @test [(x.kind, x.seed, x.target, x.degree) for x in block.assumptions] ==
+            [(:gap, 1, 2, 1), (:gap, 1, 3, 1), (:gap, 1, 4, 2)]
+        @test all(isequal.([x.gap for x in block.assumptions], [-a, -b, -c]))
+        values = Dict(a => 3//1, b => 5//1, c => -7//2)
+        concrete, resolved = substituted(block, solution, values)
+        dense = [0//1, 3//1, 5//1, -7//2]
+        check_series(dense, (V,), concrete, resolved)
+        reference, _ = solve(dense, (V,), [1], 4)
+        @test concrete.matrices == reference.matrices
+    end
+
+    @testset "Assumptions belong to the final block" begin
+        @variables Δ Γ
+        # Level 3 is external to seed 1 at first order, then resonant with seed 2 at second order.
+        V = [0 0 1 1 0; 0 0 0 0 1; 1 0 0 0 1; 1 0 0 0 0; 0 1 1 0 0]
+        block, _ = solve([Δ, 0, 0, Γ, 1], (V,), [1,2], 2; classify=undecided, assume=true)
+        @test block.keys == [1,2,3]
+        @test all(x -> x.target != 3, block.assumptions)
+        @test count(x -> (x.seed, x.target) == (1, 4), block.assumptions) == 1
+        @test allunique([(x.seed, x.target) for x in block.assumptions])
+        first_order, _ = solve([Δ, 0, 0, Γ, 1], (V,), [1,2], 1; classify=undecided, assume=true)
+        @test any(x -> x.target == 3, first_order.assumptions)
+
+        resonant, _ = solve([0, Δ, 0], ([0 1 0; 1 0 1; 0 1 0],), [1], 3;
+                            classify=undecided, assume=true)
+        @test resonant.keys == [1,3]
+        @test all(x -> x.target == 2, resonant.assumptions)
+    end
+
+    @testset "Assumed exchanges and splittings" begin
+        @variables g h
+        exchange = [0 g; g 0]
+        _, held = solve([0, 0], (exchange,), [1], 2; classify=undecided)
+        @test isempty(held.branches) && isempty(held.assumptions)
+        @test only(held.unresolved).reason === :unresolved_splitting
+        block, solution = solve([0, 0], (exchange,), [1], 2; classify=undecided, assume=true)
+        @test length(solution.branches) == 2
+        assumed = only(solution.assumptions)
+        @test assumed.kind === :exchange && isequal(assumed.gap, g)
+        concrete, resolved = substituted(block, solution, Dict(g => 3//1))
+        check_series([0, 0], ([0 3; 3 0],), concrete, resolved)
+
+        both = [0 g-im*h; g+im*h 0]
+        _, solution = solve([0, 0], (both,), [1,2], 1; classify=undecided, assume=true)
+        assumed = only(solution.assumptions)
+        @test assumed.kind === :exchange && iszero(clean(assumed.gap - g^2 - h^2))
+
+        diagonal = [g 0; 0 h]
+        _, held = solve([0, 0], (diagonal,), [1,2], 2; classify=undecided)
+        @test isempty(held.branches) && isempty(held.assumptions)
+        @test only(held.unresolved).reason === :unresolved_splitting
+        _, solution = solve([0, 0], (diagonal,), [1,2], 2; classify=undecided, assume=true)
+        @test length(solution.branches) == 2
+        assumed = only(solution.assumptions)
+        @test assumed.kind === :splitting && isequal(assumed.gap, clean(h - g))
     end
 end

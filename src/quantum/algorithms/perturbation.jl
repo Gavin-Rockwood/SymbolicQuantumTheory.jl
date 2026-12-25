@@ -26,6 +26,7 @@ end
 
 # Sparse columns describe the embedding D. Only the retained Hamiltonian
 # K is dense. Index n+1 in either list is the coefficient of degree n.
+# Unknown gaps are either returned for reporting or assumed nonzero.
 function perturbation_degree(keys::Vector{K}, columns, matrices, ctx) where K
     n = length(columns)
     residual = [OrderedDict{K,Number}() for _ in keys]
@@ -63,29 +64,37 @@ function perturbation_degree(keys::Vector{K}, columns, matrices, ctx) where K
     # before dividing, since another column can bring a target into the block.
     partners = K[]
     external = NamedTuple[]
+    unknown, assumed = NamedTuple[], NamedTuple[]
     for a in eachindex(keys), (target, raw) in residual[a]
         value = ctx.reduce(raw)
         iszero(value) && continue
-        gap = ctx.reduce(E[a,a] - ctx.energy(target))
-        status = ctx.classify(gap)
+        seed = keys[a]
+        gap, status = get!(ctx.gaps, (seed, target)) do
+            difference = ctx.reduce(E[a,a] - ctx.energy(target))
+            found = ctx.classify(difference)
+            found === :unknown && ctx.assume &&
+                push!(assumed, (; kind=:gap, gap=difference, seed, target, degree=n))
+            (difference, found)
+        end
         if status === :zero
             target in partners || push!(partners, target)
         else
-            push!(external, (; a, target, value, gap, status))
+            status === :unknown && !ctx.assume &&
+                push!(unknown, (; reason=:unknown_gap, seed, target, gap))
+            push!(external, (; a, target, value, gap))
         end
     end
-    if isempty(partners)
-        for (; a, target, value, gap, status) in external
-            status === :nonzero ||
-                throw(PerturbationStop(; reason=:unknown_gap, seed=keys[a], target, gap))
+    # A correction with any undecided path missing must not be used.
+    if isempty(partners) && isempty(unknown)
+        for (; a, target, value, gap) in external
             perturbation_add!(correction[a], target, ctx.divide(value, gap), ctx.limit)
         end
     end
-    return correction, effective, partners
+    return correction, effective, partners, unknown, assumed
 end
 
 function perturbation_block(seeds::Vector{K}, order, degrees, energy, action,
-                            classify, divide, reduce, limit) where K
+                            classify, divide, reduce, limit; assume::Bool=false) where K
     isempty(seeds) && throw(ArgumentError("the retained block needs at least one ket"))
     allunique(seeds) || throw(ArgumentError("duplicate perturbation seeds"))
     length(seeds) <= isqrt(limit) || throw(ArgumentError("retained matrix exceeds max_terms"))
@@ -96,7 +105,8 @@ function perturbation_block(seeds::Vector{K}, order, degrees, energy, action,
         energy(key)
     end
     cached_action(j, key) = get!(() -> action(j, key), actions, (j, key))
-    ctx = (; degrees, classify, divide, reduce, limit, energy=cached_energy, action=cached_action)
+    shared = (; degrees, classify, divide, reduce, limit, assume,
+               energy=cached_energy, action=cached_action)
     keys = copy(seeds)
     while true
         columns = [[OrderedDict{K,Number}(key => 1) for key in keys]]
@@ -110,11 +120,14 @@ function perturbation_block(seeds::Vector{K}, order, degrees, energy, action,
             end
         end
         matrices = [E]
-        conditions = NamedTuple[]
+        conditions, assumptions = NamedTuple[], NamedTuple[]
+        # Partners change which targets are external, so each attempt starts afresh.
+        ctx = (; shared..., gaps=Dict{Tuple{K,K},Tuple{Any,Symbol}}())
         restart = false
         for degree in 1:order
             try
-                correction, effective, partners = perturbation_degree(keys, columns, matrices, ctx)
+                correction, effective, partners, unknown, assumed =
+                    perturbation_degree(keys, columns, matrices, ctx)
                 if !isempty(partners)
                     length(keys) + length(partners) <= isqrt(limit) ||
                         throw(PerturbationStop(; reason=:max_terms, partners, limit))
@@ -122,8 +135,13 @@ function perturbation_block(seeds::Vector{K}, order, degrees, energy, action,
                     restart = true
                     break
                 end
+                if !isempty(unknown)
+                    append!(conditions, [(; issue..., degree) for issue in unknown])
+                    break
+                end
                 push!(columns, correction)
                 push!(matrices, effective)
+                append!(assumptions, assumed)
             catch err
                 err isa PerturbationStop || rethrow()
                 push!(conditions, (; err.details..., degree))
@@ -132,7 +150,8 @@ function perturbation_block(seeds::Vector{K}, order, degrees, energy, action,
         end
         restart && continue
         discovery = isempty(conditions) ? :searched : :incomplete
-        return (; keys, columns, matrices, conditions, discovery, block_order=length(matrices)-1)
+        return (; keys, columns, matrices, conditions, discovery, block_order=length(matrices)-1,
+                  assumptions)
     end
 end
 

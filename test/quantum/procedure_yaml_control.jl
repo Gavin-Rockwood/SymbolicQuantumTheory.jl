@@ -77,7 +77,7 @@ end
     format: sqt-procedure
     version: 2
     name: choose
-    bindings: [first_branch, second_branch, capture, scale]
+    bindings: [first_branch, capture, second_branch, scale]
     steps:
       - if: "first_branch"
         then:

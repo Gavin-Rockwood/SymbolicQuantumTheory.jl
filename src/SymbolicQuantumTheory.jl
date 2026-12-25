@@ -15,7 +15,7 @@ export Lattice, sites, bonds
 export GroupStructure, VectorSpaceStructure, FieldStructure, AlgebraStructure, HomSpace
 export RealField, ComplexField, VectorSpace, scalar_field, Linear, islinear, Hom, End
 export addition, scalar_multiplication, multiplication, additive_inverse, AbelianGroup
-export collect_coefficients, collect_like_coefficients, numerical
+export coefficients, collect_coefficients, collect_like_coefficients, numerical
 export find, terms, coefficient, var"@..."
 export operator_factors, operator_properties, is_identity_operator, is_adjoint_factor
 export Algebra, ParametricRule, simplify, action, @algebra

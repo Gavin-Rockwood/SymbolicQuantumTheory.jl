@@ -256,3 +256,94 @@ end
     @test first(substitute(permuted, written, replacement, scope)) === permuted
     @test first(rewrite_once(permuted, RewriteRule(written, replacement))) === permuted
 end
+
+@testset "Coefficients by quantum term" begin
+    @variables x λ t T
+    @algebra CoefficientMode begin
+        @operator a
+        @basis fock(n ∈ ℕ₀) begin end
+    end
+    m, other = CoefficientMode(:left), CoefficientMode(:right)
+    k0, k1, k2 = m.fock(0), m.fock(1), m.fock(2)
+    # The sum of coefficient * term gives back the input.
+    function table(expr)
+        found = coefficients(expr)
+        if !isempty(found)
+            rebuilt = sum(value * term for (term, value) in found)
+            @test isempty(coefficients(rebuilt - expr))
+        end
+        return found
+    end
+
+    nested = table(k0 + λ * (2 * k1 + im * k2))
+    @test nested isa AbstractDict
+    @test collect(keys(nested)) == [k0, k1, k2]
+    @test nested[k0] == 1
+    @test isequal(nested[k1], 2λ) && isequal(nested[k2], im * λ)
+
+    bras = table(3 * k0' + (im * k1)')
+    @test collect(bras) == [k0' => 3, k1' => -im]
+
+    words = table(2 * m.a' * m.a - m.a * m.a' + (-2//3) * m.a'^2 + (2 - im) * m.a' * m.a')
+    @test collect(keys(words)) == [m.a' * m.a, m.a * m.a', m.a' * m.a']
+    @test words[m.a' * m.a] == 2 && words[m.a * m.a'] == -1
+    @test words[m.a'^2] == 4//3 - im
+
+    outer = table(x * (k0 * k1'))
+    @test length(outer) == 1 && isequal(outer[k0 * k1'], x)
+
+    joint = table(2 * (m.fock(0) * other.fock(1)) - other.fock(0) * m.fock(1))
+    @test length(joint) == 2
+    @test joint[other.fock(1) * m.fock(0)] == 2
+    @test joint[m.fock(1) * other.fock(0)] == -1
+    product = table(m.fock(0) * other.fock(1))
+    @test collect(product) == [other.fock(1) * m.fock(0) => 1]
+
+    @test collect(table(2 * k1 + k0 + 3 * k1)) == [k1 => 5, k0 => 1]
+    @test isempty(coefficients(m.a - m.a))
+    @test isempty(coefficients(x * m.a - x * m.a))
+    @test collect(coefficients((x + 1) * k0 + k1 - x * k0 - k0)) == [k1 => 1]
+    @test isempty(coefficients(0 * k0)) && isempty(coefficients(SymbolicQuantumTheory.CanonicalExpr(0)))
+
+    one_term = m.a^0
+    shifted = table(2 + m.a)
+    @test collect(shifted) == [one_term => 2, m.a => 1]
+    merged = table(m.a + 3 * one_term + 2)
+    @test length(merged) == 2 && merged[one_term] == 5 && merged[m.a] == 1
+    unit = SymbolicQuantumTheory.CanonicalExpr(1)
+    @test collect(coefficients(SymbolicQuantumTheory.CanonicalExpr(3))) == [unit => 3]
+    @test isequal(coefficients(SymbolicQuantumTheory.CanonicalExpr(x))[unit], x)
+
+    g = Point(ComplexField(), :g)
+    @test collect(coefficients(g * m.a)) == [m.a => g]
+
+    held = integral(t * m.a, t, (0, T))
+    wave = cos(m.a + m.a')
+    whole = table(2 * held - wave)
+    @test collect(whole) == [held => 2, wave => -1]
+
+    @test_throws ArgumentError coefficients((m.a + m.a')^3; max_terms=4)
+
+    series = coefficients((k0, 2 * k1 - k0, 0 * k0))
+    @test collect(keys(series)) == [k0, k1]
+    @test series[k0] == (1, -1, 0) && series[k1] == (0, 2, 0)
+    @test series[k0][3] === 0 && series[k1][1] === 0
+
+    # Scalar addends inside a product distribute too.
+    a, b = m.a, other.a
+    scaled = table(x * (a + 1))
+    @test collect(keys(scaled)) == [a, one_term] && all(value -> isequal(value, x), values(scaled))
+    @test collect(table((a + 1) * k0)) == [a * k0 => 1, k0 => 1]
+    @test collect(table(k0' * (a + 1))) == [k0' * a => 1, k0' => 1]
+    @test collect(table((a + x) * a')) |> pairs ->
+          first.(pairs) == [a * a', a'] && isequal(last.(pairs), [1, x])
+    @test collect(table((a + 1) * (a + 1))) == [a^2 => 1, a => 2, one_term => 1]
+    joint_one = a^0 * b^0
+    both = table((a + 1) * (b + 2))
+    @test collect(both) == [a * b => 1, a => 2, b => 1, joint_one => 2]
+    @test both[b^0 * a^0] == 2
+    @test collect(table(3 + a + b)) == [joint_one => 3, a => 1, b => 1]
+    # Cancelled operators still say which space the scalar acts on.
+    @test collect(table((a + 1) - (2 + a))) == [one_term => -1]
+    @test_throws ArgumentError coefficients((a + 1) * (a + 1); max_terms=3)
+end

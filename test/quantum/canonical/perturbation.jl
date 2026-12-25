@@ -46,7 +46,7 @@ using Symbolics: @variables, Symbolics
 
     @testset "Gap evidence and invalid inputs" begin
         initial = q.bit(0)
-        blocked = perturbation(Δ * q.Z, q.X, initial)
+        blocked = perturbation(Δ * q.Z, q.X, initial; gaps=:require)
         @test blocked.block_order == 0 && blocked.discovery === :incomplete
         @test only(blocked.conditions).reason === :unknown_gap
         @test isequal(only(blocked.conditions).gap, 2Δ)
@@ -261,4 +261,249 @@ end
     @test issue.reason === :missing_action && issue.degree == 1
     @test issue.formal_action isa SymbolicQuantumTheory.BoundQuantumSum
     @test isempty(free_indices(issue.formal_action))
+end
+
+@testset "Assumed gaps and stopped solves" begin
+    @algebra AssumedMode begin
+        @operator a
+        @derived N = a' * a
+        @basis fock(n ∈ ℕ₀) begin
+            @eigen N => n
+            @action a => sqrt(n) * fock(n - 1)
+            @action a' => sqrt(n + 1) * fock(n + 1)
+        end
+    end
+    @variables ω Ω g
+    a, b = AssumedMode(:a), AssumedMode(:b)
+    ψ = a.fock(1) * b.fock(0)
+    H0 = ω * a.N + Ω * b.N
+    V = g * (a.a' * b.a + a.a * b.a' + a.a + a.a')
+    @test_throws ArgumentError perturbation(H0, V, ψ; gaps=:maybe)
+
+    r = perturbation(H0, V, ψ; order=3)
+    @test r.block_order == 3 && !isempty(r.assumptions) && r.unconfirmed_zeros isa Tuple
+    @test all(x -> x.kind === :gap && isequal(x.required, Assumption(x.gap, Nonzero())), r.assumptions)
+    @test all(x -> 1 <= x.degree <= 3 && x.seed == ψ, r.assumptions)
+    gaps = [x.gap for x in r.assumptions]
+    @test all(!iszero(simplify(gaps[i] - σ * gaps[j]; expand=true))
+              for i in eachindex(gaps) for j in 1:i-1 for σ in (1, -1))
+    @test occursin("assumptions=$(length(r.assumptions)), unconfirmed_zeros=", repr(r))
+
+    facts = extend(Relations(), (x.required for x in r.assumptions)...)
+    again = perturbation(H0, V, ψ; order=3, gaps=:require, relations=facts)
+    @test again.block_order == 3 && isempty(again.assumptions) && isempty(again.conditions)
+    @test all(iszero(simplify(x - y; expand=true))
+              for (x, y) in zip(again.energy_coefficients, r.energy_coefficients))
+    components(result) = [simplify(k' * c) for c in result.state_coefficients
+                          for k in result.bare_states[1:1]]
+    @test all(iszero(simplify(x - y; expand=true)) for (x, y) in zip(components(again), components(r)))
+
+    stopped = perturbation(H0, V, ψ; order=3, gaps=:require)
+    @test stopped.block_order == 0 && length(stopped.conditions) >= 2
+    @test all(x -> isequal(x.required, Assumption(x.gap, Nonzero())), stopped.conditions)
+    for field in (:state, :energy, :dressed_columns, :effective_hamiltonian)
+        err = try getproperty(stopped, field) catch e; e end
+        @test err isa ArgumentError
+        @test startswith(err.msg, "`$field` is unavailable: the solve stopped at order 0 of the requested 3: ")
+        @test occursin("is not known to be nonzero (and $(length(stopped.conditions) - 1) more). " *
+                       "Inspect `conditions`, or use order=0 to accept the lower-order result", err.msg)
+        @test !(field in propertynames(stopped))
+    end
+    err = try transform(a.N, stopped) catch e; e end
+    @test err isa ArgumentError && startswith(err.msg, "`transform` is unavailable: the solve stopped")
+    @test occursin("\nStopped at order 0 of 3: the gap ", repr(stopped))
+    @test length(stopped.energy_coefficients) == 1 && stopped.bare_states == (ψ,)
+    @test length(stopped.branches) == 1
+    @test perturbation(H0, V, ψ; order=0, gaps=:require).energy |> isequal(ω)
+
+    space = HilbertSpace(:stopping; dimension=2)
+    H, X = observable(:H, space), observable(:X, space)
+    u = eigenket(:ψ, H, 5; index=0)
+    missing_action = perturbation(H, X, u)
+    err = try missing_action.state catch e; e end
+    @test err isa ArgumentError && occursin("the action of ", err.msg)
+    @test occursin(" is not declared. Inspect", err.msg)
+    @test occursin("\nStopped at order 0 of 2: the action of ", repr(missing_action))
+
+    short = perturbation(a.N, a.a + a.a', a.fock(0); max_terms=2)
+    err = try short.effective_hamiltonian catch e; e end
+    @test err isa ArgumentError && occursin("the calculation reached max_terms=2", err.msg)
+end
+
+@testset "A gap that vanishes identically still joins the block" begin
+    @variables w
+    # Equal energies written so that only expansion shows it.
+    space = HilbertSpace(:hidden3; dimension=2)
+    K, Y = operator(:K, space), operator(:Y, space)
+    s, t = ket(:s, space), ket(:t, space)
+    r = perturbation(K, Y, s; eigenvalues=(s => (w + 1)^2, t => w^2 + 2w + 1),
+                     actions=(Y * s => t, Y * t => s), orthonormal=(s, t))
+    @test r.bare_states == (s, t)
+    @test isempty(r.assumptions)
+end
+
+@testset "Floating-point coefficients are rejected" begin
+    @algebra FloatProbe begin
+        @hermitian X Z
+        @basis bit(n ∈ 0:1) begin
+            @eigen Z => 1 - 2n
+            @action X => bit(1 - n)
+        end
+    end
+    q = FloatProbe(:q)
+    seed = q.bit(0)
+    @variables y λ
+    message(f) = try f(); "" catch e; e isa ArgumentError ? e.msg : rethrow() end
+    rejected(f, name) = occursin("floating-point value", message(f)) && occursin("in $name. ", message(f))
+    @test rejected(() -> perturbation(0.5 * q.Z, q.X, seed), "H0")
+    @test rejected(() -> perturbation(1.0 * q.Z, q.X, seed), "H0")
+    @test rejected(() -> perturbation(q.Z, (0.5y) * q.X, seed), "V1")
+    @test rejected(() -> perturbation(q.Z, (q.X, 0.5 * q.X), seed), "V2")
+    @test rejected(() -> perturbation(q.Z, q.X, seed; eigenvalues=(seed => 1.0,)), "eigenvalues")
+    space = HilbertSpace(:floats; dimension=2)
+    H, Y = operator(:H, space), operator(:Y, space)
+    u, v = ket(:u, space), ket(:v, space)
+    @test rejected(() -> perturbation(H, Y, u; eigenvalues=(u => 0, v => 1), orthonormal=(u, v),
+                                      actions=(Y * u => 0.5 * v, Y * v => 0.5 * u)), "actions")
+    @algebra FloatLaw begin
+        @hermitian X Z
+        @basis bit(n ∈ 0:1) begin
+            @eigen Z => 0.5 * n
+            @action X => bit(1 - n)
+        end
+    end
+    @test rejected(() -> perturbation(FloatLaw.Z, FloatLaw.X, FloatLaw.bit(0)), "actions")
+    exact = perturbation(q.Z, q.X, seed; parameter=0.5)
+    @test numerical(exact.energy) ≈ 1 + 0.25 / 2
+    @test rejected(() -> transform(0.5 * q.Z, exact), "the observable")
+end
+
+@testset "Hermiticity is checked wherever a column has an entry" begin
+    space = HilbertSpace(:lopsided; dimension=2)
+    H, X = operator(:H, space), operator(:X, space)
+    u, v = ket(:u, space), ket(:v, space)
+    facts = (; eigenvalues=(u => 5, v => 5), orthonormal=(u, v))
+    # Only the column of u has an entry, so it is the earlier or the later column by seed order.
+    for seeds in ((u, v), (v, u))
+        err = try
+            perturbation(H, X, seeds; facts..., actions=(X*u => v, X*v => 0*v))
+        catch e
+            e
+        end
+        @test err isa ArgumentError && occursin("inconsistent Hermitian actions", err.msg)
+    end
+end
+
+@testset "Declared orthogonality groups cover copied solves" begin
+    @algebra GroupedMode begin
+        @operator a
+        @derived N = a' * a
+        @basis fock(n ∈ ℕ₀) begin
+            @eigen N => n
+            @action a => sqrt(n) * fock(n - 1)
+            @action a' => sqrt(n + 1) * fock(n + 1)
+        end
+    end
+    a = GroupedMode(:a)
+    r = perturbation(a.N, a.a + a.a', a.fock(1); order=1)
+    groups = r.replay.ctx.groups
+    @test sum(length, values(groups)) == length(r.replay.ctx.known) == 3
+    @test !haskey(groups, nothing)
+    @test isequal(transform(a.a + a.a', r), transform(a.a + a.a', r))
+    @test sum(length, values(groups)) == 3
+end
+
+@testset "Symbolic Duffing pair against a dense recurrence" begin
+    @algebra DuffingMode begin
+        @operator a
+        @derived N = a' * a
+        @basis fock(n ∈ ℕ₀) begin
+            @eigen N => n
+            @action a => sqrt(n) * fock(n - 1)
+            @action a' => sqrt(n + 1) * fock(n + 1)
+        end
+    end
+    @variables ω1 ω2 α1 α2 g
+    a, b = DuffingMode(:a), DuffingMode(:b)
+    duffing(m, ω, α) = ω * m.N + (α / 2) * (m.N^2 - m.N)
+    H0 = duffing(a, ω1, α1) + duffing(b, ω2, α2)
+    V = g * (a.a' * b.a + a.a * b.a' + a.a' * b.a' + a.a * b.a)
+    r = perturbation(H0, V, a.fock(1) * b.fock(0); order=2)
+    @test r.block_order == 2 && isempty(r.unconfirmed_zeros)
+    gaps = [x.gap for x in r.assumptions]
+    @test !isempty(gaps)
+    @test all(!iszero(simplify(gaps[i] - σ * gaps[j]; expand=true))
+              for i in eachindex(gaps) for j in 1:i-1 for σ in (1, -1))
+
+    # Independent dense Rayleigh-Schrödinger recurrence at a nondegenerate rational point.
+    point = Dict(ω1 => 7//1, ω2 => 3//1, α1 => -1//4, α2 => -1//3, g => 1//5)
+    cutoff = 5
+    lower = [j == i + 1 ? sqrt(j) : 0.0 for i in 0:cutoff, j in 0:cutoff]
+    one_mode = [i == j ? 1.0 : 0.0 for i in 0:cutoff, j in 0:cutoff]
+    A, B = kron(lower, one_mode), kron(one_mode, lower)
+    dense_V = point[g] * (A' * B + A * B' + A' * B' + A * B)
+    level(n, ω, α) = point[ω] * n + point[α] / 2 * (n^2 - n)
+    labels = [(n, m) for n in 0:cutoff for m in 0:cutoff]
+    bare = [level(n, ω1, α1) + level(m, ω2, α2) for (n, m) in labels]
+    seed = findfirst(==((1, 0)), labels)
+    ψ0 = [i == seed ? 1.0 : 0.0 for i in eachindex(labels)]
+    resolve(v) = [i == seed ? 0.0 : v[i] / (bare[seed] - bare[i]) for i in eachindex(v)]
+    ψ1 = resolve(dense_V * ψ0)
+    E1 = dot(ψ0, dense_V * ψ0)
+    E2 = dot(ψ0, dense_V * ψ1)
+    ψ2 = resolve(dense_V * ψ1 - E1 * ψ1) - (dot(ψ1, ψ1) / 2) * ψ0
+
+    at_point(x) = numerical(Symbolics.substitute(x, point))
+    for (degree, expected) in enumerate((bare[seed], E1, E2))
+        @test isapprox(at_point(r.energy_coefficients[degree]), expected; atol=1e-12)
+    end
+    found = [[at_point(simplify(a.fock(n)' * (b.fock(m)' * ket))) for (n, m) in labels]
+             for ket in r.state_coefficients]
+    for (got, expected) in zip(found, (ψ0, ψ1, ψ2))
+        @test all(isapprox.(got, expected; atol=1e-12))
+        @test isapprox(imag(got[seed]), 0; atol=1e-12)
+    end
+    for degree in 0:2
+        overlap = sum(dot(found[k+1], found[degree-k+1]) for k in 0:degree)
+        @test isapprox(overlap, degree == 0; atol=1e-12)
+    end
+end
+
+@testset "Perturbation amplitudes by ket and degree" begin
+    @algebra AmplitudePair begin
+        @operator H :hermitian
+        @operator X :hermitian
+        @operator Y :hermitian
+        @operator Z :hermitian
+        @basis bit(n ∈ 0:1) begin
+            @eigen H => 5
+            @eigen Z => 1 - 2n
+            @action X => bit(1 - n)
+            @action Y => im * (1 - 2n) * bit(1 - n)
+        end
+    end
+    q = AmplitudePair(:amplitude)
+    lower, upper = q.bit(0), q.bit(1)
+    @variables Δ
+
+    result = perturbation(q.Z, (2 * q.Z + q.Y, q.X - q.Z), lower; order=2)
+    table = coefficients(result)
+    @test collect(keys(table)) == [lower, upper]
+    @test table[lower] == (1, 0, -1//8)
+    @test table[upper] == (0, im//2, 1//2 - im)
+    @test table[lower][2] === 0 && table[upper][1] === 0
+
+    blocked = perturbation(Δ * q.Z, q.X, lower; gaps=:require)
+    @test collect(coefficients(blocked)) == [lower => (1,)]
+
+    # H + gX has the g-independent eigenvectors (|0⟩ ± |1⟩)/√2.
+    pair = perturbation(q.H, q.X, lower; order=2)
+    @test length(pair.branches) == 2
+    @test_throws ArgumentError coefficients(pair)
+    for branch in pair.branches
+        split = coefficients(branch.state_coefficients)
+        x, y = numerical(split[lower][1]), numerical(split[upper][1])
+        @test abs2(x) ≈ 1/2 && y / x ≈ numerical(branch.energy_coefficients[2])
+        @test all(iszero, split[lower][2:end]) && all(iszero, split[upper][2:end])
+    end
 end
