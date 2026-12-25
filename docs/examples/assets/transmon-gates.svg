@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 500" width="1080" height="500" role="img" aria-label="Transmon gate models, timing and accuracy">
+<title>Transmon X-gate approximations</title>
+<desc>Seven models with logarithmic dot plots for evaluation time and infidelity, and numerical distances to the charge model.</desc>
+<rect width="1080" height="500" rx="18" fill="#f5f8fa"/>
+<g font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#182838">
+<text x="36" y="44" fill="#182838" font-size="29" text-anchor="start" font-weight="650">Transmon X-gate approximations</text>
+<text x="36" y="72" fill="#526677" font-size="15" text-anchor="start" font-weight="400">Warm evaluation time and accuracy of the logical gate</text>
+<text x="36" y="114" fill="#182838" font-size="14" text-anchor="start" font-weight="650">Model</text>
+<text x="252" y="114" fill="#097973" font-size="14" text-anchor="start" font-weight="650">Evaluation time (ms)</text>
+<text x="582" y="114" fill="#315fa8" font-size="14" text-anchor="start" font-weight="650">Infidelity to X</text>
+<text x="1040" y="114" fill="#182838" font-size="14" text-anchor="end" font-weight="650">Distance to charge</text>
+<rect x="24" y="137" width="1032" height="38" rx="5" fill="#eaf2f7"/>
+<rect x="24" y="180" width="1032" height="38" rx="5" fill="#ffffff"/>
+<rect x="24" y="223" width="1032" height="38" rx="5" fill="#f1f5f8"/>
+<rect x="24" y="266" width="1032" height="38" rx="5" fill="#ffffff"/>
+<rect x="24" y="309" width="1032" height="38" rx="5" fill="#f1f5f8"/>
+<rect x="24" y="352" width="1032" height="38" rx="5" fill="#ffffff"/>
+<rect x="24" y="395" width="1032" height="38" rx="5" fill="#f1f5f8"/>
+<line x1="252.0" y1="137" x2="252.0" y2="435" stroke="#dce6ed"/>
+<text x="252.0" y="458" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">1e−1</text>
+<line x1="331.6" y1="137" x2="331.6" y2="435" stroke="#dce6ed"/>
+<text x="331.6" y="458" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">1e1</text>
+<line x1="411.2" y1="137" x2="411.2" y2="435" stroke="#dce6ed"/>
+<text x="411.2" y="458" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">1e3</text>
+<line x1="451.0" y1="137" x2="451.0" y2="435" stroke="#dce6ed"/>
+<text x="451.0" y="458" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">1e4</text>
+<circle cx="413.0138741798087" cy="156" r="5.5" fill="#097973" stroke="#fff" stroke-width="1.1"/>
+<text x="536" y="161" fill="#182838" font-size="14" text-anchor="end" font-weight="550">1.11e+03</text>
+<circle cx="336.1702556633078" cy="199" r="5.5" fill="#097973" stroke="#fff" stroke-width="1.1"/>
+<text x="536" y="204" fill="#182838" font-size="14" text-anchor="end" font-weight="550">13</text>
+<circle cx="335.33791981851857" cy="242" r="5.5" fill="#097973" stroke="#fff" stroke-width="1.1"/>
+<text x="536" y="247" fill="#182838" font-size="14" text-anchor="end" font-weight="550">12.4</text>
+<circle cx="275.5649653773889" cy="285" r="5.5" fill="#097973" stroke="#fff" stroke-width="1.1"/>
+<text x="536" y="290" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.391</text>
+<circle cx="275.00323140860735" cy="328" r="5.5" fill="#097973" stroke="#fff" stroke-width="1.1"/>
+<text x="536" y="333" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.378</text>
+<circle cx="276.39756420909924" cy="371" r="5.5" fill="#097973" stroke="#fff" stroke-width="1.1"/>
+<text x="536" y="376" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.41</text>
+<circle cx="277.014962468643" cy="414" r="5.5" fill="#097973" stroke="#fff" stroke-width="1.1"/>
+<text x="536" y="419" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.425</text>
+<line x1="582.0" y1="137" x2="582.0" y2="435" stroke="#dce6ed"/>
+<text x="582.0" y="458" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">1e−3</text>
+<line x1="648.3333333333334" y1="137" x2="648.3333333333334" y2="435" stroke="#dce6ed"/>
+<text x="648.3333333333334" y="458" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">1e−2</text>
+<line x1="714.6666666666666" y1="137" x2="714.6666666666666" y2="435" stroke="#dce6ed"/>
+<text x="714.6666666666666" y="458" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">1e−1</text>
+<line x1="781.0" y1="137" x2="781.0" y2="435" stroke="#dce6ed"/>
+<text x="781.0" y="458" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">1e0</text>
+<circle cx="614.4048471458194" cy="156" r="5.5" fill="#315fa8" stroke="#fff" stroke-width="1.1"/>
+<text x="868" y="161" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.00308</text>
+<circle cx="719.2918888207682" cy="199" r="5.5" fill="#315fa8" stroke="#fff" stroke-width="1.1"/>
+<text x="868" y="204" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.117</text>
+<circle cx="617.5750160972493" cy="242" r="5.5" fill="#315fa8" stroke="#fff" stroke-width="1.1"/>
+<text x="868" y="247" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.00344</text>
+<circle cx="617.6159198724853" cy="285" r="5.5" fill="#315fa8" stroke="#fff" stroke-width="1.1"/>
+<text x="868" y="290" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.00344</text>
+<circle cx="614.4613388106126" cy="328" r="5.5" fill="#315fa8" stroke="#fff" stroke-width="1.1"/>
+<text x="868" y="333" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.00309</text>
+<circle cx="614.3738220896578" cy="371" r="5.5" fill="#315fa8" stroke="#fff" stroke-width="1.1"/>
+<text x="868" y="376" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.00308</text>
+<circle cx="614.3700857889447" cy="414" r="5.5" fill="#315fa8" stroke="#fff" stroke-width="1.1"/>
+<text x="868" y="419" fill="#182838" font-size="14" text-anchor="end" font-weight="550">0.00308</text>
+<text x="36" y="161" fill="#182838" font-size="14" text-anchor="start" font-weight="650">Charge</text>
+<text x="1040" y="161" fill="#182838" font-size="14" text-anchor="end" font-weight="400">0</text>
+<text x="36" y="204" fill="#182838" font-size="14" text-anchor="start" font-weight="400">Leading Duffing</text>
+<text x="1040" y="204" fill="#182838" font-size="14" text-anchor="end" font-weight="400">0.27</text>
+<text x="36" y="247" fill="#182838" font-size="14" text-anchor="start" font-weight="400">Matched Duffing</text>
+<text x="1040" y="247" fill="#182838" font-size="14" text-anchor="end" font-weight="400">0.00273</text>
+<text x="36" y="290" fill="#182838" font-size="14" text-anchor="start" font-weight="400">FM 1</text>
+<text x="1040" y="290" fill="#182838" font-size="14" text-anchor="end" font-weight="400">0.00276</text>
+<text x="36" y="333" fill="#182838" font-size="14" text-anchor="start" font-weight="400">FM 2</text>
+<text x="1040" y="333" fill="#182838" font-size="14" text-anchor="end" font-weight="400">5.04e−05</text>
+<text x="36" y="376" fill="#182838" font-size="14" text-anchor="start" font-weight="400">FM 3</text>
+<text x="1040" y="376" fill="#182838" font-size="14" text-anchor="end" font-weight="400">2.52e−05</text>
+<text x="36" y="419" fill="#182838" font-size="14" text-anchor="start" font-weight="400">FM 4</text>
+<text x="1040" y="419" fill="#182838" font-size="14" text-anchor="end" font-weight="400">2.83e−05</text>
+<text x="36" y="479" fill="#526677" font-size="12" text-anchor="start" font-weight="400">Dot positions use logarithmic scales.</text>
+</g></svg>

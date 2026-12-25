@@ -1,6 +1,6 @@
 # V1 documentation
 
-These pages describe the original implementation and its development history. The [V1 archive](../V1) includes the source and examples. The V1 tests are available in the repository under `V1/test/`. Use the [current package guide](guide/index.md#Usage-Guide) for the API in the root Julia project.
+These pages describe the original implementation and its development history. The [V1 archive](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/tree/43370d0e5dff98b1ce7ba90b76178caadb4ed1d9/V1) links to the last revision containing the original source, examples and [tests](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/tree/43370d0e5dff98b1ce7ba90b76178caadb4ed1d9/V1/test). Use the [current package guide](guide/index.md#Usage-Guide) for the API in the root Julia project.
 
 - [Mathematical display](src/display.md)
 - [Semantics and API](src/semantics.md)
@@ -15,4 +15,4 @@ These pages describe the original implementation and its development history. Th
 - [Implementation status](development/implementation.md)
 - [Pre-1.0 compatibility notes](development/pre_1_0_release_notes.md)
 
-Some links in the historical pages use paths from the original repository layout. Browse the [V1 examples](../V1/examples) and [V1 source](../V1/src) directly.
+Some links in the historical pages use paths from the original repository layout. Browse the [V1 examples](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/tree/43370d0e5dff98b1ce7ba90b76178caadb4ed1d9/V1/examples) and [V1 source](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/tree/43370d0e5dff98b1ce7ba90b76178caadb4ed1d9/V1/src) directly.

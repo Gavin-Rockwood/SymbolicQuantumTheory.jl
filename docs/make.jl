@@ -91,7 +91,8 @@ end
 
 function copy_v1(source)
     archive = joinpath(REPO, "V1")
-    for section in ("examples", "src"), (root, directories, files) in walkdir(joinpath(archive, section))
+    sections = filter(isdir, (joinpath(archive, "examples"), joinpath(archive, "src")))
+    for section in sections, (root, directories, files) in walkdir(section)
         filter!(name -> !startswith(name, ".") && !islink(joinpath(root, name)), directories)
         for name in files
             path = joinpath(root, name)
@@ -225,8 +226,11 @@ function build_site(source)
     end
 
     copy_v1(source)
-    for (root, _, _) in walkdir(joinpath(source, "V1"))
-        index_directory(root)
+    staged_archive = joinpath(source, "V1")
+    if isdir(staged_archive)
+        for (root, _, _) in walkdir(staged_archive)
+            index_directory(root)
+        end
     end
 
     makedocs(;
@@ -251,7 +255,8 @@ function build_site(source)
     public_dir = joinpath(vitepress, "public")
     mkpath(public_dir)
     for directory in ("reference", "V1")
-        mv(joinpath(vitepress, directory), joinpath(public_dir, directory))
+        staged = joinpath(vitepress, directory)
+        isdir(staged) && mv(staged, joinpath(public_dir, directory))
     end
     stage_aliases(public_dir)
     # The writer emits bare build-root paths for validated archive assets.

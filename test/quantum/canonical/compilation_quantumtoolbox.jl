@@ -142,3 +142,46 @@ end
     incompatible = QT.Qobj(ma; dims=((3, 2), (3, 2)))
     @test_throws DimensionMismatch compile(A + C, local_space, Dict(A => qa, C => incompatible))
 end
+
+if Base.find_package("SciMLBase") !== nothing && Base.find_package("OrdinaryDiffEqTsit5") !== nothing
+    import SciMLBase, OrdinaryDiffEqTsit5
+
+    @testset "Compiling held integrals with QuantumToolbox" begin
+        @variables t ω
+        local_space = HilbertSpace(:integral_qt_local_tensor; dimension=6)
+        other_space = HilbertSpace(:integral_qt_other_axis; dimension=2)
+        N = operator(:N, local_space)
+        X = operator(:X, other_space)
+        n_matrix = spdiagm(0 => ComplexF64[1, 2, 3, 4, 5, 6])
+        projected_square = n_matrix^2 + spdiagm(0 => ones(ComplexF64, 6))
+        x_matrix = sparse(ComplexF64[0 1; 1 0])
+        local_dims = ((2, 3), (2, 3))
+        layout = (other_space, local_space)
+        bindings = Dict(N => QT.Qobj(n_matrix; dims=local_dims),
+                        N^2 => QT.Qobj(projected_square; dims=local_dims), X => QT.Qobj(x_matrix))
+        a, b, phase = 0.37, 1.83, 0.42
+        generator = integral((-im * cos(ω * t + phase)) * N^2 * X, t, (a, b))
+        options = (; method=:adaptive, abstol=1e-12, reltol=1e-10)
+        plan = compile(generator, layout, bindings; storage=:sparse, integrator=options)
+        gate = compile(exp(generator), layout, bindings; storage=:dense, integrator=options)
+        expected_dims = ([2, 2, 3], [2, 2, 3])
+        destination = QT.Qobj(spzeros(ComplexF64, 12, 12); dims=((2, 2, 3), (2, 2, 3)))
+
+        for frequency in (0.8, 3.2)
+            coefficient = (sin(frequency * b + phase) - sin(frequency * a + phase)) / frequency
+            expected = -im * coefficient * kron(x_matrix, projected_square)
+            result = plan(frequency)
+            @test result isa QT.QuantumObject
+            @test result.dims == expected_dims
+            @test issparse(result.data)
+            @test result.data ≈ expected atol=1e-9
+            @test evaluate!(destination, plan, frequency) === destination
+            @test destination.data ≈ expected atol=1e-9
+
+            unitary = gate(Dict(ω => frequency))
+            @test unitary.dims == expected_dims
+            @test unitary.data isa Matrix
+            @test unitary.data ≈ exp(Matrix(expected)) atol=1e-9
+        end
+    end
+end

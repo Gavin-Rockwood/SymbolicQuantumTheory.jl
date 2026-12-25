@@ -42,16 +42,17 @@ function time_series_data(pulse, relations)
     else
         propagator_generator(pulse, relations; weight=constant ? width : 1)
     end
-    return (; generator, time, name, t0, t1, constant)
+    return (; generator, time, name, t0, t1, width, constant)
 end
+
+time_series_sample(data, time) =
+    substitute_sum_scalars(data.generator, Dict(data.time => time))
 
 function ordered_time_integral(kernel, data, degree, remaining)
     charge_time_series!(remaining, degree)
     names = degree == 1 ? (data.name,) : ntuple(i -> Symbol(data.name, '_', i), degree)
     times = map(name -> Symbolics.variable(gensym(name)), names)
-    factors = map(times) do time
-        substitute_sum_scalars(data.generator, Dict(data.time => time))
-    end
+    factors = map(time -> time_series_sample(data, time), times)
     body = kernel(factors)
     for i in degree:-1:1
         upper = i == 1 ? data.t1 : times[i - 1]
@@ -137,7 +138,166 @@ function magnus_kernel(factors)
     return ordered_sum(terms, first(factors).algebra)
 end
 
-function magnus_coefficients(pulse, order, relations, remaining)
+function fixed_magnus_syntax(expr, time)
+    isempty(canonical_expression_systems(expr)) && return !contains_held_binding(expr)
+    if expr.method in ((+), (-), (*))
+        return all(term -> fixed_magnus_syntax(term, time), expr.arguments)
+    end
+    return !contains_held_binding(expr) && !binding_occurs(time, expr)
+end
+
+function add_magnus_scalar!(terms, index, term)
+    quantum_zero_syntax(term) && return
+    if haskey(terms, index)
+        previous = terms[index]
+        if (term.method === (-) && only(term.arguments) === previous) ||
+           (previous.method === (-) && only(previous.arguments) === term)
+            delete!(terms, index)
+        else
+            terms[index] = previous + term
+        end
+    else
+        terms[index] = term
+    end
+    return nothing
+end
+
+function recurrence_magnus_drive(data, relations, remaining)
+    fixed_magnus_syntax(data.generator, data.time) || return nothing
+    isempty(joint_domain_conditions(data.generator, relations)) || return nothing
+    count = expansion_term_count(data.generator, remaining[])
+    expanded = expand(data.generator, relations; max_terms=remaining[])
+    summands = expanded.method === (+) ? expanded.arguments : (expanded,)
+    drive = Dict{Int,CanonicalExpr}()
+    operators = CanonicalExpr[]
+    positions = Dict{OrderedQuantumWord,Int}()
+    for term in summands
+        weight, word = ordered_weight_and_word(term, relations)
+        weight isa Number && !isempty(word) || return nothing
+        operator = quantum_rebuild(*, word)
+        binding_occurs(data.time, operator) && return nothing
+        quantum_zero_syntax(operator) && continue
+        index = get!(positions, OrderedQuantumWord(word)) do
+            push!(operators, operator)
+            return length(operators)
+        end
+        add_magnus_scalar!(drive, index, CanonicalExpr(basis_literal(weight)))
+    end
+    charge_time_series!(remaining, count)
+    return (; drive, operators)
+end
+
+# A recurrence coefficient has the current time only in drive kernels and
+# in the upper limit of each child integral. Its child's body is already
+# scoped, so rebinding an interval need not copy the child states.
+function rebind_magnus_time(expr, replacements)
+    if expr.method === integral
+        data = only(expr.arguments)
+        lower, upper = data.domain
+        new_upper = get(replacements, upper, upper)
+        isequal(new_upper, upper) && return expr
+        return bound_expression(integral, BoundExpression(data.body, data.index, data.name,
+                                                          (lower, new_upper), data.reversed, data.source_index),
+                                expr.algebra)
+    elseif expr.method === identity
+        return substitute_sum_scalars(expr, replacements)
+    end
+    children = map(child -> rebind_magnus_time(child, replacements), expr.arguments)
+    return CanonicalExpr(expr.method, children, expr.algebra)
+end
+
+function magnus_bracket_lookup(operators, scope, relations, remaining)
+    brackets = Dict{Tuple{Int,Int},Int}()
+    systems = Tuple[canonical_expression_systems(operator) for operator in operators]
+    word_counts = [expansion_term_count(operator, max(1, remaining[])) for operator in operators]
+    context = SimplificationContext(scope, relations, remaining)
+    declared_brackets = any(quantum_bindings(context.scope)) do algebra
+        return !isempty(prepared_quantum_rules(algebra).commutators)
+    end
+    return function bracket_index(a, b)
+        charge_time_series!(remaining, 1)
+        a == b && return 0
+        key = minmax(a, b)
+        return get!(brackets, key) do
+            i, j = key
+            isdisjoint(systems[i], systems[j]) && return 0
+            # Reserve the distributive work of this fixed operator before building it.
+            word_counts[i] <= div(div(remaining[], 2), word_counts[j]) ||
+                throw(ArgumentError("the time evolution series exceeds max_terms"))
+            count = 2 * word_counts[i] * word_counts[j]
+            bracket = commutator(operators[i], operators[j])
+            if declared_brackets
+                for candidate in (bracket, commutator(operators[j], operators[i]))
+                    reduced = scheduled_algebra_rule(candidate, context, rules -> rules.commutators)
+                    reduced === nothing || (quantum_zero_syntax(reduced) && return 0)
+                end
+            end
+            charge_time_series!(remaining, count)
+            push!(operators, bracket)
+            push!(systems, canonical_expression_systems(bracket))
+            push!(word_counts, count)
+            return length(operators)
+        end
+    end
+end
+
+function fixed_time_series_algebra(data, operators, relations, remaining)
+    bracket_index = magnus_bracket_lookup(operators, data.generator.algebra, relations, remaining)
+    function add_brackets!(out, left, right)
+        for (a, f) in left, (b, g) in right
+            index = bracket_index(a, b)
+            iszero(index) && continue
+            term = unchecked_quantum_product(f, g)
+            add_magnus_scalar!(out, index, a < b ? term : -term)
+        end
+        return out
+    end
+    function add_scaled!(out, terms, weight)
+        for (index, term) in terms
+            charge_time_series!(remaining, 1)
+            scalar = isone(weight) ? term : unchecked_quantum_product(CanonicalExpr(basis_literal(weight)), term)
+            add_magnus_scalar!(out, index, scalar)
+        end
+        return out
+    end
+    function integrate(rate)
+        result = empty(rate)
+        for (index, term) in rate
+            charge_time_series!(remaining, 1)
+            time = Symbolics.variable(gensym(data.name))
+            body = rebind_magnus_time(term, Dict(data.time => time))
+            held = BoundExpression(body, time, data.name, (data.t0, data.time), false)
+            result[index] = bound_expression(integral, held)
+        end
+        return result
+    end
+    return (; add_brackets!, add_scaled!, integrate)
+end
+
+function assemble_time_series_rate(rate, operators, endpoint)
+    return map(sort!(collect(keys(rate)))) do index
+        coefficient = rebind_magnus_time(rate[index], endpoint)
+        return coefficient * operators[index]
+    end
+end
+
+function recurrence_magnus_coefficients(data, drive, operators, order, relations, remaining)
+    algebra = fixed_time_series_algebra(data, operators, relations, remaining)
+    moving = graded_magnus_recurrence(drive, order; algebra...)
+    endpoint = Dict(data.time => data.t1)
+    return map(eachindex(moving)) do index
+        degree = moving[index]
+        isempty(degree) && return nothing
+        terms = assemble_time_series_rate(degree, operators, endpoint)
+        result = ordered_sum(terms, data.generator.algebra)
+        if index == 1 && !same_joint_endpoints(result, data.generator)
+            return ordered_sum((result, selected_zero(data.generator)), data.generator.algebra)
+        end
+        return result
+    end
+end
+
+function magnus_coefficients(pulse, order, relations, remaining, algorithm)
     data = time_series_data(pulse, relations)
     terms = Union{Nothing,CanonicalExpr}[nothing for _ in 1:order]
     data.generator === nothing && return terms
@@ -145,6 +305,15 @@ function magnus_coefficients(pulse, order, relations, remaining)
         charge_time_series!(remaining, 1)
         terms[1] = data.generator
     else
+        if algorithm === :recurrence || (algorithm === :auto && order >= 4)
+            decomposition = recurrence_magnus_drive(data, relations, remaining)
+            if decomposition !== nothing
+                return recurrence_magnus_coefficients(data, decomposition.drive, decomposition.operators,
+                                                    order, relations, remaining)
+            elseif algorithm === :recurrence
+                throw(ArgumentError("the graded Magnus recurrence requires a sum of scalar-weighted fixed operators"))
+            end
+        end
         work = sum(degree -> degree + magnus_word_work(degree), 1:order)
         work <= remaining[] || throw(ArgumentError("the time evolution series exceeds max_terms"))
         for degree in eachindex(terms)
@@ -180,7 +349,7 @@ function compose_magnus_coefficients(left, right, order, remaining)
 end
 
 """
-    magnus(U; order=2, generator=false, relations=Relations(), max_terms=4096)
+    magnus(U; order=2, generator=false, relations=Relations(), max_terms=4096, algorithm=:auto)
 
 Exponentiate the Magnus generator through `order` in the Hamiltonian.
 Time-dependent corrections remain ordered integrals of commutators. A
@@ -188,11 +357,17 @@ constant Hamiltonian gives its exact exponential for positive orders.
 Products of propagators on the same support use the Baker–Campbell–Hausdorff
 series through order three, preserving the written multiplication order.
 Set `generator=true` to return the generator instead of its exponential.
-`max_terms` bounds the construction of the generator.
+`max_terms` bounds the construction of the generator. The default
+`algorithm=:auto` uses the graded recurrence for order four and higher
+when the Hamiltonian decomposes into fixed operators with scalar weights.
+Select `algorithm=:ordered` for the ordered-simplex formula or
+`algorithm=:recurrence` for the graded recurrence.
 """
 function magnus(expr::CanonicalExpr; order=2, generator::Bool=false,
-                relations=Relations(), max_terms=4096)
+                relations=Relations(), max_terms=4096, algorithm=:auto)
     order, remaining = time_series_limits(order, max_terms)
+    algorithm isa Symbol && algorithm in (:auto, :ordered, :recurrence) ||
+        throw(ArgumentError("the Magnus algorithm must be :auto, :ordered or :recurrence"))
     pulses = time_series_pulses(expr)
     if order == 0
         check_time_series_identity(pulses, relations)
@@ -200,9 +375,9 @@ function magnus(expr::CanonicalExpr; order=2, generator::Bool=false,
     end
     length(pulses) > 1 && order > 3 &&
         throw(ArgumentError("Magnus expansions of propagator products support orders through three"))
-    coefficients = magnus_coefficients(first(pulses), order, relations, remaining)
+    coefficients = magnus_coefficients(first(pulses), order, relations, remaining, algorithm)
     for pulse in Base.tail(pulses)
-        next = magnus_coefficients(pulse, order, relations, remaining)
+        next = magnus_coefficients(pulse, order, relations, remaining, algorithm)
         coefficients = compose_magnus_coefficients(coefficients, next, order, remaining)
     end
     exponent = foldl(add_frame_coefficient, coefficients; init=nothing)

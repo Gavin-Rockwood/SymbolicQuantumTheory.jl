@@ -50,7 +50,7 @@ function compilation_references(parameters, variables, names)
     return fixed, selectors
 end
 
-function compilation_inputs(expr, parameters, free_parameters, auto_time_dependence)
+function compilation_inputs(variables, parameters, free_parameters, auto_time_dependence)
     auto_time_dependence isa Bool || throw(ArgumentError("auto_time_dependence must be a Bool"))
     if parameters isa Union{Tuple,AbstractVector}
         free_parameters === nothing ||
@@ -63,7 +63,6 @@ function compilation_inputs(expr, parameters, free_parameters, auto_time_depende
         throw(ArgumentError("free_parameters must be a tuple or vector of parameter selectors"))
     end
 
-    variables = compilation_variables!(Set{Symbolics.Num}(), expr)
     all(compilation_parameter, variables) ||
         throw(ArgumentError("compilation parameters must be atomic real Symbolics variables"))
     names = compilation_input_names(variables)

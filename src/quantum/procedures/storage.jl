@@ -86,8 +86,13 @@ function procedure_tree(io::IO)
     steps = procedure_list(record["steps"], "steps")
     push!(tree.args, Expr(:block, map(decode_procedure_step, steps)...))
     expected = map(procedure_name, procedure_list(record["bindings"], "bindings"))
-    procedure_bindings(tree) == expected ||
-        throw(ArgumentError("declared bindings must match the procedure's external names in first-use order"))
+    if procedure_bindings(tree) != expected
+        # Older files listed the evolution operations as external names.
+        # Validate that entire list before replay uses the trusted operations.
+        legacy = checked_procedure(tree; builtins=PROCEDURE_LEGACY_BUILTINS)
+        legacy.required == expected ||
+            throw(ArgumentError("declared bindings must match the procedure's external names in first-use order"))
+    end
     return tree
 end
 

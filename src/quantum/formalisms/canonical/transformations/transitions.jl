@@ -410,7 +410,7 @@ end
 transition_single_word_rate(terms, word) =
     isempty(terms) ? 0 : length(terms) == 1 && isequal(only(terms)[2], word) ? only(terms)[1] : nothing
 
-function transition_gap(ctx, index, word, degree)
+function transition_gap(ctx, index, word, degree; location="at SW degree $degree")
     return get!(ctx.gaps, (index, word)) do
         A = index == 0 ? ctx.energies : ctx.charges[index]
         T = weighted_quantum_word(1, word.factors)
@@ -420,7 +420,7 @@ function transition_gap(ctx, index, word, degree)
         rate = transition_single_word_rate(terms, word)
         rate === nothing || return rate
         kind = index == 0 ? "energy gap" : "change of charge $index"
-        throw(ArgumentError("unresolved $kind for transition $T at SW degree $degree"))
+        throw(ArgumentError("unresolved $kind for transition $T $location"))
     end
 end
 

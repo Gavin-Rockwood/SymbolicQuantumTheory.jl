@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 562" width="900" height="562" role="img" aria-label="Gate timing and accuracy">
+<title>Gate timing and accuracy</title><desc>Prepared batches cover 100 distinct amplitudes. RMS errors show worst values.</desc>
+<rect width="900" height="562" rx="16" fill="#f4f7fa"/>
+<g font-family="system-ui,-apple-system,Segoe UI,sans-serif" style="font-variant-numeric:tabular-nums">
+
+<text x="32" y="40" fill="#202f42" font-size="25" font-weight="700" text-anchor="start">Gate timing and accuracy</text>
+<text x="32" y="66" fill="#4c6075" font-size="14" font-weight="400" text-anchor="start">Prepared batches cover 100 distinct amplitudes. RMS errors show worst values.</text>
+<rect x="18" y="87" width="864" height="456" fill="#ffffff" rx="10"/>
+<text x="35" y="144" fill="#526677" font-size="11" font-weight="650" text-anchor="start">2 levels</text>
+<rect x="26" y="181" width="848" height="30" fill="#f0f4f8" rx="4"/>
+<rect x="26" y="249" width="848" height="30" fill="#f0f4f8" rx="4"/>
+<rect x="26" y="317" width="848" height="30" fill="#f0f4f8" rx="4"/>
+<rect x="26" y="407" width="848" height="30" fill="#f0f4f8" rx="4"/>
+<text x="35" y="404" fill="#526677" font-size="11" font-weight="650" text-anchor="start">4 levels</text>
+<text x="34" y="113" fill="#202f42" font-size="14" font-weight="650" text-anchor="start">Method</text>
+<text x="218" y="113" fill="#202f42" font-size="14" font-weight="650" text-anchor="start">Time (ms)</text>
+<text x="369" y="113" fill="#365fa6" font-size="14" font-weight="650" text-anchor="middle">First</text>
+<text x="431" y="113" fill="#087a72" font-size="14" font-weight="650" text-anchor="middle">Batch</text>
+<text x="466" y="113" fill="#b06b22" font-size="14" font-weight="650" text-anchor="start">Charge RMS</text>
+<text x="690" y="113" fill="#202f42" font-size="13" font-weight="650" text-anchor="end">Same RMS</text>
+<text x="716" y="113" fill="#6652a2" font-size="14" font-weight="650" text-anchor="start">Nominal X fidelity</text>
+<line x1="218.0" y1="149" x2="218.0" y2="469" stroke="#dbe3eb" stroke-width="1"/>
+<text x="218.0" y="487" fill="#526677" font-size="10" font-weight="400" text-anchor="middle">1e−1</text>
+<line x1="285.2" y1="149" x2="285.2" y2="469" stroke="#dbe3eb" stroke-width="1"/>
+<text x="285.2" y="487" fill="#526677" font-size="10" font-weight="400" text-anchor="middle">1e2</text>
+<line x1="330.0" y1="149" x2="330.0" y2="469" stroke="#dbe3eb" stroke-width="1"/>
+<text x="330.0" y="487" fill="#526677" font-size="10" font-weight="400" text-anchor="middle">1e4</text>
+<line x1="466.0" y1="149" x2="466.0" y2="469" stroke="#dbe3eb" stroke-width="1"/>
+<text x="466.0" y="487" fill="#526677" font-size="10" font-weight="400" text-anchor="middle">1e−6</text>
+<line x1="527.2" y1="149" x2="527.2" y2="469" stroke="#dbe3eb" stroke-width="1"/>
+<text x="527.2" y="487" fill="#526677" font-size="10" font-weight="400" text-anchor="middle">1e−3</text>
+<line x1="568.0" y1="149" x2="568.0" y2="469" stroke="#dbe3eb" stroke-width="1"/>
+<text x="568.0" y="487" fill="#526677" font-size="10" font-weight="400" text-anchor="middle">1e−1</text>
+<path d="M506.8 149 V469" stroke="#b06b22" stroke-width="1.4" stroke-dasharray="4 3"/>
+<line x1="716.0" y1="149" x2="716.0" y2="469" stroke="#dbe3eb" stroke-width="1"/>
+<text x="716.0" y="487" fill="#526677" font-size="10" font-weight="400" text-anchor="middle">1e−6</text>
+<line x1="748.0" y1="149" x2="748.0" y2="469" stroke="#dbe3eb" stroke-width="1"/>
+<text x="748.0" y="487" fill="#526677" font-size="10" font-weight="400" text-anchor="middle">1e−4</text>
+<line x1="780.0" y1="149" x2="780.0" y2="469" stroke="#dbe3eb" stroke-width="1"/>
+<text x="780.0" y="487" fill="#526677" font-size="10" font-weight="400" text-anchor="middle">1e−2</text>
+<text x="35" y="166" fill="#b14b3b" font-size="14" font-weight="700" text-anchor="start">×</text>
+<text x="54" y="166" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Direct · 2</text>
+<line x1="279.89989956899933" y1="159" x2="310.4943079042555" y2="165" stroke="#9fafbf" stroke-width="1"/>
+<circle cx="279.89989956899933" cy="159" r="4" fill="#365fa6" stroke="none" stroke-width="1"><title>Direct · 2 · First gate</title></circle>
+<circle cx="310.4943079042555" cy="165" r="4" fill="#087a72" stroke="none" stroke-width="1"><title>Direct · 2 · Prepared batch</title></circle>
+<text x="389" y="166" fill="#365fa6" font-size="12" font-weight="400" text-anchor="end">58</text>
+<text x="456" y="166" fill="#087a72" font-size="12" font-weight="400" text-anchor="end">1347</text>
+<circle cx="562.3142235677208" cy="162" r="4" fill="#b06b22" stroke="none" stroke-width="1"><title>Direct · 2 · Charge RMS</title></circle>
+<text x="622" y="166" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.0526</text>
+<text x="690" y="166" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">—</text>
+<circle cx="722.3712504683097" cy="162" r="4" fill="#6652a2" stroke="none" stroke-width="1"><title>Direct · 2 · X infidelity</title></circle>
+<text x="870" y="166" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.999997498</text>
+<text x="35" y="200" fill="#b14b3b" font-size="14" font-weight="700" text-anchor="start">×</text>
+<text x="54" y="200" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Magnus 4 · 1 step</text>
+<line x1="304.22910162790083" y1="193" x2="223.68426687534873" y2="199" stroke="#9fafbf" stroke-width="1"/>
+<circle cx="304.22910162790083" cy="193" r="4" fill="#365fa6" stroke="none" stroke-width="1"><title>Magnus 4 · 1 step · First gate</title></circle>
+<circle cx="223.68426687534873" cy="199" r="4" fill="#087a72" stroke="none" stroke-width="1"><title>Magnus 4 · 1 step · Prepared batch</title></circle>
+<text x="389" y="200" fill="#365fa6" font-size="12" font-weight="400" text-anchor="end">707</text>
+<text x="456" y="200" fill="#087a72" font-size="12" font-weight="400" text-anchor="end">0.179</text>
+<circle cx="562.3269455489572" cy="196" r="4" fill="#b06b22" stroke="none" stroke-width="1"><title>Magnus 4 · 1 step · Charge RMS</title></circle>
+<text x="622" y="200" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.0527</text>
+<text x="690" y="200" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.00259</text>
+<circle cx="721.9188771417336" cy="196" r="4" fill="#6652a2" stroke="none" stroke-width="1"><title>Magnus 4 · 1 step · X infidelity</title></circle>
+<text x="870" y="200" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.999997656</text>
+<text x="35" y="234" fill="#b14b3b" font-size="14" font-weight="700" text-anchor="start">×</text>
+<text x="54" y="234" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Magnus 4 · 2 steps</text>
+<line x1="308.98929752586275" y1="227" x2="254.96552821662277" y2="233" stroke="#9fafbf" stroke-width="1"/>
+<circle cx="308.98929752586275" cy="227" r="4" fill="#365fa6" stroke="none" stroke-width="1"><title>Magnus 4 · 2 steps · First gate</title></circle>
+<circle cx="254.96552821662277" cy="233" r="4" fill="#087a72" stroke="none" stroke-width="1"><title>Magnus 4 · 2 steps · Prepared batch</title></circle>
+<text x="389" y="234" fill="#365fa6" font-size="12" font-weight="400" text-anchor="end">1154</text>
+<text x="456" y="234" fill="#087a72" font-size="12" font-weight="400" text-anchor="end">4.47</text>
+<circle cx="562.3112302944633" cy="230" r="4" fill="#b06b22" stroke="none" stroke-width="1"><title>Magnus 4 · 2 steps · Charge RMS</title></circle>
+<text x="622" y="234" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.0526</text>
+<text x="690" y="234" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">3.4e−05</text>
+<circle cx="722.4807916525783" cy="230" r="4" fill="#6652a2" stroke="none" stroke-width="1"><title>Magnus 4 · 2 steps · X infidelity</title></circle>
+<text x="870" y="234" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.999997459</text>
+<text x="35" y="268" fill="#b14b3b" font-size="14" font-weight="700" text-anchor="start">×</text>
+<text x="54" y="268" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Fer 4</text>
+<line x1="307.9957654536449" y1="261" x2="255.00923466006753" y2="267" stroke="#9fafbf" stroke-width="1"/>
+<circle cx="307.9957654536449" cy="261" r="4" fill="#365fa6" stroke="none" stroke-width="1"><title>Fer 4 · First gate</title></circle>
+<circle cx="255.00923466006753" cy="267" r="4" fill="#087a72" stroke="none" stroke-width="1"><title>Fer 4 · Prepared batch</title></circle>
+<text x="389" y="268" fill="#365fa6" font-size="12" font-weight="400" text-anchor="end">1042</text>
+<text x="456" y="268" fill="#087a72" font-size="12" font-weight="400" text-anchor="end">4.49</text>
+<circle cx="562.3484786775649" cy="264" r="4" fill="#b06b22" stroke="none" stroke-width="1"><title>Fer 4 · Charge RMS</title></circle>
+<text x="622" y="268" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.0528</text>
+<text x="690" y="268" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.00238</text>
+<circle cx="721.0709852032592" cy="264" r="4" fill="#6652a2" stroke="none" stroke-width="1"><title>Fer 4 · X infidelity</title></circle>
+<text x="870" y="268" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.999997925</text>
+<text x="35" y="302" fill="#b14b3b" font-size="14" font-weight="700" text-anchor="start">×</text>
+<text x="54" y="302" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Midpoint</text>
+<line x1="289.9075952466318" y1="295" x2="288.92175209913285" y2="301" stroke="#9fafbf" stroke-width="1"/>
+<circle cx="289.9075952466318" cy="295" r="4" fill="#365fa6" stroke="none" stroke-width="1"><title>Midpoint · First gate</title></circle>
+<circle cx="288.92175209913285" cy="301" r="4" fill="#087a72" stroke="none" stroke-width="1"><title>Midpoint · Prepared batch</title></circle>
+<text x="389" y="302" fill="#365fa6" font-size="12" font-weight="400" text-anchor="end">162</text>
+<text x="456" y="302" fill="#087a72" font-size="12" font-weight="400" text-anchor="end">147</text>
+<circle cx="562.3277091623263" cy="298" r="4" fill="#b06b22" stroke="none" stroke-width="1"><title>Midpoint · Charge RMS</title></circle>
+<text x="622" y="302" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.0527</text>
+<text x="690" y="302" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">8.04e−05</text>
+<circle cx="721.6359182652685" cy="298" r="4" fill="#6652a2" stroke="none" stroke-width="1"><title>Midpoint · X infidelity</title></circle>
+<text x="870" y="302" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.999997750</text>
+<text x="35" y="336" fill="#b14b3b" font-size="14" font-weight="700" text-anchor="start">×</text>
+<text x="54" y="336" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">CF4 · fixed</text>
+<line x1="299.71063123086043" y1="329" x2="288.1232138458033" y2="335" stroke="#9fafbf" stroke-width="1"/>
+<circle cx="299.71063123086043" cy="329" r="4" fill="#365fa6" stroke="none" stroke-width="1"><title>CF4 · fixed · First gate</title></circle>
+<circle cx="288.1232138458033" cy="335" r="4" fill="#087a72" stroke="none" stroke-width="1"><title>CF4 · fixed · Prepared batch</title></circle>
+<text x="389" y="336" fill="#365fa6" font-size="12" font-weight="400" text-anchor="end">444</text>
+<text x="456" y="336" fill="#087a72" font-size="12" font-weight="400" text-anchor="end">135</text>
+<circle cx="562.3163425966077" cy="332" r="4" fill="#b06b22" stroke="none" stroke-width="1"><title>CF4 · fixed · Charge RMS</title></circle>
+<text x="622" y="336" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.0526</text>
+<text x="690" y="336" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">1.26e−05</text>
+<circle cx="722.2625248307733" cy="332" r="4" fill="#6652a2" stroke="none" stroke-width="1"><title>CF4 · fixed · X infidelity</title></circle>
+<text x="870" y="336" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.999997537</text>
+<text x="35" y="370" fill="#b14b3b" font-size="14" font-weight="700" text-anchor="start">×</text>
+<text x="54" y="370" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">CF4 · adaptive</text>
+<line x1="298.32345151290747" y1="363" x2="312.60628266660245" y2="369" stroke="#9fafbf" stroke-width="1"/>
+<circle cx="298.32345151290747" cy="363" r="4" fill="#365fa6" stroke="none" stroke-width="1"><title>CF4 · adaptive · First gate</title></circle>
+<circle cx="312.60628266660245" cy="369" r="4" fill="#087a72" stroke="none" stroke-width="1"><title>CF4 · adaptive · Prepared batch</title></circle>
+<text x="389" y="370" fill="#365fa6" font-size="12" font-weight="400" text-anchor="end">385</text>
+<text x="456" y="370" fill="#087a72" font-size="12" font-weight="400" text-anchor="end">1673</text>
+<circle cx="562.3142240344184" cy="366" r="4" fill="#b06b22" stroke="none" stroke-width="1"><title>CF4 · adaptive · Charge RMS</title></circle>
+<text x="622" y="370" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.0526</text>
+<text x="690" y="370" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">9.85e−09</text>
+<circle cx="722.3761422054745" cy="366" r="4" fill="#6652a2" stroke="none" stroke-width="1"><title>CF4 · adaptive · X infidelity</title></circle>
+<text x="870" y="370" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.999997497</text>
+<text x="35" y="426" fill="#087a72" font-size="14" font-weight="700" text-anchor="start">✓</text>
+<text x="54" y="426" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Direct · 4</text>
+<line x1="283.4179459765206" y1="419" x2="317.61855816779934" y2="425" stroke="#9fafbf" stroke-width="1"/>
+<circle cx="283.4179459765206" cy="419" r="4" fill="#365fa6" stroke="none" stroke-width="1"><title>Direct · 4 · First gate</title></circle>
+<circle cx="317.61855816779934" cy="425" r="4" fill="#087a72" stroke="none" stroke-width="1"><title>Direct · 4 · Prepared batch</title></circle>
+<text x="389" y="426" fill="#365fa6" font-size="12" font-weight="400" text-anchor="end">83.3</text>
+<text x="456" y="426" fill="#087a72" font-size="12" font-weight="400" text-anchor="end">2801</text>
+<circle cx="484.2569649662405" cy="422" r="4" fill="#b06b22" stroke="none" stroke-width="1"><title>Direct · 4 · Charge RMS</title></circle>
+<text x="622" y="426" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">7.85e−06</text>
+<text x="690" y="426" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">—</text>
+<circle cx="771.8181891628843" cy="422" r="4" fill="#6652a2" stroke="none" stroke-width="1"><title>Direct · 4 · X infidelity</title></circle>
+<text x="870" y="426" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.996919389</text>
+<text x="35" y="460" fill="#087a72" font-size="14" font-weight="700" text-anchor="start">✓</text>
+<text x="54" y="460" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">CF4 · 4 levels</text>
+<line x1="294.36133811112364" y1="453" x2="296.19120331344396" y2="459" stroke="#9fafbf" stroke-width="1"/>
+<circle cx="294.36133811112364" cy="453" r="4" fill="#365fa6" stroke="none" stroke-width="1"><title>CF4 · 4 levels · First gate</title></circle>
+<circle cx="296.19120331344396" cy="459" r="4" fill="#087a72" stroke="none" stroke-width="1"><title>CF4 · 4 levels · Prepared batch</title></circle>
+<text x="389" y="460" fill="#365fa6" font-size="12" font-weight="400" text-anchor="end">256</text>
+<text x="456" y="460" fill="#087a72" font-size="12" font-weight="400" text-anchor="end">310</text>
+<circle cx="502.9465761737121" cy="456" r="4" fill="#b06b22" stroke="none" stroke-width="1"><title>CF4 · 4 levels · Charge RMS</title></circle>
+<text x="622" y="460" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">6.47e−05</text>
+<text x="690" y="460" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">6.52e−05</text>
+<circle cx="771.8184870958169" cy="456" r="4" fill="#6652a2" stroke="none" stroke-width="1"><title>CF4 · 4 levels · X infidelity</title></circle>
+<text x="870" y="460" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.996919257</text>
+<text x="32" y="507" fill="#526677" font-size="11" font-weight="400" text-anchor="start">✓ Both RMS thresholds met   × Threshold missed</text>
+<text x="466" y="507" fill="#b06b22" font-size="11" font-weight="400" text-anchor="start">Dashed: charge RMS target 1e-04</text>
+<text x="715" y="507" fill="#6652a2" font-size="11" font-weight="400" text-anchor="start">Dots show 1 − fidelity</text>
+<text x="32" y="525" fill="#526677" font-size="11" font-weight="400" text-anchor="start">Dots use log scales. A dash marks the same-model reference.</text>
+</g></svg>

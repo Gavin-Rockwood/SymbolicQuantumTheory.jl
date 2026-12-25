@@ -31,9 +31,10 @@ Pick a question and follow the calculation from the first state to the result. E
 ## Dynamics and effective Hamiltonians
 
 - [Which terms survive a rotating-wave approximation?](rwa.md) Follow a driven qubit into a rotating frame and see which terms a frequency cutoff keeps.
+- [How many levels do you need for a transmon X gate?](transmon-x-gate.md) Start with 101 charge states and compare energy truncation, cosine expansions, Duffing models and Floquet–Magnus orders on one Gaussian pulse. Then compare the speed and accuracy of nine workflows across 100 amplitudes.
 - [How does virtual exchange shift two qubit frequencies?](dispersive.md) Compare a perturbative block calculation with a direct matrix transformation.
 - [Which exchange terms should the transformation keep?](exchange.md) Use a conserved occupation to retain exchange while eliminating pair creation and annihilation.
-- [How does a drive change the effective Hamiltonian?](driven.md) Follow the same virtual transition as its drive approaches resonance.
+- [How does a drive change the effective Hamiltonian?](driven.md) Reconstruct a lab gate from an effective Hamiltonian and see which transitions survive at resonance.
 - [Where does the Kerr shift come from?](kerr.md) Track virtual transitions through number states outside the requested levels.
 - [Can a tunable coupler switch off exchange?](coupler.md) Compare paths through a virtual coupler excitation against a multilevel flux sweep.
 

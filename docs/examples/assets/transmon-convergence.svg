@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1136 446" width="1136" height="446" role="img" aria-labelledby="transmon-convergence-title transmon-convergence-desc">
+<title id="transmon-convergence-title">Transmon gate convergence</title>
+<desc id="transmon-convergence-desc">Phase-aligned error from a 101-state charge gate as charge basis, retained energy levels, or cosine Taylor order and oscillator basis change. Each panel has its own logarithmic vertical scale.</desc>
+<rect width="1136" height="446" rx="18" fill="#f5f8fa"/>
+<g font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#182838">
+<text x="32" y="42" fill="#182838" font-size="28" text-anchor="start" font-weight="650">Transmon gate convergence</text>
+<text x="32" y="67" fill="#526677" font-size="14" text-anchor="start" font-weight="400">Phase-aligned RMS error per entry versus the 101-state charge gate</text>
+<rect x="24" y="89" width="350" height="318" rx="10" fill="#fff"/>
+<text x="40" y="118" fill="#182838" font-size="17" text-anchor="start" font-weight="650">Charge cutoff</text>
+<line x1="84" y1="337.0" x2="357" y2="337.0" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="76" y="341.0" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−12</text>
+<line x1="84" y1="287.25" x2="357" y2="287.25" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="76" y="291.25" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−9</text>
+<line x1="84" y1="237.5" x2="357" y2="237.5" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="76" y="241.5" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−6</text>
+<line x1="84" y1="187.75" x2="357" y2="187.75" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="76" y="191.75" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−3</text>
+<line x1="84" y1="138.0" x2="357" y2="138.0" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="76" y="142.0" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e0</text>
+<line x1="84.0" y1="138" x2="84.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="84.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">9</text>
+<line x1="110.0" y1="138" x2="110.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="110.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">13</text>
+<line x1="136.0" y1="138" x2="136.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="136.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">17</text>
+<line x1="162.0" y1="138" x2="162.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="162.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">21</text>
+<line x1="214.0" y1="138" x2="214.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="214.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">29</text>
+<line x1="357.0" y1="138" x2="357.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="357.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">51</text>
+<line x1="84" y1="138" x2="84" y2="337" stroke="#526677" stroke-width="1" stroke-dasharray="none"/>
+<line x1="84" y1="337" x2="357" y2="337" stroke="#526677" stroke-width="1" stroke-dasharray="none"/>
+<text x="220.5" y="373" fill="#526677" font-size="12" text-anchor="middle" font-weight="400">Charge-basis dimension</text>
+<polyline points="84.0,142.6004978741531 110.0,191.16676733220223 136.0,255.14822905381993 162.0,302.48711359038214 214.0,307.4142723787934 357.0,328.9814539559813" fill="none" stroke="#097973" stroke-width="2.1" stroke-dasharray="none"/>
+<circle cx="84.0" cy="142.6004978741531" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Charge · 9 states · RMS 0.528</title></circle>
+<circle cx="110.0" cy="191.16676733220223" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Charge · 13 states · RMS 0.000622</title></circle>
+<circle cx="136.0" cy="255.14822905381993" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Charge · 17 states · RMS 8.63e−08</title></circle>
+<circle cx="162.0" cy="302.48711359038214" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Charge · 21 states · RMS 1.21e−10</title></circle>
+<circle cx="214.0" cy="307.4142723787934" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Charge · 29 states · RMS 6.08e−11</title></circle>
+<circle cx="357.0" cy="328.9814539559813" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Charge · 51 states · RMS 3.04e−12</title></circle>
+<rect x="393" y="89" width="350" height="318" rx="10" fill="#fff"/>
+<text x="409" y="118" fill="#182838" font-size="17" text-anchor="start" font-weight="650">Retained model levels</text>
+<line x1="453" y1="337.0" x2="726" y2="337.0" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="445" y="341.0" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−11</text>
+<line x1="453" y1="277.3" x2="726" y2="277.3" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="445" y="281.3" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−8</text>
+<line x1="453" y1="217.6" x2="726" y2="217.6" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="445" y="221.6" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−5</text>
+<line x1="453" y1="157.9" x2="726" y2="157.9" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="445" y="161.9" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−2</text>
+<line x1="453" y1="138.0" x2="726" y2="138.0" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="445" y="142.0" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−1</text>
+<line x1="453.0" y1="138" x2="453.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="453.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">2</text>
+<line x1="480.3" y1="138" x2="480.3" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="480.3" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">3</text>
+<line x1="507.6" y1="138" x2="507.6" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="507.6" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">4</text>
+<line x1="562.2" y1="138" x2="562.2" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="562.2" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">6</text>
+<line x1="616.8" y1="138" x2="616.8" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="616.8" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">8</text>
+<line x1="726.0" y1="138" x2="726.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="726.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">12</text>
+<line x1="453" y1="138" x2="453" y2="337" stroke="#526677" stroke-width="1" stroke-dasharray="none"/>
+<line x1="453" y1="337" x2="726" y2="337" stroke="#526677" stroke-width="1" stroke-dasharray="none"/>
+<text x="589.5" y="373" fill="#526677" font-size="12" text-anchor="middle" font-weight="400">Model dimension</text>
+<polyline points="453.0,144.6015393157374 480.3,191.3693582021883 507.6,220.92187403020142 562.2,263.1652918188677 616.8,287.7785324782121 726.0,327.5153788645217" fill="none" stroke="#097973" stroke-width="2.1" stroke-dasharray="none"/>
+<circle cx="453.0" cy="144.6015393157374" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Projected charge · 2 states · RMS 0.0466</title></circle>
+<circle cx="480.3" cy="191.3693582021883" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Projected charge · 3 states · RMS 0.000208</title></circle>
+<circle cx="507.6" cy="220.92187403020142" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Projected charge · 4 states · RMS 6.81e−06</title></circle>
+<circle cx="562.2" cy="263.1652918188677" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Projected charge · 6 states · RMS 5.13e−08</title></circle>
+<circle cx="616.8" cy="287.7785324782121" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Projected charge · 8 states · RMS 2.97e−09</title></circle>
+<circle cx="726.0" cy="327.5153788645217" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Projected charge · 12 states · RMS 3e−11</title></circle>
+<line x1="419" y1="390" x2="436" y2="390" stroke="#097973" stroke-width="2" stroke-dasharray="none"/>
+<text x="441" y="394" fill="#182838" font-size="11" text-anchor="start" font-weight="400">Projected charge</text>
+<polyline points="453.0,144.60153931573734 480.3,169.99872497855455 507.6,169.13126754408617 562.2,169.1302534809373 616.8,169.13025348130904" fill="none" stroke="#315fa8" stroke-width="2.1" stroke-dasharray="6 3"/>
+<circle cx="453.0" cy="144.60153931573734" r="3.3" fill="#315fa8" stroke="#fff" stroke-width="0.8"><title>Matched Duffing · 2 states · RMS 0.0466</title></circle>
+<circle cx="480.3" cy="169.99872497855455" r="3.3" fill="#315fa8" stroke="#fff" stroke-width="0.8"><title>Matched Duffing · 3 states · RMS 0.00247</title></circle>
+<circle cx="507.6" cy="169.13126754408617" r="3.3" fill="#315fa8" stroke="#fff" stroke-width="0.8"><title>Matched Duffing · 4 states · RMS 0.00273</title></circle>
+<circle cx="562.2" cy="169.1302534809373" r="3.3" fill="#315fa8" stroke="#fff" stroke-width="0.8"><title>Matched Duffing · 6 states · RMS 0.00273</title></circle>
+<circle cx="616.8" cy="169.13025348130904" r="3.3" fill="#315fa8" stroke="#fff" stroke-width="0.8"><title>Matched Duffing · 8 states · RMS 0.00273</title></circle>
+<line x1="567" y1="390" x2="584" y2="390" stroke="#315fa8" stroke-width="2" stroke-dasharray="6 3"/>
+<text x="589" y="394" fill="#182838" font-size="11" text-anchor="start" font-weight="400">Matched Duffing</text>
+<rect x="762" y="89" width="350" height="318" rx="10" fill="#fff"/>
+<text x="778" y="118" fill="#182838" font-size="17" text-anchor="start" font-weight="650">Cosine Taylor terms</text>
+<line x1="822" y1="337.0" x2="1095" y2="337.0" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="814" y="341.0" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−6</text>
+<line x1="822" y1="270.6666666666667" x2="1095" y2="270.6666666666667" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="814" y="274.6666666666667" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−4</text>
+<line x1="822" y1="204.33333333333334" x2="1095" y2="204.33333333333334" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="814" y="208.33333333333334" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e−2</text>
+<line x1="822" y1="138.0" x2="1095" y2="138.0" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="814" y="142.0" fill="#526677" font-size="11" text-anchor="end" font-weight="400">1e0</text>
+<line x1="822.0" y1="138" x2="822.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="822.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">6</text>
+<line x1="913.0" y1="138" x2="913.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="913.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">10</text>
+<line x1="1004.0" y1="138" x2="1004.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="1004.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">14</text>
+<line x1="1095.0" y1="138" x2="1095.0" y2="337" stroke="#dce6ed" stroke-width="1" stroke-dasharray="none"/>
+<text x="1095.0" y="354" fill="#526677" font-size="11" text-anchor="middle" font-weight="400">18</text>
+<line x1="822" y1="138" x2="822" y2="337" stroke="#526677" stroke-width="1" stroke-dasharray="none"/>
+<line x1="822" y1="337" x2="1095" y2="337" stroke="#526677" stroke-width="1" stroke-dasharray="none"/>
+<text x="958.5" y="373" fill="#526677" font-size="12" text-anchor="middle" font-weight="400">Oscillator dimension</text>
+<polyline points="822.0,138.32690384138292 913.0,138.32690384131163 1004.0,138.32690384125655 1095.0,138.32690384120863" fill="none" stroke="#546678" stroke-width="2.1" stroke-dasharray="6 3"/>
+<circle cx="822.0" cy="138.32690384138292" r="3.3" fill="#546678" stroke="#fff" stroke-width="0.8"><title>Order 2 · 6 states · RMS 0.978</title></circle>
+<circle cx="913.0" cy="138.32690384131163" r="3.3" fill="#546678" stroke="#fff" stroke-width="0.8"><title>Order 2 · 10 states · RMS 0.978</title></circle>
+<circle cx="1004.0" cy="138.32690384125655" r="3.3" fill="#546678" stroke="#fff" stroke-width="0.8"><title>Order 2 · 14 states · RMS 0.978</title></circle>
+<circle cx="1095.0" cy="138.32690384120863" r="3.3" fill="#546678" stroke="#fff" stroke-width="0.8"><title>Order 2 · 18 states · RMS 0.978</title></circle>
+<line x1="788" y1="390" x2="805" y2="390" stroke="#546678" stroke-width="2" stroke-dasharray="6 3"/>
+<text x="810" y="394" fill="#182838" font-size="11" text-anchor="start" font-weight="400">Order 2</text>
+<polyline points="822.0,156.23579614771987 913.0,155.73151676868304 1004.0,155.7129448867557 1095.0,155.70259254760086" fill="none" stroke="#b34a36" stroke-width="2.1" stroke-dasharray="2 3"/>
+<circle cx="822.0" cy="156.23579614771987" r="3.3" fill="#b34a36" stroke="#fff" stroke-width="0.8"><title>Order 4 · 6 states · RMS 0.282</title></circle>
+<circle cx="913.0" cy="155.73151676868304" r="3.3" fill="#b34a36" stroke="#fff" stroke-width="0.8"><title>Order 4 · 10 states · RMS 0.292</title></circle>
+<circle cx="1004.0" cy="155.7129448867557" r="3.3" fill="#b34a36" stroke="#fff" stroke-width="0.8"><title>Order 4 · 14 states · RMS 0.292</title></circle>
+<circle cx="1095.0" cy="155.70259254760086" r="3.3" fill="#b34a36" stroke="#fff" stroke-width="0.8"><title>Order 4 · 18 states · RMS 0.293</title></circle>
+<line x1="852" y1="390" x2="869" y2="390" stroke="#b34a36" stroke-width="2" stroke-dasharray="2 3"/>
+<text x="874" y="394" fill="#182838" font-size="11" text-anchor="start" font-weight="400">Order 4</text>
+<polyline points="822.0,196.93192822434807 913.0,203.08306661184622 1004.0,203.1430008656263 1095.0,203.1437003770388" fill="none" stroke="#8b5a13" stroke-width="2.1" stroke-dasharray="8 3 2 3"/>
+<circle cx="822.0" cy="196.93192822434807" r="3.3" fill="#8b5a13" stroke="#fff" stroke-width="0.8"><title>Order 6 · 6 states · RMS 0.0167</title></circle>
+<circle cx="913.0" cy="203.08306661184622" r="3.3" fill="#8b5a13" stroke="#fff" stroke-width="0.8"><title>Order 6 · 10 states · RMS 0.0109</title></circle>
+<circle cx="1004.0" cy="203.1430008656263" r="3.3" fill="#8b5a13" stroke="#fff" stroke-width="0.8"><title>Order 6 · 14 states · RMS 0.0109</title></circle>
+<circle cx="1095.0" cy="203.1437003770388" r="3.3" fill="#8b5a13" stroke="#fff" stroke-width="0.8"><title>Order 6 · 18 states · RMS 0.0109</title></circle>
+<line x1="916" y1="390" x2="933" y2="390" stroke="#8b5a13" stroke-width="2" stroke-dasharray="8 3 2 3"/>
+<text x="938" y="394" fill="#182838" font-size="11" text-anchor="start" font-weight="400">Order 6</text>
+<polyline points="822.0,211.81486598364 913.0,257.5340983611989 1004.0,254.27614710794475 1095.0,254.2083707417026" fill="none" stroke="#097973" stroke-width="2.1" stroke-dasharray="4 2"/>
+<circle cx="822.0" cy="211.81486598364" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Order 8 · 6 states · RMS 0.00595</title></circle>
+<circle cx="913.0" cy="257.5340983611989" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Order 8 · 10 states · RMS 0.000249</title></circle>
+<circle cx="1004.0" cy="254.27614710794475" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Order 8 · 14 states · RMS 0.000312</title></circle>
+<circle cx="1095.0" cy="254.2083707417026" r="3.3" fill="#097973" stroke="#fff" stroke-width="0.8"><title>Order 8 · 18 states · RMS 0.000313</title></circle>
+<line x1="980" y1="390" x2="997" y2="390" stroke="#097973" stroke-width="2" stroke-dasharray="4 2"/>
+<text x="1002" y="394" fill="#182838" font-size="11" text-anchor="start" font-weight="400">Order 8</text>
+<polyline points="822.0,211.1444346840255 913.0,278.4393348991793 1004.0,315.3563451947422 1095.0,311.98091371624207" fill="none" stroke="#315fa8" stroke-width="2.1" stroke-dasharray="none"/>
+<circle cx="822.0" cy="211.1444346840255" r="3.3" fill="#315fa8" stroke="#fff" stroke-width="0.8"><title>Order 10 · 6 states · RMS 0.00623</title></circle>
+<circle cx="913.0" cy="278.4393348991793" r="3.3" fill="#315fa8" stroke="#fff" stroke-width="0.8"><title>Order 10 · 10 states · RMS 5.83e−05</title></circle>
+<circle cx="1004.0" cy="315.3563451947422" r="3.3" fill="#315fa8" stroke="#fff" stroke-width="0.8"><title>Order 10 · 14 states · RMS 4.49e−06</title></circle>
+<circle cx="1095.0" cy="311.98091371624207" r="3.3" fill="#315fa8" stroke="#fff" stroke-width="0.8"><title>Order 10 · 18 states · RMS 5.68e−06</title></circle>
+<line x1="1044" y1="390" x2="1061" y2="390" stroke="#315fa8" stroke-width="2" stroke-dasharray="none"/>
+<text x="1066" y="394" fill="#182838" font-size="11" text-anchor="start" font-weight="400">Order 10</text>
+<text x="32" y="430" fill="#526677" font-size="12" text-anchor="start" font-weight="400">Each panel has its own logarithmic vertical scale.</text>
+</g></svg>

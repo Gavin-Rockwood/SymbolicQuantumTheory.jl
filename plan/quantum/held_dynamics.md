@@ -95,6 +95,28 @@ $\Omega_2$, then return $\exp(D_1+\Omega_2)$. Both results keep
 time-dependent integrals symbolic. A static Hamiltonian gives an exact
 Magnus exponential at every positive order.
 
+For a single held interval, [`fer(U; order=2)`](../../docs/guide/fer.md)
+returns $\exp(D_1)\exp(\Omega_2)$. At higher degrees Fer integrates the
+evolution remaining after each rotation. Degree four can require three
+factors. The [notebook](../../examples/fer.ipynb) checks the order of
+multiplication and compares gate errors against direct evolution.
+
+For [commutator-free propagation](../../docs/guide/commutator-free.md),
+use `commutator_free(U; order=2)` for exponential midpoint or
+`commutator_free(U; order=4)` for the two-exponential step. Here the
+order measures global convergence as the grid spacing decreases.
+Both sample the generator at absolute times and leave no time integrals.
+The [notebook](../../examples/commutator_free.ipynb) compiles a single
+step with free endpoints and composes the steps with later times on the left.
+
+To [subdivide a pulse](../../docs/guide/commutator-free.md#Keep-the-drive-phase-continuous),
+compile a step with `free_parameters=(start, stop, amplitude)`. Then call
+`propagate(step, (a, b), strength; steps=8)`. Extra positional arguments
+remain fixed while the two endpoints move. Add `boundaries=(switch_time,)`
+at discontinuities. Pass `tol` for adaptive subdivision and
+`diagnostics=true` to inspect the work. Check with a finer starting grid
+to catch aliasing. A step comparison is only an estimate.
+
 For a product $U_2 U_1$ on the same support, the Dyson coefficients
 combine by ordered multiplication. Magnus uses the Baker–Campbell–Hausdorff
 formula through degree three. If $B_1$ and $B_2$ are constant generators
@@ -104,26 +126,31 @@ compare against independent matrix calculations in both pulse orders.
 
 The [series builder](../../src/quantum/formalisms/canonical/transformations/time_series.jl)
 accepts orders from 0 through 33 for a single propagator. The default
-work budget is 4096. At fourth order and above, the [Magnus formula](../../src/quantum/algorithms/time_ordering.jl)
-for a time-dependent drive sums permutations. Its factorial cost limits
-the default budget to fifth order. Check convergence separately before
-using any truncation in a fit.
+work budget is 4096. At fourth order and above, a sum of fixed operators
+with scalar envelopes uses the [graded Magnus recurrence](../../src/quantum/algorithms/time_ordering.jl).
+The scalar solver reuses histories in products of inner integrals.
+Use `algorithm=:ordered` for the permutation formula, which also handles
+opaque time-dependent operators. Its factorial cost limits the default
+budget to fifth order. The [I/Q example](../../examples/interaction_picture_iq.ipynb)
+uses `interaction_picture` to remove a static reference and restore both
+lab-frame endpoint phases. Check convergence before using a truncation in a fit.
 
 ## Separate the pulse shape from the operators
 
 The [pulse notebook](../../examples/pulse_coefficients.ipynb) derives
 one symbolic generator and compiles it for a small sweep. Call
 `factor_integrals(expr)` to inspect the scalar integrals. Call
-`evaluate_integrals(expr)` to factor and evaluate polynomial pulse
-integrals in one step. Both are explicit transformations. Constructing
+`evaluate_integrals(expr)` to factor and integrate polynomial envelopes
+with harmonic carriers in one step. Both are explicit transformations. Constructing
 a propagator or expanding it still leaves the time integrals held.
 
 The [factoring pass](../../src/quantum/formalisms/canonical/transformations/factor_integrals.jl)
 traverses the expression from inner integrals outward. It checks the
 operator endpoints and pending conditions before accepting a change.
 The [scalar evaluator](../../src/quantum/formalisms/canonical/transformations/scalar_integrals.jl)
-integrates each polynomial over its signed interval. Other envelopes
-such as $\sin(t)$ remain symbolic. No numerical quadrature is implicit.
+integrates terms of the form $t^p e^{-i\nu t}$ over signed intervals.
+Gaussian envelopes and unresolved frequencies remain held.
+Numerical quadrature requires an explicit solver choice.
 Both passes limit expression growth through `max_terms`.
 
 For an ordered word $A H(t) B$, only pull out the fixed factors on
@@ -170,6 +197,128 @@ Changing a scalar amplitude or duration reuses the callable. Changing
 the basis or the operator matrices requires a new compilation. A
 numerical matrix exponential still incurs work at each new parameter
 value. Keep the truncation order and valid pulse range with the model.
+
+## Compile scalar integrals first
+
+The [implementation plan](time_evolution_implementation.md) sets the
+delivery order, solver contract and acceptance tests. The example here
+is the first independent check on the shared scalar calculation.
+
+The [matrix compiler](../../src/quantum/formalisms/canonical/compilation/compile.jl)
+can integrate scalar coefficients of fixed operators when the caller
+explicitly enables the [adaptive solver](../../ext/SymbolicQuantumTheoryTsit5Ext.jl).
+Dyson, Magnus and Fer share this path. Ordinary symbolic evaluation remains
+exact and leaves unsupported integrals held. The [smooth pulse notebook](../../examples/compiled_pulse_integrals.ipynb)
+checks the following example and times an amplitude sweep.
+
+### First example and acceptance test
+
+Take $H(t)=D+A f(t) X$ in angular units on $[a,b]$. Use the actual
+envelope times the carrier, $f(t)=G(t)\cos(\omega t+\phi)$. The time
+argument follows the caller's phase convention. With $m=(a+b)/2$,
+the Magnus generator through second order is
+
+$$
+\begin{aligned}
+M_0 &= \int_a^b f(t)\,dt, &
+M_1 &= \int_a^b (t-m)f(t)\,dt,\\
+\Omega^{(2)} &=
+ -i(b-a)D-i A M_0 X + A M_1 [D,X].
+\end{aligned}
+$$
+
+The two time orderings weight the earlier sample by $b-t$ and the
+later sample by $t-a$. Their difference, including the sign from
+$(-i)^2/2$, gives the centered moment. A single scalar integration
+can accumulate both moments. With all inputs except $A$ fixed, each
+new amplitude needs only a matrix sum and, for a gate, an exponential.
+This is an independent check on a general ordered-integral algorithm.
+Use $f(t)=t$ to recover the positive $(b-a)^3/12$ coefficient above.
+
+### Implementation sequence
+
+1. **Separate operators and scalar inputs.** Start with the existing
+   `magnus(U; order=2, generator=true)` and `factor_integrals`. Simplify
+   the operator words, remove zero commutators and collect equal operators
+   in QExpr. Preserve whole-word matrix bindings, order and domain conditions.
+   Factor out amplitudes independent of all enclosed integration variables.
+   Keep `evaluate_integrals` available for exact reductions. Reject any
+   remaining time-dependent operator under an integral with a specific error.
+2. **Share ordered integrals.** For each oriented interval, represent
+   the empty word by $J_\emptyset=1$. For a scalar function $f$ and an
+   inner word $w$, integrate $\dot J_{fw}(t)=f(t)J_w(t)$ with
+   $J_{fw}(a)=0$. Store each distinct inner word once and advance the
+   scalar system together. Compare bindings up to renaming, respecting
+   scope, limits and free parameters. Keep complex phases. Support shared
+   lower limits and upper limits at the immediately enclosing time first.
+   Diagnose other dependencies explicitly. Bound work and report the number
+   of scalar states separately from the number of operator matrices.
+3. **Compile and reuse.** Make numerical integration an explicit option
+   on `compile`, with tolerances and a work limit. Keep the existing call
+   signature for evaluating a plan. Bound times stay local. Compute fixed
+   moments once and share runtime results across all terms in a call.
+   Track dependencies on both integrands and endpoints. Keep mutable solver
+   state local to each evaluation. Integrate before matrix assembly and
+   preserve dense, sparse and QuantumToolbox output contracts. Compile
+   $\Omega$ for a generator or $\exp(\Omega)$ for a dense gate. Propagate
+   integration failures. Never silently fall back to matrix evolution.
+4. **Prove reuse and accuracy.** Test constant, polynomial, Gaussian
+   and two independent I/Q drives, reversed and zero intervals, and
+   overlapping inner words. Verify the single-drive formula above and
+   a noncommuting pair against independent quadrature. Count scalar solves
+   during amplitude-only sweeps and when width, phase or endpoints change.
+   Test that increasing the basis with fixed scalar words leaves the
+   number of integrated states unchanged. Measure assembly and exponential
+   costs separately since both still depend on matrix size.
+5. **Validate the complete workflow.** In the [transmon example](../../examples/transmon_x_gate.ipynb)
+   compare with direct `sesolve` for the same Hamiltonian and smooth
+   pulse, including fractional carrier cycles and nonzero start phases.
+   Vary solver tolerance, expansion order and interval subdivision
+   independently. Transform both endpoints back to a common frame and
+   multiply later intervals on the left. Report phase-aligned gate error,
+   X fidelity, setup, first gate and repeat time across a pulse sweep.
+   Distinguish model error from integration and truncation errors.
+
+The [procedure loader](../../src/quantum/procedures/loader.jl) recognizes
+`propagator`, `dyson`, `magnus`, `fer`, `commutator_free`, `factor_integrals`
+and `evaluate_integrals`.
+Replay [a saved pulse](../../docs/guide/procedures.md#replay-a-pulse-calculation)
+with the original external time variable. Each propagator creates its own
+local integration variable. The [round-trip tests](../../test/quantum/procedure_storage.jl)
+cover free endpoints, parameter history and the exact binding list in
+older files. Compile with local matrices and solver options after loading.
+
+The [polynomial harmonics example](../../examples/polynomial_harmonics.ipynb)
+shows how to supply frequency facts. Zero and cancelling frequencies
+use polynomial moments. Unresolved frequencies stay held. When the
+recurrence risks losing precision, use the original integral with an
+explicit numerical integrator.
+
+## Reuse a periodic drive
+
+The [Floquet–Magnus guide](../../docs/guide/floquet.md) works through
+both endpoint corrections for a gate with a fractional number of cycles.
+For a fixed periodic Hamiltonian, construct a single model with
+`F = floquet_magnus(H; time=t, period=T, origin=r, order=4)`.
+`propagator(F, (a, b))` gives the reconstructed gate. A sweep can keep
+the constant amplitudes symbolic and compile the gate once.
+
+The Magnus recurrence uses the same fixed operator brackets for a
+shaped pulse and a periodic drive. For the periodic case, represent
+each scalar by powers of the elapsed angle and integer Fourier modes.
+The same primitive gives the full cycle at $2\pi$ and the micromotion
+at a fractional time. There is
+no numerical integration for a new pair of endpoints. Check accumulated
+error at the gate duration of interest. Never freeze a shaped pulse or
+round its duration to a carrier period implicitly.
+
+For a zero-mean periodic kick, construct
+`V = van_vleck(H; time=t, period=T, order=2)`. The
+[van Vleck guide](../../docs/guide/van-vleck.md) shows how to use
+`V.kick(t)`, `V.micromotion(t)` and `propagator(V, (a, b))`.
+Shifting the whole drive in time shifts the kick and leaves the
+effective Hamiltonian invariant. Keep both endpoint factors even for
+an integer number of periods.
 
 ## First checks
 

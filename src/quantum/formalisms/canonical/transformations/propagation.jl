@@ -7,8 +7,8 @@ Hamiltonian must be a full-domain endomorphism. The endpoints and Planck
 constant must be real, and a symbolic `hbar` has a nonzero requirement.
 
 Call `simplify` to reduce zero-duration or time-independent evolution.
-Use [`magnus`](@ref) or [`dyson`](@ref) for a finite series of a
-time-dependent propagator.
+Use [`magnus`](@ref), [`dyson`](@ref), [`fer`](@ref), or
+[`commutator_free`](@ref) for a finite approximation to a time-dependent propagator.
 """
 propagator(H::Union{CanonicalExpr,ScalarValue}, limits::Tuple{Any,Any};
            time::Symbolics.Num, hbar=1) =
@@ -66,7 +66,11 @@ function propagator_generator(expr, relations; weight=1)
     numerator === nothing && throw(ArgumentError("the propagator generator weight is not finite"))
     literal_hbar = Symbolics.value(hbar)
     coefficient = if is_concrete_scalar(numerator) && literal_hbar isa Union{Integer,Rational}
-        contraction_arithmetic(*, numerator, 1 // basis_widen(literal_hbar))
+        reciprocal = 1 // basis_widen(literal_hbar)
+        if !exact_basis_scalar(numerator)
+            reciprocal = convert(typeof(real(numerator)), reciprocal)
+        end
+        contraction_arithmetic(*, numerator, reciprocal)
     else
         guarded_divide(basis_literal(numerator), hbar, relations)
     end

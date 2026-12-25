@@ -18,6 +18,14 @@ julia --startup-file=no docs/examples/assets/coupler_figure.jl
 
 The script checks convergence and the location of each zero. When changing the model, compare the printed crossings and residuals with the table in the article and keep the script, figure and text together.
 
+## Reproduce the transmon gate comparison
+
+The [Gaussian X gate notebook](../examples/transmon_x_gate.ipynb) contains the complete calculation and all plotting code for the [article](examples/transmon-x-gate.md). Run it from the top to reproduce the QuantumToolbox simulations, the Schrieffer–Wolff and Floquet–Magnus expansions and the timings. The site build uses the saved figures so that the build machine does not determine the published timings.
+
+To refresh the figures in `docs/examples/assets/`, save the gate and convergence plots as `transmon-gates.svg` and `transmon-convergence.svg`. Use `transmon-workflow.svg` for the timing overview and `transmon-workflow-grid.svg` for the full table. The two time comparisons use `transmon-workflow-tradeoff.svg` for charge-reference error and `transmon-workflow-infidelity.svg` for ideal-X infidelity. Update the software versions, machine and measured examples alongside the figures.
+
+Save the two-level scalar sweep as `transmon-scalar-batch.svg` and the final two- and four-level comparison as `transmon-pulse-workflows.svg`. The SVG text is available as `a5_tradeoff_figure(a5_rows).markup` and `c3_comparison(c3_rows).markup`. Use the same run for the figure, timings and crossover estimate in each section.
+
 ## Build and preview locally
 
 Run this command from the repository root. It needs Julia, Node.js 20 or later, and npm.

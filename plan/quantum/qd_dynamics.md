@@ -5,8 +5,9 @@ proposals. The reference checkout is QuantumDevices.jl (QD) at
 `1267ee9`. No migration or new package dependency is required for the
 first comparisons.
 
-**Current priority.** [Effective gate processes for live sequence prediction](qd_sequences.md)
-sets the delivery order and reviews work by Alexandre Blais and collaborators.
+**Current priority.** The [time-evolution implementation plan](time_evolution_implementation.md)
+sets the SQT delivery order. [Effective gate processes for live sequence prediction](qd_sequences.md)
+describes the QD application and reviews work by Alexandre Blais and collaborators.
 The broader experiments below remain background. Defer leakage modeling
 and the associated validation until after the logical sequence prototype.
 
@@ -218,9 +219,12 @@ mode labels can be ambiguous at a crossing.
 | What repeats at a chosen drive phase? | Floquet–Magnus over one period starting at $t_0$ | Dependence on start phase and convergence in the chosen frame |
 | What is the slow evolution under fast periodic modulation? | van Vleck expansion plus periodic micromotion | Residual scales relative to drive frequency and absence of unresolved resonances |
 
-Implement Floquet–Magnus by evaluating the same Magnus integrals over
-one period $T_d$, with $F_{\rm strob}(t_0)=i\Omega/(2\pi T_d)$ on the
-chosen branch. For van Vleck return the pair $F_{\rm eff},P(t)$ so
+The [Floquet–Magnus calculation](../../docs/guide/floquet.md) evaluates
+the same Magnus integrals over one period $T_d$. In frequency units,
+$F_{\rm strob}(t_0)=i\Omega/(2\pi T_d)$ on the chosen branch.
+SQT returns the Hamiltonian $H_F=2\pi\hbar F_{\rm strob}$.
+The [van Vleck model](../../docs/guide/van-vleck.md) provides
+$H_{\rm eff}=2\pi\hbar F_{\rm eff}$ and $P(t)$ for the gate
 
 $$
 U(t,t_0)=P(t)e^{-i2\pi F_{\rm eff}(t-t_0)}P^\dagger(t_0)
@@ -287,11 +291,11 @@ third level that must join the block. Then drive the three-mode coupler
 and compare the center, gap, dressed subspace and conditional shift
 with QD's `floquet_sweep`, `find_resonance` and `stark_shift`.
 
-**D3. Periodic averaging.** Specialize the finite Magnus calculation
-to one period, then add van Vleck with micromotion. Test several time
-origins and intermediate times, commuting drives and a near-resonant
-case that requires a frame change. Verify limiting behavior by reducing
-the perturbation and varying the drive frequency independently.
+**D3. Periodic averaging.** The Floquet–Magnus and van Vleck tests
+cover several time origins, intermediate times and commuting drives.
+For device validation, add a near-resonant case that requires a frame
+change. Verify limiting behavior by reducing the perturbation and
+varying the drive frequency independently.
 
 Keep reusable recurrences in [quantum/algorithms](../../src/quantum/algorithms/).
 Canonical QExpr code supplies transition actions, commutators and

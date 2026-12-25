@@ -19,6 +19,9 @@ coefficient collection and numerical evaluation without choosing a basis.
 
 ## Delivery order
 
+The current priority is [time evolution for repeated pulse calculations](time_evolution_implementation.md).
+Start with finite gates, then periodic reductions and alternative propagators.
+
 The [canonical simplifier review](simplifier_rebuild.md) motivates a
 [six-stage implementation plan](simplifier_implementation.md).
 The shared scheduler now handles both review examples in one call.

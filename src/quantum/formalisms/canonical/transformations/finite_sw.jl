@@ -129,7 +129,7 @@ function sw_normalize_matrix(M, degree)
     return reduced
 end
 
-function sw_equal_matrix(A, B, _, scale=B)
+function sw_equal_matrix(A, B, _degree, scale=B)
     return all(zip(A, B, scale)) do (a, b, reference)
         difference = basis_reduce(a - b)
         iszero(difference) && return true

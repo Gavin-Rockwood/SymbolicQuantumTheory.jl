@@ -10,6 +10,8 @@ The [symbolic dynamics plan](held_dynamics.md) covers ordered products,
 propagators and Dyson and Magnus expansions. The
 [pulse example](../../examples/pulse_coefficients.ipynb) obtains a
 symbolic generator matrix for reuse across trial controls.
+The [SQT implementation plan](time_evolution_implementation.md) extends
+that example to smooth pulses and sets the gate benchmark for this application.
 
 ## Start with an experiment
 

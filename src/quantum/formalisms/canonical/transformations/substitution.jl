@@ -116,7 +116,7 @@ function substitute_bound_expression(expr, pairs, scalars, scope, segments)
     if expr.method === prod && !same_joint_endpoints(data.body, replaced)
         throw(DimensionMismatch("substitution changes a held product's support"))
     end
-    updated = BoundExpression(replaced, index, data.name, domain, data.reversed)
+    updated = BoundExpression(replaced, index, data.name, domain, data.reversed, data.source_index)
     return bound_expression(expr.method, updated), true
 end
 

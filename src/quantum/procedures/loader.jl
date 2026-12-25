@@ -1,6 +1,6 @@
-# These are the only implicit bindings in a stored declaration. Source files
-# never provide a module, a callable object or a path to a Julia binding.
-const PROCEDURE_BUILTINS = Dict{Symbol,Any}(
+# These bindings were implicit before held evolution operations were added.
+# Keep the list for validating the first-use order in older YAML files.
+const PROCEDURE_LEGACY_BUILTINS = Dict{Symbol,Any}(
     :+ => +, :- => -, :* => *, :/ => /, :// => //, :^ => ^, :(=>) => (=>),
     :im => im, :π => π, :pi => π, :nothing => nothing, :Dict => Dict,
     :sqrt => sqrt, :sin => sin, :cos => cos, :exp => exp, :conj => conj,
@@ -16,11 +16,20 @@ const PROCEDURE_BUILTINS = Dict{Symbol,Any}(
     :lie_transform => lie_transform, :rotating_frame => rotating_frame, :rwa => rwa,
 )
 
+# These are the only implicit bindings in the current stored declaration.
+# Source files never provide a module, a callable object or a path to a Julia binding.
+const PROCEDURE_BUILTINS = merge(PROCEDURE_LEGACY_BUILTINS, Dict{Symbol,Any}(
+    :propagator => propagator, :dyson => dyson, :magnus => magnus, :fer => fer,
+    :commutator_free => commutator_free,
+    :factor_integrals => factor_integrals, :evaluate_integrals => evaluate_integrals,
+))
+
 # The first pass checks the entire grammar and resolves names. Only the
 # second pass has a value environment and can invoke trusted functions.
 struct ProcedureInputs
     locals::Set{Symbol}
     required::Vector{Symbol}
+    builtins::Dict{Symbol,Any}
 end
 
 const PROCEDURE_TREE_LIMIT = 16384
@@ -43,11 +52,11 @@ function check_procedure_data(node, remaining=Ref(PROCEDURE_TREE_LIMIT), depth=0
 end
 
 function stored_name(scope::ProcedureInputs, name; operation=false)
-    name isa Symbol && (procedure_identifier(name) || haskey(PROCEDURE_BUILTINS, name)) ||
+    name isa Symbol && (procedure_identifier(name) || haskey(scope.builtins, name)) ||
         throw(ArgumentError("stored procedures require simple names for calls and variables"))
     if name in scope.locals
         operation && throw(ArgumentError("a stored call must name a registered operation"))
-    elseif !haskey(PROCEDURE_BUILTINS, name) && !(name in scope.required)
+    elseif !haskey(scope.builtins, name) && !(name in scope.required)
         push!(scope.required, name)
     end
     return nothing
@@ -165,14 +174,14 @@ function stored_body(scope, tree)
     return QuantumProcedure(Tuple(steps), algebras, tree)
 end
 
-function checked_procedure(tree)
+function checked_procedure(tree; builtins=PROCEDURE_BUILTINS)
     check_procedure_data(tree)
     tree = procedure_syntax(tree)
     tree.head === :macrocall && length(tree.args) in (3, 4) &&
         first(tree.args) === Symbol("@procedure") && Meta.isexpr(last(tree.args), :block) ||
         throw(ArgumentError("expected an @procedure declaration"))
     parameters = length(tree.args) == 3 ? () : last(procedure_signature(tree.args[3]))
-    scope = ProcedureInputs(Set{Symbol}(parameters), Symbol[])
+    scope = ProcedureInputs(Set{Symbol}(parameters), Symbol[], builtins)
     required = stored_body(scope, tree)
     return (; tree, parameters, required)
 end

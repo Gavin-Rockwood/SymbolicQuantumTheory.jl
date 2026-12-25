@@ -28,6 +28,10 @@ const SECTIONS = [
         "Hamiltonian transformations" => [
             "Change Hamiltonian frames" => "guide/frames.md",
             "Rotating frames and frequency cutoffs" => "guide/rotating.md",
+            "The Fer expansion" => "guide/fer.md",
+            "Commutator-free propagation" => "guide/commutator-free.md",
+            "Floquet–Magnus and micromotion" => "guide/floquet.md",
+            "The van Vleck expansion" => "guide/van-vleck.md",
             "Schrieffer–Wolff transformations" => "guide/effective.md",
         ],
     ]),
@@ -72,6 +76,7 @@ const SECTIONS = [
         ],
         "Dynamics and effective Hamiltonians" => [
             "A driven qubit in a rotating frame" => "examples/rwa.md",
+            "A Gaussian X gate on a transmon" => "examples/transmon-x-gate.md",
             "Dispersive shifts in a qubit pair" => "examples/dispersive.md",
             "Retain or eliminate exchange" => "examples/exchange.md",
             "A driven effective Hamiltonian" => "examples/driven.md",

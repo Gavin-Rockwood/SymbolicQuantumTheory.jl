@@ -1,0 +1,399 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1974" width="1080" height="1974" role="img" aria-label="All workflow measurements">
+<title>All workflow measurements</title><desc>RMS compares phase-aligned logical blocks to the full charge reference. Fidelity compares each block to ideal X.</desc>
+<rect width="1080" height="1974" rx="16" fill="#f4f7fa"/>
+<g font-family="system-ui,-apple-system,Segoe UI,sans-serif" style="font-variant-numeric:tabular-nums">
+
+<text x="32" y="40" fill="#202f42" font-size="25" font-weight="700" text-anchor="start">All workflow measurements</text>
+<text x="32" y="66" fill="#4c6075" font-size="14" font-weight="400" text-anchor="start">RMS compares phase-aligned logical blocks to the full charge reference. Fidelity compares each block to ideal X.</text>
+<rect x="20" y="84" width="1040" height="1870" fill="#ffffff" rx="10"/>
+<text x="45" y="112" fill="#202f42" font-size="14" font-weight="650" text-anchor="start">ID</text>
+<text x="115" y="112" fill="#202f42" font-size="14" font-weight="650" text-anchor="start">Model</text>
+<text x="600" y="112" fill="#202f42" font-size="14" font-weight="650" text-anchor="end">First (ms)</text>
+<text x="715" y="112" fill="#202f42" font-size="14" font-weight="650" text-anchor="end">Next (ms)</text>
+<text x="860" y="112" fill="#202f42" font-size="14" font-weight="650" text-anchor="end">Fidelity to X</text>
+<text x="1025" y="112" fill="#202f42" font-size="14" font-weight="650" text-anchor="end">RMS to charge</text>
+<rect x="34" y="124" width="1011" height="29" fill="#ebf0f6" rx="4"/>
+<rect x="34" y="124" width="4" height="29" fill="#324e83" rx="2"/>
+<text x="45" y="144" fill="#324e83" font-size="14" font-weight="700" text-anchor="start">Charge basis</text>
+<line x1="43" y1="182" x2="1035" y2="182" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="173" fill="#324e83" font-size="14" font-weight="650" text-anchor="start">C9</text>
+<text x="115" y="173" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Charge basis · 9</text>
+<text x="600" y="173" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">239.6</text>
+<text x="715" y="173" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">10.7</text>
+<text x="860" y="173" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.666023453</text>
+<text x="1025" y="173" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.528</text>
+<line x1="43" y1="211" x2="1035" y2="211" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="202" fill="#324e83" font-size="14" font-weight="650" text-anchor="start">C13</text>
+<text x="115" y="202" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Charge basis · 13</text>
+<text x="600" y="202" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">231.8</text>
+<text x="715" y="202" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">12.3</text>
+<text x="860" y="202" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996841605</text>
+<text x="1025" y="202" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.000622</text>
+<line x1="43" y1="240" x2="1035" y2="240" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="231" fill="#324e83" font-size="14" font-weight="650" text-anchor="start">C17</text>
+<text x="115" y="231" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Charge basis · 17</text>
+<text x="600" y="231" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">234.0</text>
+<text x="715" y="231" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">15.3</text>
+<text x="860" y="231" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920241</text>
+<text x="1025" y="231" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">8.63e−08</text>
+<line x1="43" y1="269" x2="1035" y2="269" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="260" fill="#324e83" font-size="14" font-weight="650" text-anchor="start">C21</text>
+<text x="115" y="260" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Charge basis · 21</text>
+<text x="600" y="260" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">248.0</text>
+<text x="715" y="260" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">18.6</text>
+<text x="860" y="260" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920252</text>
+<text x="1025" y="260" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">1.21e−10</text>
+<line x1="43" y1="298" x2="1035" y2="298" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="289" fill="#324e83" font-size="14" font-weight="650" text-anchor="start">C29</text>
+<text x="115" y="289" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Charge basis · 29</text>
+<text x="600" y="289" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">265.3</text>
+<text x="715" y="289" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">28.6</text>
+<text x="860" y="289" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920251</text>
+<text x="1025" y="289" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">6.08e−11</text>
+<line x1="43" y1="327" x2="1035" y2="327" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="318" fill="#324e83" font-size="14" font-weight="650" text-anchor="start">C51</text>
+<text x="115" y="318" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Charge basis · 51</text>
+<text x="600" y="318" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">368.9</text>
+<text x="715" y="318" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">146.7</text>
+<text x="860" y="318" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920251</text>
+<text x="1025" y="318" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">3.04e−12</text>
+<line x1="43" y1="356" x2="1035" y2="356" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="347" fill="#324e83" font-size="14" font-weight="650" text-anchor="start">C101</text>
+<text x="115" y="347" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Charge basis · 101</text>
+<text x="600" y="347" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">1231.1</text>
+<text x="715" y="347" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">1111.8</text>
+<text x="860" y="347" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920251</text>
+<text x="1025" y="347" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0</text>
+<rect x="34" y="367" width="1011" height="29" fill="#ebf0f6" rx="4"/>
+<rect x="34" y="367" width="4" height="29" fill="#457f96" rx="2"/>
+<text x="45" y="387" fill="#457f96" font-size="14" font-weight="700" text-anchor="start">Projected charge</text>
+<line x1="43" y1="425" x2="1035" y2="425" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="416" fill="#457f96" font-size="14" font-weight="650" text-anchor="start">P2</text>
+<text x="115" y="416" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Projected charge · 2</text>
+<text x="600" y="416" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">118.8</text>
+<text x="715" y="416" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">4.444</text>
+<text x="860" y="416" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.999997498</text>
+<text x="1025" y="416" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0466</text>
+<line x1="43" y1="454" x2="1035" y2="454" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="445" fill="#457f96" font-size="14" font-weight="650" text-anchor="start">P3</text>
+<text x="115" y="445" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Projected charge · 3</text>
+<text x="600" y="445" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">124.0</text>
+<text x="715" y="445" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">8.871</text>
+<text x="860" y="445" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996946350</text>
+<text x="1025" y="445" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.000208</text>
+<line x1="43" y1="483" x2="1035" y2="483" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="474" fill="#457f96" font-size="14" font-weight="650" text-anchor="start">P4</text>
+<text x="115" y="474" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Projected charge · 4</text>
+<text x="600" y="474" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">123.2</text>
+<text x="715" y="474" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">10.7</text>
+<text x="860" y="474" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996919389</text>
+<text x="1025" y="474" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">6.81e−06</text>
+<line x1="43" y1="512" x2="1035" y2="512" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="503" fill="#457f96" font-size="14" font-weight="650" text-anchor="start">P6</text>
+<text x="115" y="503" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Projected charge · 6</text>
+<text x="600" y="503" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">127.0</text>
+<text x="715" y="503" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">13.4</text>
+<text x="860" y="503" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920245</text>
+<text x="1025" y="503" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">5.13e−08</text>
+<line x1="43" y1="541" x2="1035" y2="541" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="532" fill="#457f96" font-size="14" font-weight="650" text-anchor="start">P8</text>
+<text x="115" y="532" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Projected charge · 8</text>
+<text x="600" y="532" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">131.1</text>
+<text x="715" y="532" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">18.3</text>
+<text x="860" y="532" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920251</text>
+<text x="1025" y="532" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">2.97e−09</text>
+<line x1="43" y1="570" x2="1035" y2="570" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="561" fill="#457f96" font-size="14" font-weight="650" text-anchor="start">P12</text>
+<text x="115" y="561" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Projected charge · 12</text>
+<text x="600" y="561" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">146.5</text>
+<text x="715" y="561" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">25.5</text>
+<text x="860" y="561" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920251</text>
+<text x="1025" y="561" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">3e−11</text>
+<rect x="34" y="581" width="1011" height="29" fill="#ebf0f6" rx="4"/>
+<rect x="34" y="581" width="4" height="29" fill="#97692b" rx="2"/>
+<text x="45" y="601" fill="#97692b" font-size="14" font-weight="700" text-anchor="start">Leading Duffing</text>
+<line x1="43" y1="639" x2="1035" y2="639" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="630" fill="#97692b" font-size="14" font-weight="650" text-anchor="start">DL6</text>
+<text x="115" y="630" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Leading Duffing · 6</text>
+<text x="600" y="630" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">260.3</text>
+<text x="715" y="630" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">13.0</text>
+<text x="860" y="630" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.882584085</text>
+<text x="1025" y="630" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.27</text>
+<rect x="34" y="650" width="1011" height="29" fill="#ebf0f6" rx="4"/>
+<rect x="34" y="650" width="4" height="29" fill="#b14b3b" rx="2"/>
+<text x="45" y="670" fill="#b14b3b" font-size="14" font-weight="700" text-anchor="start">Matched Duffing</text>
+<line x1="43" y1="708" x2="1035" y2="708" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="699" fill="#b14b3b" font-size="14" font-weight="650" text-anchor="start">DM2</text>
+<text x="115" y="699" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Matched Duffing · 2</text>
+<text x="600" y="699" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">247.9</text>
+<text x="715" y="699" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">3.245</text>
+<text x="860" y="699" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.999997498</text>
+<text x="1025" y="699" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0466</text>
+<line x1="43" y1="737" x2="1035" y2="737" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="728" fill="#b14b3b" font-size="14" font-weight="650" text-anchor="start">DM3</text>
+<text x="115" y="728" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Matched Duffing · 3</text>
+<text x="600" y="728" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">258.0</text>
+<text x="715" y="728" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">6.904</text>
+<text x="860" y="728" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996597105</text>
+<text x="1025" y="728" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00247</text>
+<line x1="43" y1="766" x2="1035" y2="766" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="757" fill="#b14b3b" font-size="14" font-weight="650" text-anchor="start">DM4</text>
+<text x="115" y="757" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Matched Duffing · 4</text>
+<text x="600" y="757" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">250.7</text>
+<text x="715" y="757" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">8.847</text>
+<text x="860" y="757" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996562036</text>
+<text x="1025" y="757" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00273</text>
+<line x1="43" y1="795" x2="1035" y2="795" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="786" fill="#b14b3b" font-size="14" font-weight="650" text-anchor="start">DM6</text>
+<text x="115" y="786" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Matched Duffing · 6</text>
+<text x="600" y="786" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">265.6</text>
+<text x="715" y="786" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">12.4</text>
+<text x="860" y="786" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996561993</text>
+<text x="1025" y="786" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00273</text>
+<line x1="43" y1="824" x2="1035" y2="824" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="815" fill="#b14b3b" font-size="14" font-weight="650" text-anchor="start">DM8</text>
+<text x="115" y="815" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Matched Duffing · 8</text>
+<text x="600" y="815" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">278.2</text>
+<text x="715" y="815" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">21.5</text>
+<text x="860" y="815" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996561993</text>
+<text x="1025" y="815" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00273</text>
+<rect x="34" y="835" width="1011" height="29" fill="#ebf0f6" rx="4"/>
+<rect x="34" y="835" width="4" height="29" fill="#7562ab" rx="2"/>
+<text x="45" y="855" fill="#7562ab" font-size="14" font-weight="700" text-anchor="start">Floquet–Magnus</text>
+<line x1="43" y1="893" x2="1035" y2="893" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="884" fill="#7562ab" font-size="14" font-weight="650" text-anchor="start">FM1</text>
+<text x="115" y="884" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Floquet–Magnus 1 · 6</text>
+<text x="600" y="884" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">112.4</text>
+<text x="715" y="884" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.386</text>
+<text x="860" y="884" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996557108</text>
+<text x="1025" y="884" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00276</text>
+<line x1="43" y1="922" x2="1035" y2="922" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="913" fill="#7562ab" font-size="14" font-weight="650" text-anchor="start">FM2</text>
+<text x="115" y="913" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Floquet–Magnus 2 · 6</text>
+<text x="600" y="913" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">111.0</text>
+<text x="715" y="913" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.395</text>
+<text x="860" y="913" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996914206</text>
+<text x="1025" y="913" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">5.04e−05</text>
+<line x1="43" y1="951" x2="1035" y2="951" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="942" fill="#7562ab" font-size="14" font-weight="650" text-anchor="start">FM3</text>
+<text x="115" y="942" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Floquet–Magnus 3 · 6</text>
+<text x="600" y="942" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">109.5</text>
+<text x="715" y="942" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.390</text>
+<text x="860" y="942" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996923566</text>
+<text x="1025" y="942" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">2.52e−05</text>
+<line x1="43" y1="980" x2="1035" y2="980" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="971" fill="#7562ab" font-size="14" font-weight="650" text-anchor="start">FM4</text>
+<text x="115" y="971" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Floquet–Magnus 4 · 6</text>
+<text x="600" y="971" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">118.4</text>
+<text x="715" y="971" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.423</text>
+<text x="860" y="971" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996923965</text>
+<text x="1025" y="971" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">2.83e−05</text>
+<rect x="34" y="991" width="1011" height="29" fill="#ebf0f6" rx="4"/>
+<rect x="34" y="991" width="4" height="29" fill="#4c794a" rx="2"/>
+<text x="45" y="1011" fill="#4c794a" font-size="14" font-weight="700" text-anchor="start">Cosine Taylor</text>
+<line x1="43" y1="1049" x2="1035" y2="1049" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1040" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T2-6</text>
+<text x="115" y="1040" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 2 · 6</text>
+<text x="600" y="1040" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">127.8</text>
+<text x="715" y="1040" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">13.9</text>
+<text x="860" y="1040" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.333344439</text>
+<text x="1025" y="1040" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.978</text>
+<line x1="43" y1="1078" x2="1035" y2="1078" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1069" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T2-10</text>
+<text x="115" y="1069" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 2 · 10</text>
+<text x="600" y="1069" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">134.3</text>
+<text x="715" y="1069" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">21.0</text>
+<text x="860" y="1069" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.333344439</text>
+<text x="1025" y="1069" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.978</text>
+<line x1="43" y1="1107" x2="1035" y2="1107" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1098" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T2-14</text>
+<text x="115" y="1098" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 2 · 14</text>
+<text x="600" y="1098" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">146.1</text>
+<text x="715" y="1098" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">28.9</text>
+<text x="860" y="1098" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.333344439</text>
+<text x="1025" y="1098" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.978</text>
+<line x1="43" y1="1136" x2="1035" y2="1136" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1127" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T2-18</text>
+<text x="115" y="1127" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 2 · 18</text>
+<text x="600" y="1127" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">156.6</text>
+<text x="715" y="1127" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">36.3</text>
+<text x="860" y="1127" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.333344439</text>
+<text x="1025" y="1127" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.978</text>
+<line x1="43" y1="1165" x2="1035" y2="1165" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1156" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T4-6</text>
+<text x="115" y="1156" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 4 · 6</text>
+<text x="600" y="1156" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">126.5</text>
+<text x="715" y="1156" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">13.1</text>
+<text x="860" y="1156" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.925234980</text>
+<text x="1025" y="1156" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.282</text>
+<line x1="43" y1="1194" x2="1035" y2="1194" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1185" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T4-10</text>
+<text x="115" y="1185" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 4 · 10</text>
+<text x="600" y="1185" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">142.2</text>
+<text x="715" y="1185" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">21.4</text>
+<text x="860" y="1185" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.918711732</text>
+<text x="1025" y="1185" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.292</text>
+<line x1="43" y1="1223" x2="1035" y2="1223" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1214" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T4-14</text>
+<text x="115" y="1214" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 4 · 14</text>
+<text x="600" y="1214" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">145.8</text>
+<text x="715" y="1214" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">28.1</text>
+<text x="860" y="1214" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.918461581</text>
+<text x="1025" y="1214" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.292</text>
+<line x1="43" y1="1252" x2="1035" y2="1252" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1243" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T4-18</text>
+<text x="115" y="1243" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 4 · 18</text>
+<text x="600" y="1243" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">162.6</text>
+<text x="715" y="1243" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">45.3</text>
+<text x="860" y="1243" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.917985806</text>
+<text x="1025" y="1243" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.293</text>
+<line x1="43" y1="1281" x2="1035" y2="1281" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1272" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T6-6</text>
+<text x="115" y="1272" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 6 · 6</text>
+<text x="600" y="1272" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">124.5</text>
+<text x="715" y="1272" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">13.3</text>
+<text x="860" y="1272" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.994452292</text>
+<text x="1025" y="1272" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0167</text>
+<line x1="43" y1="1310" x2="1035" y2="1310" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1301" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T6-10</text>
+<text x="115" y="1301" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 6 · 10</text>
+<text x="600" y="1301" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">132.7</text>
+<text x="715" y="1301" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">21.6</text>
+<text x="860" y="1301" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.995404937</text>
+<text x="1025" y="1301" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0109</text>
+<line x1="43" y1="1339" x2="1035" y2="1339" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1330" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T6-14</text>
+<text x="115" y="1330" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 6 · 14</text>
+<text x="600" y="1330" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">143.8</text>
+<text x="715" y="1330" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">29.1</text>
+<text x="860" y="1330" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.995412046</text>
+<text x="1025" y="1330" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0109</text>
+<line x1="43" y1="1368" x2="1035" y2="1368" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1359" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T6-18</text>
+<text x="115" y="1359" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 6 · 18</text>
+<text x="600" y="1359" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">148.1</text>
+<text x="715" y="1359" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">37.0</text>
+<text x="860" y="1359" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.995412129</text>
+<text x="1025" y="1359" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0109</text>
+<line x1="43" y1="1397" x2="1035" y2="1397" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1388" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T8-6</text>
+<text x="115" y="1388" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 8 · 6</text>
+<text x="600" y="1388" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">122.9</text>
+<text x="715" y="1388" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">13.2</text>
+<text x="860" y="1388" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996114739</text>
+<text x="1025" y="1388" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00595</text>
+<line x1="43" y1="1426" x2="1035" y2="1426" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1417" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T8-10</text>
+<text x="115" y="1417" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 8 · 10</text>
+<text x="600" y="1417" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">138.6</text>
+<text x="715" y="1417" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">21.7</text>
+<text x="860" y="1417" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996951046</text>
+<text x="1025" y="1417" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.000249</text>
+<line x1="43" y1="1455" x2="1035" y2="1455" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1446" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T8-14</text>
+<text x="115" y="1446" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 8 · 14</text>
+<text x="600" y="1446" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">144.8</text>
+<text x="715" y="1446" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">29.0</text>
+<text x="860" y="1446" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996959153</text>
+<text x="1025" y="1446" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.000312</text>
+<line x1="43" y1="1484" x2="1035" y2="1484" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1475" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T8-18</text>
+<text x="115" y="1475" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 8 · 18</text>
+<text x="600" y="1475" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">147.8</text>
+<text x="715" y="1475" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">36.8</text>
+<text x="860" y="1475" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996959342</text>
+<text x="1025" y="1475" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.000313</text>
+<line x1="43" y1="1513" x2="1035" y2="1513" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1504" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T10-6</text>
+<text x="115" y="1504" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 10 · 6</text>
+<text x="600" y="1504" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">130.5</text>
+<text x="715" y="1504" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">13.4</text>
+<text x="860" y="1504" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996074521</text>
+<text x="1025" y="1504" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00623</text>
+<line x1="43" y1="1542" x2="1035" y2="1542" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1533" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T10-10</text>
+<text x="115" y="1533" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 10 · 10</text>
+<text x="600" y="1533" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">136.4</text>
+<text x="715" y="1533" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">21.5</text>
+<text x="860" y="1533" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996912782</text>
+<text x="1025" y="1533" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">5.83e−05</text>
+<line x1="43" y1="1571" x2="1035" y2="1571" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1562" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T10-14</text>
+<text x="115" y="1562" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 10 · 14</text>
+<text x="600" y="1562" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">141.0</text>
+<text x="715" y="1562" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">29.0</text>
+<text x="860" y="1562" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920720</text>
+<text x="1025" y="1562" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">4.49e−06</text>
+<line x1="43" y1="1600" x2="1035" y2="1600" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1591" fill="#4c794a" font-size="14" font-weight="650" text-anchor="start">T10-18</text>
+<text x="115" y="1591" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Cosine order 10 · 18</text>
+<text x="600" y="1591" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">154.3</text>
+<text x="715" y="1591" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">37.2</text>
+<text x="860" y="1591" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920891</text>
+<text x="1025" y="1591" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">5.68e−06</text>
+<rect x="34" y="1611" width="1011" height="29" fill="#ebf0f6" rx="4"/>
+<rect x="34" y="1611" width="4" height="29" fill="#993e75" rx="2"/>
+<text x="45" y="1631" fill="#993e75" font-size="14" font-weight="700" text-anchor="start">Schrieffer–Wolff</text>
+<line x1="43" y1="1669" x2="1035" y2="1669" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1660" fill="#993e75" font-size="14" font-weight="650" text-anchor="start">SW10</text>
+<text x="115" y="1660" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">SW (1, 0) · 6</text>
+<text x="600" y="1660" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">129.4</text>
+<text x="715" y="1660" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">13.0</text>
+<text x="860" y="1660" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.882584085</text>
+<text x="1025" y="1660" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.27</text>
+<line x1="43" y1="1698" x2="1035" y2="1698" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1689" fill="#993e75" font-size="14" font-weight="650" text-anchor="start">SW20</text>
+<text x="115" y="1689" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">SW (2, 0) · 6</text>
+<text x="600" y="1689" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">126.2</text>
+<text x="715" y="1689" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">12.7</text>
+<text x="860" y="1689" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.989523905</text>
+<text x="1025" y="1689" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0492</text>
+<line x1="43" y1="1727" x2="1035" y2="1727" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1718" fill="#993e75" font-size="14" font-weight="650" text-anchor="start">SW21</text>
+<text x="115" y="1718" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">SW (2, 1) · 6</text>
+<text x="600" y="1718" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">125.2</text>
+<text x="715" y="1718" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">12.4</text>
+<text x="860" y="1718" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.991332919</text>
+<text x="1025" y="1718" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0337</text>
+<line x1="43" y1="1756" x2="1035" y2="1756" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1747" fill="#993e75" font-size="14" font-weight="650" text-anchor="start">SW22</text>
+<text x="115" y="1747" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">SW (2, 2) · 6</text>
+<text x="600" y="1747" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">129.8</text>
+<text x="715" y="1747" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">12.4</text>
+<text x="860" y="1747" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.991426724</text>
+<text x="1025" y="1747" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.033</text>
+<line x1="43" y1="1785" x2="1035" y2="1785" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1776" fill="#993e75" font-size="14" font-weight="650" text-anchor="start">SW33</text>
+<text x="115" y="1776" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">SW (3, 3) · 6</text>
+<text x="600" y="1776" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">123.1</text>
+<text x="715" y="1776" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">12.3</text>
+<text x="860" y="1776" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996152354</text>
+<text x="1025" y="1776" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00579</text>
+<line x1="43" y1="1814" x2="1035" y2="1814" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1805" fill="#993e75" font-size="14" font-weight="650" text-anchor="start">SW44</text>
+<text x="115" y="1805" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">SW (4, 4) · 6</text>
+<text x="600" y="1805" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">123.6</text>
+<text x="715" y="1805" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">12.4</text>
+<text x="860" y="1805" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996764524</text>
+<text x="1025" y="1805" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00123</text>
+<rect x="34" y="1825" width="1011" height="29" fill="#ebf0f6" rx="4"/>
+<rect x="34" y="1825" width="4" height="29" fill="#a65b38" rx="2"/>
+<text x="45" y="1845" fill="#a65b38" font-size="14" font-weight="700" text-anchor="start">Matched SW</text>
+<line x1="43" y1="1883" x2="1035" y2="1883" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1874" fill="#a65b38" font-size="14" font-weight="650" text-anchor="start">SW-M44</text>
+<text x="115" y="1874" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Matched SW 4/4 · 6</text>
+<text x="600" y="1874" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">127.7</text>
+<text x="715" y="1874" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">12.3</text>
+<text x="860" y="1874" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996918879</text>
+<text x="1025" y="1874" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">1.07e−05</text>
+<rect x="34" y="1894" width="1011" height="29" fill="#ebf0f6" rx="4"/>
+<rect x="34" y="1894" width="4" height="29" fill="#685942" rx="2"/>
+<text x="45" y="1914" fill="#685942" font-size="14" font-weight="700" text-anchor="start">Fitted higher-order</text>
+<line x1="43" y1="1952" x2="1035" y2="1952" stroke="#dbe3eb" stroke-width="1"/>
+<text x="45" y="1943" fill="#685942" font-size="14" font-weight="650" text-anchor="start">FIT</text>
+<text x="115" y="1943" fill="#202f42" font-size="14" font-weight="400" text-anchor="start">Spectrum-matched sextic + cubic · 6</text>
+<text x="600" y="1943" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">124.9</text>
+<text x="715" y="1943" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">10.2</text>
+<text x="860" y="1943" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996919863</text>
+<text x="1025" y="1943" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">3.05e−06</text>
+</g></svg>

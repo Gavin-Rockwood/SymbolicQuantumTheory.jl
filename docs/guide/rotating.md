@@ -83,3 +83,87 @@ static_part
 ```
 
 A frequency classification determines what the approximation drops. Its accuracy depends on the physical scales and the time interval of interest. The [driven two-level example](../examples/rwa.md) shows how drive strength and detuning inform that choice.
+
+For a drive that repeats exactly, [Floquet–Magnus and micromotion](floquet.md)
+shows how to keep the effect of fast terms on gates that end partway
+through a cycle.
+
+## Keep a smooth pulse in the interaction picture
+
+Suppose we keep the same qubit and multiply its drive by a Gaussian.
+The envelope changes continuously, so averaging over a fixed carrier
+period would introduce an additional approximation. Instead, choose a
+static part $D$ whose evolution we can evaluate exactly. Write
+$H(t)=D+V(t)$ and follow the state with
+$R(t)=\exp[iD(t-r)/\hbar]$. The time $r$ sets the origin of the frame.
+
+The interaction Hamiltonian is
+
+$$
+H_I(t)=R(t)V(t)R^\dagger(t).
+$$
+
+For each fixed operator $B$ satisfying $[D,B]=\Delta B$, the frame
+contributes a scalar phase $e^{i\Delta(t-r)/\hbar}$. For the raising
+operator above, $D=100\hat N$ gives $\Delta=100$. Its Gaussian amplitude
+and original carrier phase remain functions of the original time $t$.
+A gap that cannot be established from the algebra needs an explicit
+choice of transition operators or a different reference.
+
+```@example guide-rotating
+a, b = 0.37, 0.61
+D = ω * DrivenTransition.N
+gaussian = exp(-((t - 0.49) / 0.08)^2)
+shaped = 101 * DrivenTransition.N +
+    2 * gaussian * cos(ω * t) * (DrivenTransition.raise + DrivenTransition.lower)
+H_I = interaction_picture(shaped, D; time=t, origin=a)
+picture = interaction_picture(propagator(shaped, (a, b); time=t), D)
+H_I
+```
+
+A gate that ends partway through a cycle still has a frame phase. If
+the pulse starts at $a$ and ends at $b$, the lab gate is
+
+$$
+U_{\rm lab}(b,a)=R^\dagger(b)\,U_I(b,a)\,R(a).
+$$
+
+With the default origin $r=a$ the rightmost factor is the identity.
+Changing $r$ moves phase between the two endpoint factors and the
+interaction Hamiltonian. It should leave the final lab prediction
+unchanged. For a pulse containing only the reference drift, the
+interaction Hamiltonian vanishes and the endpoint factors alone give
+the exact gate.
+
+```@example guide-rotating
+drift_pulse = propagator(D, (a, b); time=t)
+drift_picture = interaction_picture(drift_pulse, D; origin=0)
+n = [0 0; 0 1]
+plan = compile(magnus(drift_picture; order=0), DrivenTransition, Dict(DrivenTransition.N => n))
+@assert plan() ≈ exp(-im * (b - a) * ω * n)
+```
+
+Use `magnus(picture; order=4)` or `dyson(picture; order=4)` to recover
+the lab gate at the chosen expansion order. The order counts powers of
+the remaining interaction. With `generator=true`, Magnus returns the
+interaction-picture generator alone. Exponentiating it
+gives $U_I$, which still needs the two endpoint factors.
+
+### How the fourth-order calculation works
+
+At time $t$, each lower-order Magnus term contains all the history from
+$a$ to $t$. The recurrence builds the next term by commuting these
+earlier terms with $-iH_I(t)/\hbar$. For example, one part of the
+third-order derivative uses the first-order term twice. When several
+terms need the same accumulated integral, the scalar solver advances it
+once and uses its value in each product.
+
+For a single pulse with fixed operator words and scalar envelopes,
+`algorithm=:auto` switches to the recurrence at fourth order.
+Use `algorithm=:recurrence` to request this construction or
+`algorithm=:ordered` to inspect the time-ordered integrals directly.
+Both describe the same series through the requested order. Only the
+ordered construction explicitly visits permutations of the integration
+times. Control symbolic work with `max_terms`. See
+[compiling a smooth pulse](representations.md#Reuse-a-smooth-pulse-across-amplitudes)
+for numerical integration and reuse across amplitudes.

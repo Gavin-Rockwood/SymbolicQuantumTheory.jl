@@ -96,4 +96,6 @@ residual = norm(Hfloat * vector - energy * vector)
 
 The lowest energy is about $-1.069$ in the chosen units. A small residual tells you that the vector solves this **five-state** problem. To test the cutoff itself, widen the charge range and compare the lowest energies. Those are two different accuracy checks.
 
+For a driven transmon, you can also compare the final gate as you widen the charge range. The [Gaussian X gate example](transmon-x-gate.md) does this twice, first varying the number of charge states and then varying how many energy eigenstates survive after diagonalization.
+
 For the row and column conventions, see [operator matrices](../guide/representations.md). For the algebra behind the two round trips, see [projections and adjoints](../core/adjoints.md).

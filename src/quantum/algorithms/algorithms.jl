@@ -1,6 +1,8 @@
+include("integration/scalar.jl")
 include("commutator_closure.jl")
 include("recurrences.jl")
 include("time_ordering.jl")
+include("expansions/propagation.jl")
 include("exponential_action.jl")
 include("recurrence_action.jl")
 include("perturbation.jl")

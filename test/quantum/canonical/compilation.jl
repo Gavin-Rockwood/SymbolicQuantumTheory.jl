@@ -363,15 +363,21 @@ end
     operators = [operator(Symbol(:term_, n), space) for n in 1:term_count]
     matrices = [[1 / (n + i + j) for i in 1:dimension, j in 1:dimension] for n in eachindex(operators)]
     expression = sum(sin(n * g) * op for (n, op) in enumerate(operators))
-    plan = compile(expression, space, Dict(zip(operators, matrices)))
+    bindings = Dict(zip(operators, matrices))
+    plan = compile(expression, space, bindings)
+    gate = compile(exp(-im * expression), space, bindings; storage=:dense)
     @test length(compiled_terms(plan).terms) == term_count
 
     buffer = zeros(dimension, dimension)
+    gate_buffer = zeros(ComplexF64, dimension, dimension)
     for value in (0.125, 0.375, 0.0)
         expected = sum(sin(n * value) * matrix for (n, matrix) in enumerate(matrices))
         @test plan(value) ≈ expected
         @test evaluate!(buffer, plan, value) === buffer
         @test buffer ≈ expected
+        @test gate(value) ≈ exp(-im * expected)
+        @test evaluate!(gate_buffer, gate, value) === gate_buffer
+        @test gate_buffer ≈ gate(value)
     end
 end
 

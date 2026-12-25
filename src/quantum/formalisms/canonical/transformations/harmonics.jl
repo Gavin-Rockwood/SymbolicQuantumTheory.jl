@@ -31,20 +31,32 @@ function harmonic_phase_factor(value::Complex)
     return iszero(angle) ? radial : radial * (cos(angle) + im * sin(angle))
 end
 
-function harmonic_phase(head, argument, time, relations)
-    slope = transition_scalar(frame_scalar_derivative(argument, time), relations)
-    phase = transition_scalar(argument - slope * time, relations)
-    !frame_depends(slope, time) && !frame_depends(phase, time) ||
-        throw(ArgumentError("a harmonic phase must be affine in time"))
-    out = Dict{Number,Number}()
+function harmonic_components(head, argument, time, relations; phase_factor=harmonic_phase_factor)
+    slope = frame_scalar_derivative(argument, time)
+    phase = transition_scalar(argument - slope * time, Relations())
+    !frame_depends(slope, time) && !frame_depends(phase, time) || return nothing
+    slope = transition_scalar(slope, relations)
+    phase = transition_scalar(phase, relations)
+    !frame_depends(slope, time) && !frame_depends(phase, time) || return nothing
     if head === exp
-        iszero(real(slope)) || throw(ArgumentError("a harmonic exponent must have imaginary time slope"))
-        return add_scalar_harmonic!(out, -imag(slope), harmonic_phase_factor(phase), relations)
+        iszero(real(slope)) || return nothing
+        return ((-imag(slope), phase_factor(phase)),)
     end
-    iszero(imag(slope)) || throw(ArgumentError("a harmonic phase must be real"))
+    iszero(imag(slope)) || return nothing
     weight = head === cos ? 1 // 2 : im * (1 // 2)
-    add_scalar_harmonic!(out, real(slope), weight * harmonic_phase_factor(-im * phase), relations)
-    return add_scalar_harmonic!(out, -real(slope), conj(weight) * harmonic_phase_factor(im * phase), relations)
+    coefficient = weight * phase_factor(-im * phase)
+    partner = iszero(imag(phase)) ? conj(coefficient) : conj(weight) * phase_factor(im * phase)
+    return ((real(slope), coefficient), (-real(slope), partner))
+end
+
+function harmonic_phase(head, argument, time, relations)
+    components = harmonic_components(head, argument, time, relations)
+    components === nothing && throw(ArgumentError("a harmonic phase must be affine in time with a real frequency"))
+    out = Dict{Number,Number}()
+    for (frequency, weight) in components
+        add_scalar_harmonic!(out, frequency, weight, relations)
+    end
+    return out
 end
 
 harmonic_static_weight(value) = value

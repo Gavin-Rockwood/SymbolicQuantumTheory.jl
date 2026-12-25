@@ -10,7 +10,7 @@ restricted_rewrite_paths!(paths, data::BoundExpression) = restricted_rewrite_pat
 function replace_bound_body(expr::CanonicalExpr, body::CanonicalExpr)
     data = only(expr.arguments)
     body === data.body && return expr
-    updated = BoundExpression(body, data.index, data.name, data.domain, data.reversed)
+    updated = BoundExpression(body, data.index, data.name, data.domain, data.reversed, data.source_index)
     return bound_expression(expr.method, updated, expr.algebra)
 end
 

@@ -6,7 +6,13 @@ struct BoundExpression
     name::Symbol
     domain
     reversed::Bool
+    source_index::Union{Nothing,Symbolics.Num}
 end
+
+# Fresh internal binders have no caller-supplied index. The source identity
+# of a public binder is metadata, outside equality, hashing and free indices.
+BoundExpression(body, index, name, domain, reversed) =
+    BoundExpression(body, index, name, domain, reversed, nothing)
 
 is_held_binding(method) = method === prod || method === integral || method === propagator
 
@@ -34,7 +40,7 @@ function hold_expression(method, value, index, domain)
     fresh = Symbolics.variable(gensym(name))
     # Only the body lies inside the binding. Limits can refer to an outer index.
     body = substitute_sum_scalars(as_quantum_expression(value), Dict(index => fresh))
-    return bound_expression(method, BoundExpression(body, fresh, name, domain, false))
+    return bound_expression(method, BoundExpression(body, fresh, name, domain, false, index))
 end
 
 ordered_product_domain(domain, body) = domain
@@ -78,7 +84,7 @@ function rename_index(expr::CanonicalExpr, names::Pair{Symbol,Symbol})
     before === data.name || throw(ArgumentError("the expression has no bound index $before"))
     before === after && return expr
     return bound_expression(expr.method,
-                            BoundExpression(data.body, data.index, after, data.domain, data.reversed),
+                            BoundExpression(data.body, data.index, after, data.domain, data.reversed, data.source_index),
                             expr.algebra)
 end
 
@@ -133,7 +139,7 @@ function map_sum_scalars(f, data::BoundExpression, scope)
     domain = map_sum_scalars(f, data.domain, scope)
     body = map_sum_scalars(f, data.body, scope)
     body === data.body && domain === data.domain && return data
-    return BoundExpression(body, data.index, data.name, domain, data.reversed)
+    return BoundExpression(body, data.index, data.name, domain, data.reversed, data.source_index)
 end
 
 function map_sum_scalars(f::SumScalarSubstitution, data::BoundExpression, scope)
@@ -145,7 +151,7 @@ function map_sum_scalars(f::SumScalarSubstitution, data::BoundExpression, scope)
     end
     body = isempty(replacements) ? body : substitute_sum_scalars(body, replacements; scope)
     body === data.body && domain === data.domain && return data
-    return BoundExpression(body, index, data.name, domain, data.reversed)
+    return BoundExpression(body, index, data.name, domain, data.reversed, data.source_index)
 end
 
 strip_quantum_scope(data::BoundExpression) = data
@@ -162,7 +168,7 @@ function adjoint_bound_expression(expr, adjoint_body)
     data = only(expr.arguments)
     reversed = expr.method === integral ? false : !data.reversed
     return bound_expression(expr.method,
-                            BoundExpression(adjoint_body, data.index, data.name, data.domain, reversed),
+                            BoundExpression(adjoint_body, data.index, data.name, data.domain, reversed, data.source_index),
                             expr.algebra)
 end
 

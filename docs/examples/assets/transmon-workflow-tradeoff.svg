@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 683" width="1050" height="683" role="img" aria-label="Time and charge-reference error">
+<title>Time and charge-reference error</title><desc>Estimated for 100 gates: first gate + 99 × next pulse. IDs match the workflow measurements.</desc>
+<rect width="1050" height="683" rx="16" fill="#f4f7fa"/>
+<g font-family="system-ui,-apple-system,Segoe UI,sans-serif" style="font-variant-numeric:tabular-nums">
+
+<text x="32" y="40" fill="#202f42" font-size="25" font-weight="700" text-anchor="start">Time and charge-reference error</text>
+<text x="32" y="66" fill="#4c6075" font-size="14" font-weight="400" text-anchor="start">Estimated for 100 gates: first gate + 99 × next pulse. IDs match the workflow measurements.</text>
+<rect x="20" y="87" width="1010" height="521" fill="#ffffff" rx="10"/>
+<text x="45" y="119" fill="#202f42" font-size="14" font-weight="650" text-anchor="start">Phase-aligned RMS to charge (log scale)</text>
+<line x1="114" y1="489.0" x2="945" y2="489.0" stroke="#dbe3eb" stroke-width="1"/>
+<text x="102" y="493.0" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">1e−12</text>
+<line x1="114" y1="404.75" x2="945" y2="404.75" stroke="#dbe3eb" stroke-width="1"/>
+<text x="102" y="408.75" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">1e−09</text>
+<line x1="114" y1="320.5" x2="945" y2="320.5" stroke="#dbe3eb" stroke-width="1"/>
+<text x="102" y="324.5" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">1e−06</text>
+<line x1="114" y1="236.25" x2="945" y2="236.25" stroke="#dbe3eb" stroke-width="1"/>
+<text x="102" y="240.25" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.001</text>
+<line x1="114" y1="152.0" x2="945" y2="152.0" stroke="#dbe3eb" stroke-width="1"/>
+<text x="102" y="156.0" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">1</text>
+<rect x="114" y="517" width="831" height="30" fill="#edf2f7" rx="4"/>
+<text x="102" y="537" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">Zero RMS</text>
+<line x1="126.0" y1="141" x2="126.0" y2="547" stroke="#dbe3eb" stroke-width="1"/>
+<text x="126.0" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">100</text>
+<line x1="327.75" y1="141" x2="327.75" y2="547" stroke="#dbe3eb" stroke-width="1"/>
+<text x="327.75" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">1e+03</text>
+<line x1="529.5" y1="141" x2="529.5" y2="547" stroke="#dbe3eb" stroke-width="1"/>
+<text x="529.5" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">1e+04</text>
+<line x1="731.25" y1="141" x2="731.25" y2="547" stroke="#dbe3eb" stroke-width="1"/>
+<text x="731.25" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">1e+05</text>
+<line x1="933.0" y1="141" x2="933.0" y2="547" stroke="#dbe3eb" stroke-width="1"/>
+<text x="933.0" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">1e+06</text>
+<text x="529.5" y="594" fill="#202f42" font-size="14" font-weight="650" text-anchor="middle">Estimated total time (ms, log scale)</text>
+<circle cx="350.8243671452277" cy="159.79079288235977" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C9 · Charge basis · 9 · 1.3e+03 ms · Phase-aligned RMS to charge 0.528</title></circle>
+<circle cx="360.2823890328242" cy="242.03618387413135" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C13 · Charge basis · 13 · 1.45e+03 ms · Phase-aligned RMS to charge 0.000622</title></circle>
+<circle cx="376.8004149640091" cy="350.38669945295135" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C17 · Charge basis · 17 · 1.75e+03 ms · Phase-aligned RMS to charge 8.63e−08</title></circle>
+<circle cx="426.7969814888431" cy="438.89753664147423" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C29 · Charge basis · 29 · 3.1e+03 ms · Phase-aligned RMS to charge 6.08e−11</title></circle>
+<circle cx="276.74291805350265" cy="189.39957600252723" r="3.8" fill="#457f96" stroke="none" stroke-width="1"><title>P2 · Projected charge · 2 · 559 ms · Phase-aligned RMS to charge 0.0466</title></circle>
+<circle cx="327.9442830057502" cy="255.3993874126359" r="3.8" fill="#457f96" stroke="none" stroke-width="1"><title>P3 · Projected charge · 3 · 1e+03 ms · Phase-aligned RMS to charge 0.000208</title></circle>
+<circle cx="342.7144379865715" cy="297.10457097226913" r="3.8" fill="#457f96" stroke="none" stroke-width="1"><title>P4 · Projected charge · 4 · 1.19e+03 ms · Phase-aligned RMS to charge 6.81e−06</title></circle>
+<circle cx="366.2653460736717" cy="167.95966777186874" r="3.8" fill="#97692b" stroke="none" stroke-width="1"><title>DL6 · Leading Duffing · 6 · 1.55e+03 ms · Phase-aligned RMS to charge 0.27</title></circle>
+<circle cx="278.3691206603256" cy="189.3995760025271" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM2 · Matched Duffing · 2 · 569 ms · Phase-aligned RMS to charge 0.0466</title></circle>
+<circle cx="322.4681728234914" cy="225.24066297224823" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM3 · Matched Duffing · 3 · 941 ms · Phase-aligned RMS to charge 0.00247</title></circle>
+<circle cx="338.18388258358584" cy="224.0164872795521" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM4 · Matched Duffing · 4 · 1.13e+03 ms · Phase-aligned RMS to charge 0.00273</title></circle>
+<circle cx="363.0711430031175" cy="224.01505621053548" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM6 · Matched Duffing · 6 · 1.5e+03 ms · Phase-aligned RMS to charge 0.00273</title></circle>
+<circle cx="404.76238087017697" cy="224.01505621106008" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM8 · Matched Duffing · 8 · 2.41e+03 ms · Phase-aligned RMS to charge 0.00273</title></circle>
+<circle cx="161.87286186635325" cy="223.84800868703945" r="3.8" fill="#7562ab" stroke="none" stroke-width="1"><title>FM1 · Floquet–Magnus 1 · 6 · 151 ms · Phase-aligned RMS to charge 0.00276</title></circle>
+<circle cx="161.61343227877364" cy="272.6936833514633" r="3.8" fill="#7562ab" stroke="none" stroke-width="1"><title>FM2 · Floquet–Magnus 2 · 6 · 150 ms · Phase-aligned RMS to charge 5.04e−05</title></circle>
+<circle cx="167.30625291447035" cy="279.7350760636431" r="3.8" fill="#7562ab" stroke="none" stroke-width="1"><title>FM4 · Floquet–Magnus 4 · 6 · 160 ms · Phase-aligned RMS to charge 2.83e−05</title></circle>
+<circle cx="363.72601011657446" cy="152.27680048880916" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T2-6 · Cosine order 2 · 6 · 1.51e+03 ms · Phase-aligned RMS to charge 0.978</title></circle>
+<circle cx="397.45354522869405" cy="152.2768004887488" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T2-10 · Cosine order 2 · 10 · 2.22e+03 ms · Phase-aligned RMS to charge 0.978</title></circle>
+<circle cx="424.30084334848175" cy="152.27680048870212" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T2-14 · Cosine order 2 · 14 · 3.01e+03 ms · Phase-aligned RMS to charge 0.978</title></circle>
+<circle cx="443.46837608505456" cy="152.27680048866154" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T2-18 · Cosine order 2 · 18 · 3.75e+03 ms · Phase-aligned RMS to charge 0.978</title></circle>
+<circle cx="358.5672114464774" cy="167.44086256729042" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T4-6 · Cosine order 4 · 6 · 1.42e+03 ms · Phase-aligned RMS to charge 0.282</title></circle>
+<circle cx="399.0295804436661" cy="167.01387223880948" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T4-10 · Cosine order 4 · 10 · 2.26e+03 ms · Phase-aligned RMS to charge 0.292</title></circle>
+<circle cx="421.9039110019741" cy="166.99814680109716" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T4-14 · Cosine order 4 · 14 · 2.93e+03 ms · Phase-aligned RMS to charge 0.292</title></circle>
+<circle cx="462.283743690315" cy="166.9893811269887" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T4-18 · Cosine order 4 · 18 · 4.64e+03 ms · Phase-aligned RMS to charge 0.293</title></circle>
+<circle cx="359.86821855094263" cy="201.8996477678525" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T6-6 · Cosine order 6 · 6 · 1.44e+03 ms · Phase-aligned RMS to charge 0.0167</title></circle>
+<circle cx="399.72136722164356" cy="207.1080237391763" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T6-10 · Cosine order 6 · 10 · 2.27e+03 ms · Phase-aligned RMS to charge 0.0109</title></circle>
+<circle cx="424.7982141756051" cy="207.15877208973887" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T6-14 · Cosine order 6 · 14 · 3.03e+03 ms · Phase-aligned RMS to charge 0.0109</title></circle>
+<circle cx="444.88246326686743" cy="207.15936438960324" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T6-18 · Cosine order 6 · 18 · 3.81e+03 ms · Phase-aligned RMS to charge 0.0109</title></circle>
+<circle cx="359.27376949222173" cy="214.50153225247908" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T8-6 · Cosine order 8 · 6 · 1.43e+03 ms · Phase-aligned RMS to charge 0.00595</title></circle>
+<circle cx="400.2454206425434" cy="253.2135455972966" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T8-10 · Cosine order 8 · 10 · 2.29e+03 ms · Phase-aligned RMS to charge 0.000249</title></circle>
+<circle cx="424.5115671124809" cy="250.45492858135017" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T8-14 · Cosine order 8 · 14 · 3.02e+03 ms · Phase-aligned RMS to charge 0.000312</title></circle>
+<circle cx="444.55805173554944" cy="250.39754005013512" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T8-18 · Cosine order 8 · 18 · 3.79e+03 ms · Phase-aligned RMS to charge 0.000313</title></circle>
+<circle cx="360.9026517445141" cy="213.93385549878542" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T10-6 · Cosine order 10 · 6 · 1.46e+03 ms · Phase-aligned RMS to charge 0.00623</title></circle>
+<circle cx="399.560975875204" cy="270.91471321865185" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T10-10 · Cosine order 10 · 10 · 2.27e+03 ms · Phase-aligned RMS to charge 5.83e−05</title></circle>
+<circle cx="424.34815570121435" cy="302.1735887704224" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T10-14 · Cosine order 10 · 14 · 3.01e+03 ms · Phase-aligned RMS to charge 4.49e−06</title></circle>
+<circle cx="445.6432186541082" cy="299.3154972923959" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T10-18 · Cosine order 10 · 18 · 3.84e+03 ms · Phase-aligned RMS to charge 5.68e−06</title></circle>
+<circle cx="358.36740262336554" cy="167.95966777186885" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW10 · SW (1, 0) · 6 · 1.42e+03 ms · Phase-aligned RMS to charge 0.27</title></circle>
+<circle cx="356.45473057006" cy="188.74114896647018" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW20 · SW (2, 0) · 6 · 1.39e+03 ms · Phase-aligned RMS to charge 0.0492</title></circle>
+<circle cx="354.48589841427395" cy="193.34566124900357" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW21 · SW (2, 1) · 6 · 1.36e+03 ms · Phase-aligned RMS to charge 0.0337</title></circle>
+<circle cx="354.3578794353941" cy="193.60495577517156" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW22 · SW (2, 2) · 6 · 1.35e+03 ms · Phase-aligned RMS to charge 0.033</title></circle>
+<circle cx="353.61181374089585" cy="214.82703662172088" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW33 · SW (3, 3) · 6 · 1.34e+03 ms · Phase-aligned RMS to charge 0.00579</title></circle>
+<circle cx="354.28857554695617" cy="233.76292142693012" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW44 · SW (4, 4) · 6 · 1.35e+03 ms · Phase-aligned RMS to charge 0.00123</title></circle>
+<circle cx="353.8350586993114" cy="291.54895815407883" r="3.8" fill="#a65b38" stroke="none" stroke-width="1"><title>SW-M44 · Matched SW 4/4 · 6 · 1.35e+03 ms · Phase-aligned RMS to charge 1.07e−05</title></circle>
+<circle cx="392.21584597176064" cy="430.55355417064715" r="5.5" fill="#324e83" stroke="none" stroke-width="1"><title>C21 · Charge basis · 21 · 2.09e+03 ms · Phase-aligned RMS to charge 1.21e−10</title></circle>
+<circle cx="392.21584597176064" cy="430.55355417064715" r="8" fill="none" stroke="#324e83" stroke-width="1.6"><title>C21 · Charge basis · 21 · 2.09e+03 ms · Phase-aligned RMS to charge 1.21e−10</title></circle>
+<circle cx="564.395819019971" cy="475.42085418676226" r="5.5" fill="#324e83" stroke="none" stroke-width="1"><title>C51 · Charge basis · 51 · 1.49e+04 ms · Phase-aligned RMS to charge 3.04e−12</title></circle>
+<circle cx="564.395819019971" cy="475.42085418676226" r="8" fill="none" stroke="#324e83" stroke-width="1.6"><title>C51 · Charge basis · 51 · 1.49e+04 ms · Phase-aligned RMS to charge 3.04e−12</title></circle>
+<circle cx="740.6316611967279" cy="532" r="5.5" fill="#324e83" stroke="none" stroke-width="1"><title>C101 · Charge basis · 101 · 1.11e+05 ms · Phase-aligned RMS to charge 0</title></circle>
+<circle cx="740.6316611967279" cy="532" r="8" fill="none" stroke="#324e83" stroke-width="1.6"><title>C101 · Charge basis · 101 · 1.11e+05 ms · Phase-aligned RMS to charge 0</title></circle>
+<circle cx="360.6209685336914" cy="356.7194444847504" r="5.5" fill="#457f96" stroke="none" stroke-width="1"><title>P6 · Projected charge · 6 · 1.46e+03 ms · Phase-aligned RMS to charge 5.13e−08</title></circle>
+<circle cx="360.6209685336914" cy="356.7194444847504" r="8" fill="none" stroke="#457f96" stroke-width="1.6"><title>P6 · Projected charge · 6 · 1.46e+03 ms · Phase-aligned RMS to charge 5.13e−08</title></circle>
+<circle cx="386.1473734718925" cy="391.45421040685716" r="5.5" fill="#457f96" stroke="none" stroke-width="1"><title>P8 · Projected charge · 8 · 1.95e+03 ms · Phase-aligned RMS to charge 2.97e−09</title></circle>
+<circle cx="386.1473734718925" cy="391.45421040685716" r="8" fill="none" stroke="#457f96" stroke-width="1.6"><title>P8 · Projected charge · 8 · 1.95e+03 ms · Phase-aligned RMS to charge 2.97e−09</title></circle>
+<circle cx="413.73928967844523" cy="447.5317532552086" r="5.5" fill="#457f96" stroke="none" stroke-width="1"><title>P12 · Projected charge · 12 · 2.67e+03 ms · Phase-aligned RMS to charge 3e−11</title></circle>
+<circle cx="413.73928967844523" cy="447.5317532552086" r="8" fill="none" stroke="#457f96" stroke-width="1.6"><title>P12 · Projected charge · 12 · 2.67e+03 ms · Phase-aligned RMS to charge 3e−11</title></circle>
+<circle cx="160.43207056038895" cy="281.1357728894826" r="5.5" fill="#7562ab" stroke="none" stroke-width="1"><title>FM3 · Floquet–Magnus 3 · 6 · 148 ms · Phase-aligned RMS to charge 2.52e−05</title></circle>
+<circle cx="160.43207056038895" cy="281.1357728894826" r="8" fill="none" stroke="#7562ab" stroke-width="1.6"><title>FM3 · Floquet–Magnus 3 · 6 · 148 ms · Phase-aligned RMS to charge 2.52e−05</title></circle>
+<circle cx="339.09453647110826" cy="306.8861053528558" r="5.5" fill="#685942" stroke="none" stroke-width="1"><title>FIT · Spectrum-matched sextic + cubic · 6 · 1.14e+03 ms · Phase-aligned RMS to charge 3.05e−06</title></circle>
+<circle cx="339.09453647110826" cy="306.8861053528558" r="8" fill="none" stroke="#685942" stroke-width="1.6"><title>FIT · Spectrum-matched sextic + cubic · 6 · 1.14e+03 ms · Phase-aligned RMS to charge 3.05e−06</title></circle>
+<line x1="160.43207056038895" y1="281.1357728894826" x2="171.43207056038895" y2="266.1357728894826" stroke="#899aab" stroke-width="1"/>
+<text x="172.43207056038895" y="269.1357728894826" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">FM3</text>
+<line x1="740.6316611967279" y1="532" x2="751.6316611967279" y2="517" stroke="#899aab" stroke-width="1"/>
+<text x="752.6316611967279" y="520" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">C101</text>
+<line x1="392.21584597176064" y1="430.55355417064715" x2="403.21584597176064" y2="415.55355417064715" stroke="#899aab" stroke-width="1"/>
+<text x="404.21584597176064" y="418.55355417064715" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">C21</text>
+<line x1="564.395819019971" y1="475.42085418676226" x2="575.395819019971" y2="460.42085418676226" stroke="#899aab" stroke-width="1"/>
+<text x="576.395819019971" y="463.42085418676226" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">C51</text>
+<line x1="360.6209685336914" y1="356.7194444847504" x2="348.6209685336914" y2="341.7194444847504" stroke="#899aab" stroke-width="1"/>
+<text x="326.6209685336914" y="344.7194444847504" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">P6</text>
+<line x1="386.1473734718925" y1="391.45421040685716" x2="397.1473734718925" y2="376.45421040685716" stroke="#899aab" stroke-width="1"/>
+<text x="398.1473734718925" y="379.45421040685716" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">P8</text>
+<line x1="413.73928967844523" y1="447.5317532552086" x2="424.73928967844523" y2="462.5317532552086" stroke="#899aab" stroke-width="1"/>
+<text x="425.73928967844523" y="465.5317532552086" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">P12</text>
+<line x1="339.09453647110826" y1="306.8861053528558" x2="327.09453647110826" y2="291.8861053528558" stroke="#899aab" stroke-width="1"/>
+<text x="297.09453647110826" y="294.8861053528558" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">FIT</text>
+<circle cx="40" cy="633" r="4" fill="#324e83" stroke="none" stroke-width="1"><title></title></circle>
+<text x="49" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Charge basis</text>
+<circle cx="145.0" cy="633" r="4" fill="#457f96" stroke="none" stroke-width="1"><title></title></circle>
+<text x="154.0" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Projected charge</text>
+<circle cx="276.0" cy="633" r="4" fill="#97692b" stroke="none" stroke-width="1"><title></title></circle>
+<text x="285.0" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Leading Duffing</text>
+<circle cx="400.5" cy="633" r="4" fill="#b14b3b" stroke="none" stroke-width="1"><title></title></circle>
+<text x="409.5" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Matched Duffing</text>
+<circle cx="525.0" cy="633" r="4" fill="#7562ab" stroke="none" stroke-width="1"><title></title></circle>
+<text x="534.0" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Floquet–Magnus</text>
+<circle cx="643.0" cy="633" r="4" fill="#4c794a" stroke="none" stroke-width="1"><title></title></circle>
+<text x="652.0" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Cosine Taylor</text>
+<circle cx="754.5" cy="633" r="4" fill="#993e75" stroke="none" stroke-width="1"><title></title></circle>
+<text x="763.5" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Schrieffer–Wolff</text>
+<circle cx="885.5" cy="633" r="4" fill="#a65b38" stroke="none" stroke-width="1"><title></title></circle>
+<text x="894.5" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Matched SW</text>
+<circle cx="40" cy="657" r="4" fill="#685942" stroke="none" stroke-width="1"><title></title></circle>
+<text x="49" y="661" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Fitted higher-order</text>
+<circle cx="190.5" cy="657" r="6" fill="none" stroke="#202f42" stroke-width="1.4"><title></title></circle>
+<text x="201.5" y="661" fill="#202f42" font-size="12" font-weight="650" text-anchor="start">Nondominated</text>
+</g></svg>

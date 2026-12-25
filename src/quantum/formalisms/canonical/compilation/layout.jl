@@ -7,6 +7,11 @@ compilation_binding_data(value) = throw(ArgumentError("each operator binding req
 compilation_backend(::Nothing, spaces, dimensions) = nothing
 compilation_wrap(::Nothing, matrix) = matrix
 
+function compilation_identity_matrix(dimension, storage)
+    return storage === :sparse ? SparseArrays.spdiagm(0 => ones(Int, dimension)) :
+           Matrix{Int}(LinearAlgebra.I, dimension, dimension)
+end
+
 function compilation_word_kind(expr::CanonicalExpr)
     if expr.method === identity
         atom = quantum_leaf(expr)
@@ -236,7 +241,6 @@ function compilation_layout(expr::CanonicalExpr, spaces, operators::AbstractDict
     for ((key, _, slot, _), snapshot) in zip(bindings, snapshots)
         embedded[key] = embed_compilation_matrix(snapshot, slot, shape, joint_dimension)
     end
-    unit = storage === :sparse ? SparseArrays.spdiagm(0 => ones(Int, joint_dimension)) :
-           Matrix{Int}(LinearAlgebra.I, joint_dimension, joint_dimension)
+    unit = compilation_identity_matrix(joint_dimension, storage)
     return (; spaces=systems, dimensions=shape, operators=embedded, unit, storage, backend)
 end

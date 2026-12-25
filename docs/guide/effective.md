@@ -81,6 +81,22 @@ Orders one through four are supported, with two as the default. `max_terms` boun
 
 **Try changing the detuning.** If the modes swap which one has higher energy, $\Delta$ changes sign. The shift on the mode $x$ then changes sign too. At exact resonance the detuned formula is singular. Keep the degenerate transition in the effective Hamiltonian. The [tunable coupler example](../examples/coupler.md) shows how to keep two degenerate states in one block.
 
+## From an effective Hamiltonian to a gate
+
+For a solved frame `sw`, `dressing(sw, t)` maps effective states back
+to the lab at time `t`. Call `propagator(sw, (a, b))` to enter that
+frame at `a`, evolve there and return to the lab at `b`. With a static
+effective Hamiltonian this gives a product of operator exponentials
+ready for `compile`.
+
+If a retained transition still varies in time, the middle propagator
+stays held. Use `magnus(sw, (a, b); order=2)` or
+`dyson(sw, (a, b); order=2)` to expand that evolution. The endpoint
+factors use the generator from the original SW solve. To inspect just
+the Magnus generator in the effective frame, pass `generator=true`.
+The two changes of basis belong outside its exponential. For a worked
+example, [compare the gate with an exact rotating-frame solution](../examples/driven.md#Predict-the-gate-in-the-lab-frame).
+
 ## Follow one dressed state
 
 Use `perturbation(H0, V, ket; parameter=g, order=2, relations=facts)` to follow a single nondegenerate eigenstate. Declare how the operators act on the basis so the solver can find the states reached from `ket`. The commutators above alone do not specify those actions.

@@ -210,6 +210,167 @@ result to keep a particular sample before overwriting the buffer.
 Matrix functions such as a time-dependent exponential can still
 allocate intermediate matrices.
 
+### Integrate a ramp with a carrier
+
+Suppose the drive amplitude grows linearly, so that $H(t)=t\cos(\nu t)X$
+in angular-frequency units. The operator stays fixed. To find the first
+Magnus term we need the signed area of the waveform, multiplied by
+$-iX$. Start with the area alone.
+
+```@example guide-representations
+Symbolics.@variables τ ν duration
+area = integral(τ * cos(ν * τ), τ, (0, duration))
+@assert evaluate_integrals(area) == area # hide
+area
+```
+
+Why does the integral stay in place? At $\nu=0$ the carrier is constant.
+Substitute zero first and the area is just $T^2/2$.
+
+```@example guide-representations
+dc = evaluate_integrals(substitute(area, ν => 0))
+@assert iszero(Symbolics.simplify(dc - duration^2 / 2)) # hide
+QExpr(dc)
+```
+
+When you know the carrier frequency is nonzero, supply that fact.
+Integration by parts gives
+
+$$
+\int_0^T t\cos(\nu t)\,dt
+=\frac{T\sin(\nu T)}{\nu}+\frac{\cos(\nu T)-1}{\nu^2}.
+$$
+
+```@example guide-representations
+nonzero = Relations(assumptions=(Assumption(ν, Nonzero()),))
+moment = evaluate_integrals(area, nonzero)
+@assert iszero(imag(moment)) # hide
+QExpr(moment)
+```
+
+The same operation works on a driven operator. Compile the result once,
+then change the frequency and duration. For a quarter cycle with
+$\nu=2$ and $T=\pi/4$, the area is $\pi/8-1/4$.
+
+```@example guide-representations
+drive = integral(τ * cos(ν * τ) * Qubit.X, τ, (0, duration))
+integrated = evaluate_integrals(drive, nonzero)
+x = operator_matrix(Qubit.X, Qubit.z)
+area_matrix = compile(integrated, Qubit, Dict(Qubit.X => x);
+                      free_parameters=(ν, duration))
+@assert area_matrix(2, π/4) ≈ (π/8 - 1/4) * x # hide
+area_matrix(2, π/4)
+```
+
+A product can contain a constant component even when each frequency is
+nonzero. For example, $\cos^2(\nu t)=(1+\cos(2\nu t))/2$. The constant
+contributes $T/2$. With two different carriers, their difference can
+also vanish. SQT checks the resulting frequencies before dividing.
+If a difference might be zero, keep the integral until you can
+substitute the frequencies or supply the missing fact.
+
+For sweeps that pass through resonance, keep the original held integral.
+With floating-point inputs, `evaluate_integrals` warns and returns the
+original expression if it detects a risk of cancellation. This check
+runs during integration. Substituting a tiny frequency into an already
+derived formula can still lose precision when $\cos(\nu T)$ rounds to
+one. The next example shows how to request numerical integration.
+
+### Reuse a smooth pulse across amplitudes
+
+Suppose you know the shape of a pulse and want to tune its amplitude.
+Write $H(t)=D+A f(t)X$, where $D$ and $X$ are fixed operators. The
+waveform $f(t)$ can include a Gaussian envelope and a carrier with any
+initial phase. Use angular frequencies and set $\hbar=1$.
+
+For a gate running from $a$ to $b$, the second-order Magnus calculation
+depends on just two numbers. One measures the signed pulse area. The
+other measures how that area is distributed around the midpoint.
+
+$$
+M_0=\int_a^b f(t)\,dt,\qquad
+M_1=\int_a^b \left(t-\frac{a+b}{2}\right)f(t)\,dt.
+$$
+
+The generator through second order is
+
+$$
+\Omega=-i(b-a)D-i A M_0 X+A M_1[D,X].
+$$
+
+The last term explains why two pulses with the same area can give
+different gates. Moving the drive earlier or later changes how much
+time the system evolves under the drift before and after the drive.
+If $D$ commutes with $X$, this distinction vanishes.
+
+To compile the calculation, build a held `propagator`, extract the
+generator with `magnus(U; order=2, generator=true)` and use
+`evaluate_integrals` for polynomials and their products with finite
+harmonics. Gaussian envelopes stay inside held integrals. When some
+integrals remain, load the optional solver and pass
+`integrator=(; method=:adaptive)` to `compile`. The integration variable
+stays inside the integral. The callable takes the free pulse parameters.
+
+Here is a complete example for a pulse that lasts 1.25 carrier cycles.
+Use a project with `SciMLBase` and `OrdinaryDiffEqTsit5` installed alongside
+`SymbolicQuantumTheory` and `Symbolics`. Importing both solver packages
+enables the optional integration extension.
+
+```julia
+using LinearAlgebra: I
+using SymbolicQuantumTheory
+using Symbolics: @variables
+import SciMLBase, OrdinaryDiffEqTsit5
+
+@variables t A
+@algebra PulseQubit HilbertSpace(:pulse_qubit; dimension=2) begin
+    @operator X :hermitian
+    @operator Z :hermitian
+end
+mx, mz = [0 1; 1 0], [1 0; 0 -1]
+operators = Dict(PulseQubit.X => mx, PulseQubit.Z => mz)
+
+a, b = 0.37, 4.83
+midpoint, σ = (a + b) / 2, (b - a) / 4
+ω, ϕ = 2π * 1.25 / (b - a), 0.42
+drift = 0.04
+drive(time) = (exp(-((time - midpoint) / σ)^2 / 2) - exp(-2)) * cos(ω*time + ϕ)
+H = drift * PulseQubit.Z + A * drive(t) * PulseQubit.X
+U = propagator(H, (a, b); time=t, hbar=1);
+
+Ω2 = evaluate_integrals(magnus(U; order=2, generator=true))
+options = (; method=:adaptive, abstol=1e-11, reltol=1e-9,
+           maxsteps=100_000, maxstates=4096)
+
+gate = compile(exp(Ω2), PulseQubit, operators;
+    free_parameters=[A], storage=:dense, integrator=options);
+gate(0.15)
+```
+
+With only $A$ free, the compiler integrates the fixed waveform during
+setup. Each call assembles a matrix and, if you compiled `exp(Ω)`,
+computes its exponential. Making the pulse width or duration a free
+parameter can require new scalar integrals on each call. Use the whole
+plan for that case so all matrix terms share the scalar calculation.
+Use `compiled_terms` only when all integrals are fixed and the result
+is a sum of fixed matrices times scalar coefficients.
+
+The solver groups nested integrals with a common lower bound and the
+preceding integration time as each inner upper bound. For example,
+the derivative of the outer integral of $f(t)\int_a^t g(s)\,ds$
+only needs the current value of the inner integral. The solver advances
+both values together. If two terms need the same inner integral, they
+share its current value. For example, a square of that integral takes
+one running value and multiplies it by itself. This is how the
+[Magnus recurrence](rotating.md#How-the-fourth-order-calculation-works)
+uses products of lower-order terms. Supply known pulse edges as `breakpoints` in
+the options so the solver visits them even for a very short segment.
+
+Tightening the scalar solver tolerances checks the integrals. To check
+the Magnus approximation itself, vary the expansion order or compare
+with direct evolution for the same pulse. This distinction matters for
+long pulses, even if the two moments are known to high precision.
+
 ### Check the joint dimension before compiling
 
 Three oscillators with ten levels each give a joint dimension of

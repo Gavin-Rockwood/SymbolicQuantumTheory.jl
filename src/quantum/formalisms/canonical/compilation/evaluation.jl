@@ -10,17 +10,19 @@ compilation_call_values(plan::MatrixCompilationPlan, args::Tuple{AbstractDict}) 
     runtime_variables(plan.inputs, only(args))
 
 function compilation_call_values(plan::MatrixCompilationPlan, args::Tuple{AbstractDict,Real})
-    compilation_is_static(plan.expression) && return ()
+    static_compilation_call(plan) && return ()
     return runtime_variables(plan.inputs, args...)
 end
 
 function compilation_call_values(plan::MatrixCompilationPlan, args::Tuple{Nothing,Real})
-    compilation_is_static(plan.expression) || throw(ArgumentError("the compiled plan requires parameter values"))
+    static_compilation_call(plan) || throw(ArgumentError("the compiled plan requires parameter values"))
     return ()
 end
 
+static_compilation_call(plan) = isempty(plan.integrals) && compilation_is_static(plan.expression)
+
 @inline function (plan::MatrixCompilationPlan)(args::Vararg{Any,N}) where {N}
-    values = compilation_call_values(plan, args)
+    values = compilation_integral_values(plan.integrals, compilation_call_values(plan, args))
     return compilation_wrap(plan.backend, allocate_compilation_result(plan.evaluation, values))
 end
 
@@ -152,7 +154,7 @@ compute the intermediate matrix operations before copying their result.
         throw(DimensionMismatch("destination must have size ($dimension, $dimension)"))
     compilation_aliases(destination, plan.evaluation) &&
         throw(ArgumentError("destination cannot alias the compiled plan's matrices"))
-    values = compilation_call_values(plan, args)
+    values = compilation_integral_values(plan.integrals, compilation_call_values(plan, args))
     return write_compilation_result!(destination, plan.evaluation, values)
 end
 

@@ -15,6 +15,7 @@ julia -e 'using IJulia; IJulia.installkernel("Julia", "--project=@."; specname="
 
 ## Research notebooks
 
+- [One Gaussian X pulse on a transmon](transmon_x_gate.ipynb) dresses both the energy and charge operators with a Schrieffer–Wolff transformation. Compare QuantumToolbox `sesolve` and Floquet–Magnus predictions. Then time 100 amplitude changes with direct evolution, Magnus, Fer and commutator-free propagation. Check each method against its own projected model and seven 101-state charge simulations. The notebook contains the whole calculation. Its first cell can set up a temporary project using the local checkout if dependencies are missing.
 - [Two transmon qubits and a flux-tunable coupler](flux_tunable_transmon.ipynb)
   follows an excitation along two competing paths, predicts where exchange
   cancels and checks that prediction against a multilevel calculation.
@@ -102,7 +103,15 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 
 - [Ordered products and held integrals](held_dynamics.ipynb) compares two gate orders on a qubit and binds the times in a nested operator integral.
 - [Qubit propagators and a driven X gate](propagators.ipynb) builds ordered Dyson and Magnus integrals, checks the pulse-order sign, and derives a resonant gate in a rotating frame.
+- [The Fer expansion](fer.ipynb) compares an ordered product of exponentials with independent qubit evolution as the expansion order increases.
+- [Commutator-free propagation](commutator_free.ipynb) reuses a compiled step on finer time grids and compares gate errors, Hamiltonian samples and matrix exponentials.
+- [Gate subdivision](gate_subdivision.ipynb) splits a pulse at a known switching time and checks adaptive refinement against independent evolution.
 - [Reusable qubit pulse coefficients](pulse_coefficients.ipynb) integrates a two-axis drive once and evaluates the resulting gate as the amplitude and duration vary.
+- [Polynomial envelopes and harmonics](polynomial_harmonics.ipynb) integrates a ramp with a carrier and handles the zero-frequency case separately.
+- [Floquet–Magnus and micromotion](floquet_magnus.ipynb) compares fractional-cycle gates with the exact rotating-frame solution over 1, 10 and 100 periods.
+- [The van Vleck expansion](van_vleck.ipynb) compares two choices of periodic frame for a circular drive and checks the physical gate.
+- [Compile a shaped pulse once](compiled_pulse_integrals.ipynb) checks a Gaussian drive against independent quadrature, reuses the resulting gate across 100 amplitudes and replays the calculation from YAML. Requires SciMLBase and OrdinaryDiffEqTsit5.
+- [Fourth-order Magnus for a driven qubit](interaction_picture_iq.ipynb) compares second- and fourth-order interaction-picture gates for two Gaussian drive quadratures. Check both against direct integration of the lab-frame Schrödinger equation. Requires SciMLBase and OrdinaryDiffEqTsit5.
 - [Compiling a two-qubit Hamiltonian](compile_operators.ipynb) checks tensor order, reuses a sparse output buffer across a pulse and shows how to pass native QuantumToolbox operators to `QobjEvo`.
 - [Reusable procedures](procedures.ipynb) applies one approximation to two transmon instances. Inspect the oscillator and coefficient definitions in each call’s history, then save and reload the [YAML recipe](transmon_procedure.yaml).
 - [Changing Hamiltonian frames](hamiltonian_frames.ipynb) includes the derivative of a rotating frame and checks a second-order commutator expansion.
@@ -113,6 +122,7 @@ The first measurement in a fresh Julia kernel may take a few minutes to compile.
 - [Retaining exchange](retained_exchange.ipynb) conserves total occupation while removing pair creation and annihilation.
 - [Rotating frame and RWA](rotating_frame_rwa.ipynb) shows the exact rotating Hamiltonian, the counter-rotating terms and the static approximation.
 - [Driven Schrieffer–Wolff](driven_sw.ipynb) computes a detuning-dependent level shift, transforms an observable and keeps a resonant drive.
+- [Lab gates from driven Schrieffer–Wolff](driven_sw_gate.ipynb) uses the frame at both endpoints and checks each order against an exact rotating-frame gate.
 - [One excitation shared by two modes](perturbation.ipynb) computes a dressed state, checks its normalization and finds the second-order energy shift.
 - [Kerr oscillator shifts](dispersive_kerr.ipynb) follows virtual transitions from selected occupations and checks the vacuum and excited-state shifts.
 

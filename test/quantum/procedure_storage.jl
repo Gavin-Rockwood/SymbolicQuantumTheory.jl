@@ -185,4 +185,130 @@ end
     @test isequal(coefficient(restored, b.a'^2 * b.a^2), -EC / 2)
 end
 
+@testset "Replay held time evolution" begin
+    sqt = SymbolicQuantumTheory
+    @variables t stop A amplitude
+    space = HilbertSpace(:procedure_pulse; dimension=2)
+    D, X = operator(:D, space), operator(:X, space)
+    dm, xm = [1 0; 0 -1], [0 1; 1 0]
+    operators = Dict(D => dm, X => xm)
+    H = D + A^2 * t * X
+
+    # Bind the Hamiltonian's t while also using it as a free lower limit.
+    hold = @procedure begin
+        @step propagator (t, stop) time=t hbar=1
+    end
+    buffer = IOBuffer()
+    save_procedure(buffer, hold)
+    hold_replay = load_procedure(seekstart(buffer); bindings=(; t, stop))
+    first_hold, _ = hold_replay(H)
+    second_hold, _ = hold_replay(H)
+    first_local = only(first_hold.arguments).index
+    second_local = only(second_hold.arguments).index
+    @test isequal(first_hold, second_hold)
+    @test !isequal(first_local, second_local)
+    @test !isequal(first_local, t)
+    @test sqt.binding_occurs(first_local, only(first_hold.arguments).body)
+    @test !sqt.binding_occurs(t, only(first_hold.arguments).body)
+    @test sqt.binding_occurs(t, first_hold)
+
+    same_name = sqt.Symbolics.variable(:t; T=Int)
+    @test string(same_name) == string(t) && !isequal(same_name, t)
+    mixed_clocks = @procedure begin
+        @step propagator (0, stop) time=same_name
+    end
+    buffer = IOBuffer()
+    save_procedure(buffer, mixed_clocks)
+    loaded_clocks = load_procedure(seekstart(buffer); bindings=(; stop, same_name))
+    clocks_result, _ = loaded_clocks(t * D + same_name * X)
+    clocks_body = only(clocks_result.arguments).body
+    @test sqt.binding_occurs(t, clocks_body)
+    @test !sqt.binding_occurs(same_name, clocks_body)
+    @test sqt.binding_occurs(only(clocks_result.arguments).index, clocks_body)
+
+    @procedure pulse_recipe begin
+        @step substitute A^2 => amplitude
+        @step propagator (t, stop) time=t hbar=1
+        @step magnus order=2 generator=true
+        @step factor_integrals
+        @step evaluate_integrals
+    end
+    buffer = IOBuffer()
+    save_procedure(buffer, pulse_recipe)
+    text = String(take!(buffer))
+    @test procedure_bindings(IOBuffer(text)) == [:A, :amplitude, :t, :stop]
+    @test procedure_tree(IOBuffer(text)) == procedure_tree(pulse_recipe)
+    @test_throws ArgumentError load_procedure(IOBuffer(text); bindings=(; A, amplitude, stop))
+    pulse_replay = load_procedure(IOBuffer(text); bindings=(; A, amplitude, t, stop))
+
+    original, original_history = pulse_recipe(H)
+    restored, history = pulse_replay(H)
+    @test restored isa QExpr && isequal(restored, original)
+    @test isequal(history[amplitude], original_history[amplitude])
+    @test isequal(history[amplitude], A^2)
+    @test map(step -> step.operation, history.steps) ==
+          [substitute, propagator, magnus, factor_integrals, evaluate_integrals]
+    @test Set(sqt.procedure_variables(restored)) == Set((t, stop, amplitude))
+
+    restored_plan = compile(substitute(restored, history), space, operators;
+                            free_parameters=[t, stop, A])
+    for (a, b, drive) in ((0.37, 1.83, 0.35), (1.83, 0.37, 0.2), (0.7, 0.7, 0.2))
+        expected = -im * ((b - a) * dm + drive^2 * (b^2 - a^2) / 2 * xm) +
+                   drive^2 * (b - a)^3 / 12 * (dm * xm - xm * dm)
+        @test restored_plan(a, b, drive) ≈ expected atol=1e-12
+    end
+
+    dyson_recipe = @procedure begin
+        @step propagator (t, stop) time=t
+        @step dyson order=2
+        @step evaluate_integrals
+    end
+    buffer = IOBuffer()
+    save_procedure(buffer, dyson_recipe)
+    dyson_replay = load_procedure(seekstart(buffer); bindings=(; t, stop))
+    replayed, dyson_history = dyson_replay(H)
+    expected = evaluate_integrals(dyson(propagator(H, (t, stop); time=t); order=2))
+    @test isequal(replayed, expected)
+    @test map(step -> step.operation, dyson_history.steps) == [propagator, dyson, evaluate_integrals]
+end
+
+@testset "Validate the exact older evolution binding list" begin
+    @variables t stop
+    legacy = """
+    format: sqt-procedure
+    version: 1
+    bindings: [propagator, t, stop, magnus, factor_integrals, evaluate_integrals]
+    steps:
+      - step: propagator
+        args: ['(t, stop)']
+        kwargs:
+          time: t
+      - step: magnus
+        kwargs:
+          order: '2'
+          generator: 'true'
+      - step: factor_integrals
+      - step: evaluate_integrals
+    """
+    @test procedure_bindings(IOBuffer(legacy)) == [:t, :stop]
+    loaded = load_procedure(IOBuffer(legacy); bindings=(; t, stop))
+    H = Transmon.N + t * Transmon.Jp
+    @test first(loaded(H)) == evaluate_integrals(magnus(propagator(H, (t, stop); time=t);
+                                                        generator=true, order=2))
+    buffer = IOBuffer()
+    save_procedure(buffer, loaded)
+    @test procedure_bindings(seekstart(buffer)) == [:t, :stop]
+    @test procedure_tree(seekstart(buffer)) == procedure_tree(IOBuffer(legacy))
+    for mismatched in ("[propagator, t, stop, magnus, evaluate_integrals]",
+                       "[propagator, t, stop, magnus, factor_integrals, evaluate_integrals, stray]",
+                       "[propagator, t, stop, magnus, factor_integrals, evaluate_integrals, dyson]",
+                       "[propagator, stop, t, magnus, factor_integrals, evaluate_integrals]",
+                       "[t, stop, t]")
+        invalid = replace(legacy, "[propagator, t, stop, magnus, factor_integrals, evaluate_integrals]" => mismatched)
+        @test_throws ArgumentError load_procedure(IOBuffer(invalid); bindings=(; t, stop))
+    end
+    invalid = replace(legacy, "time: t" => "time: 'Base.identity(t)'")
+    @test_throws ArgumentError load_procedure(IOBuffer(invalid); bindings=(; t, stop))
+end
+
 end

@@ -90,3 +90,5 @@ resonant
 ```
 
 For the sign of the frame connection, see [change Hamiltonian frames](../guide/frames.md). To inspect the fast pair, vary the cutoff or classify symbolic frequencies, see [the rotating frame guide](../guide/rotating.md).
+
+To test a rotating-frame approximation against a multilevel calculation, try [a Gaussian X gate on a transmon](transmon-x-gate.md).

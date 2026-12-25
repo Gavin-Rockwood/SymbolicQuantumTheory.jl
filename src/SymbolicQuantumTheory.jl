@@ -34,15 +34,16 @@ export expand, factor_left, factor_right, anticommutator, power_series, set_zero
 export order_operators
 export @procedure, ProcedureHistory, parameterize
 export procedure_tree, procedure_bindings, save_procedure, load_procedure
-export schrieffer_wolff, SchriefferWolffResult
+export schrieffer_wolff, SchriefferWolffResult, dressing
 export perturbation, PerturbationResult
 export transform, frame_transform, lie_transform
 export commutator_closure, CommutatorClosureResult
-export rotating_frame, rwa
+export rotating_frame, interaction_picture, rwa
 export rename_index, resolution, delta, free_indices, IndexMembership
 export integral, index_range
 export factor_integrals, evaluate_integrals
-export propagator, magnus, dyson
+export propagator, magnus, dyson, fer, commutator_free, floquet_magnus, van_vleck
+export propagate
 export Kets, Bras, Operators, ket, bra, operator, basis_vector, Normalized
 export StateFamily, EigenFamily, eigenket, eigenvalue, with_family
 export with_overlaps, basis_change, change_basis, overlap_matrix

@@ -68,6 +68,10 @@ Start with a single system, then combine systems and choose how to calculate wit
 
 - [Change Hamiltonian frames](frames.md) applies a unitary and its time derivative, then compares two series expansions.
 - [Rotating frames and frequency cutoffs](rotating.md) tracks shifted frequencies and shows how a cutoff selects terms.
+- [The Fer expansion](fer.md) turns a changing drive into an ordered product of rotations and checks their order against direct evolution.
+- [Commutator-free propagation](commutator-free.md) compares two ways to sample a drive, refines the grid and shows how undersampling can fool an error estimate.
+- [Floquet–Magnus and micromotion](floquet.md) reuses a single cycle to predict a gate that starts and ends at arbitrary drive phases.
+- [The van Vleck expansion](van-vleck.md) separates the slow Hamiltonian from a periodic change of basis and checks the result against an exact qubit gate.
 - [Effective Hamiltonians](effective.md) compares Schrieffer–Wolff transformations with perturbation theory for isolated and resonant states.
 
 For a complete physical calculation, start with [qubit measurement](../examples/qubit.md) or [the oscillator vacuum](../examples/oscillator.md). For the mathematical objects used in the calculations, see the [Core guide](../core/index.md).

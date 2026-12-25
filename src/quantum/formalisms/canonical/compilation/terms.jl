@@ -298,8 +298,12 @@ For a time-dependent QuantumToolbox plan, the exported matrices share a
 complex floating-point element type so `QobjEvo` can accept fractional and
 complex coefficients. Static plans and ordinary matrix exports preserve
 their original element types.
+Plans with runtime scalar integrals must be evaluated as a whole so their
+terms can share each interval's solve.
 """
 function compiled_terms(plan::MatrixCompilationPlan)
+    isempty(plan.integrals) ||
+        throw(ArgumentError("Call the whole compiled plan to share runtime scalar integrals across terms"))
     expression = plan.expression
     expression isa AffineCompilation ||
         throw(ArgumentError("the compiled plan has no fixed-matrix term decomposition"))

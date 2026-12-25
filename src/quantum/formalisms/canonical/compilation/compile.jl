@@ -8,7 +8,7 @@ struct CompiledMatrixOperation{F,A}
     arguments::A
 end
 
-struct MatrixCompilationPlan{P,K,S,D,I,E,V,B}
+struct MatrixCompilationPlan{P,K,S,D,I,E,V,B,G,Q}
     parameters::P
     keys::K
     spaces::S
@@ -18,11 +18,15 @@ struct MatrixCompilationPlan{P,K,S,D,I,E,V,B}
     evaluation::V
     storage::Symbol
     backend::B
+    integrals::G
+    propagation_evaluation::Q
 end
 
-function MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression, storage, backend)
+function MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression, storage, backend, integrals)
     evaluation = prepare_compilation_evaluation(expression)
-    return MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression, evaluation, storage, backend)
+    propagation_evaluation = prepare_propagation_evaluation(evaluation, dimensions, storage)
+    return MatrixCompilationPlan(parameters, keys, spaces, dimensions, inputs, expression, evaluation,
+                                 storage, backend, integrals, propagation_evaluation)
 end
 
 const CompilationLiteral = Union{Number,AbstractMatrix}
@@ -39,8 +43,24 @@ evaluate_compilation(coefficient::CompiledScalarCoefficient, values) =
     checked_compilation_scalar(coefficient.evaluate(map(index -> values[index], coefficient.positions)...))
 
 function evaluate_compilation(node::CompiledMatrixOperation, values)
-    result = node.operation(map(child -> evaluate_compilation(child, values), node.arguments)...)
+    arguments = node.arguments
+    result = if node.operation === (+) && length(arguments) > 32
+        evaluate_long_compilation_sum(arguments, values)
+    else
+        node.operation(map(child -> evaluate_compilation(child, values), arguments)...)
+    end
     return result isa Number ? checked_compilation_scalar(result) : result
+end
+
+# A variadic matrix sum broadcasts over every term in one generated method.
+# Evaluate large sums with a bounded argument count to limit compilation cost.
+@noinline function evaluate_long_compilation_sum(arguments, values)
+    @nospecialize arguments
+    result = evaluate_compilation(first(arguments), values)
+    for index in 2:length(arguments)
+        result = result + evaluate_compilation(arguments[index], values)
+    end
+    return result
 end
 
 compilation_parameter(value) = value isa Symbolics.Num && SymbolicUtils.issym(Symbolics.value(value)) &&
@@ -59,7 +79,7 @@ function compilation_scalar_syntax(value::SymbolicUtils.BasicSymbolic)
     SymbolicUtils.issym(raw) && return Symbolics.symtype(raw) <: Real
     SymbolicUtils.iscall(raw) || return false
     operation = SymbolicUtils.operation(raw)
-    operation in ((+), (-), (*), (/), (^), sqrt, sin, cos, sinpi, cospi, tan, exp, real, imag, conj) || return false
+    operation in ((+), (-), (*), (/), (^), mod, sqrt, sin, cos, sinpi, cospi, tan, exp, real, imag, conj) || return false
     return all(compilation_scalar_syntax, SymbolicUtils.arguments(raw))
 end
 
@@ -276,7 +296,7 @@ end
     compile(expr::CanonicalExpr, spaces, operators; parameters=nothing,
             free_parameters=nothing, auto_time_dependence=true, scalar=1,
             energy_shift=0, herm_check=0, max_terms=4096, storage=:auto,
-            max_dims=1000)
+            max_dims=1000, integrator=nothing)
 
 Compile a canonical expression to a callable numerical matrix plan. `spaces`
 sets tensor order, with its first space varying slowest. `operators` maps
@@ -316,8 +336,14 @@ With sparse storage, a positive threshold may require a dense SVD of the
 nonzero defect support when sparse norm bounds cannot decide the comparison.
 
 Supports scalar coefficients, ordered sums and products, adjoints, and matrix
-`exp`, `sin`, and `cos`. Substitute operator labels and evaluate held expressions
-before compiling. Matrix powers require nonnegative integer exponents.
+`exp`, `sin`, and `cos`. Substitute operator labels before compiling. Use
+`integrator=(; method=:adaptive)` to numerically evaluate supported held
+scalar integrals with the optional scalar solver loaded. Integrals with
+fixed kernels and endpoints are evaluated when the plan is built. Other
+integrals are evaluated together by interval on each call, using the
+selected parameter values for the full integration. The integration
+variable is local and does not consume a runtime argument.
+Matrix powers require nonnegative integer exponents.
 Scalar coefficient arithmetic uses Julia's numerical functions and must
 produce finite values. Explicit domain conditions and guards must be discharged
 before compilation.
@@ -325,8 +351,9 @@ before compilation.
 function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameters=nothing,
                  free_parameters=nothing, auto_time_dependence=true, scalar=1,
                  energy_shift=0, herm_check=0, max_terms=4096, storage=:auto,
-                 max_dims=1000)
-    contains_held_binding(expr) && throw(ArgumentError("evaluate held expressions before compiling"))
+                 max_dims=1000, integrator=nothing)
+    held = contains_held_binding(expr)
+    held && integrator === nothing && throw(ArgumentError("evaluate held expressions before compiling"))
     relations = Relations()
     quantum_role(expr, relations) === :operator ||
         throw(ArgumentError("matrix compilation requires an operator endomorphism"))
@@ -338,12 +365,19 @@ function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameter
         throw(ArgumentError("herm_check must be a finite nonnegative real threshold"))
     max_terms isa Integer && !(max_terms isa Bool) && 0 < max_terms <= typemax(Int) ||
         throw(ArgumentError("max_terms must be a positive machine-sized integer"))
-    inputs = compilation_inputs(expr, parameters, free_parameters, auto_time_dependence)
+    options = integrator === nothing ? nothing : integral_options(integrator)
+    variables = held ? collect_free_indices!(Set{Symbolics.Num}(), expr, true) :
+                compilation_variables!(Set{Symbolics.Num}(), expr)
+    inputs = compilation_inputs(variables, parameters, free_parameters, auto_time_dependence)
+    lowered = held ? integral_words(expr; max_terms=Int(max_terms)) : nothing
+    expr = held ? lowered.expression : expr
+    held && compilation_variables!(Set{Symbolics.Num}(), expr)
     expanded = expand_compilation_expression(expr, relations, Int(max_terms))
     layout = compilation_layout(expanded, spaces, operators; storage, max_dims)
-    context = (; layout, inputs, coefficients=Dict{Number,Any}())
+    coefficient_inputs, integrals = held ? compile_integrals(lowered, inputs, options) : (inputs, ())
+    context = (; layout, inputs=coefficient_inputs, coefficients=Dict{Number,Any}())
     expression = lower_compilation(expanded, context)
     result = finish_compilation(expression, layout.unit, scalar, energy_shift, herm_check)
     return MatrixCompilationPlan(inputs.parameters, inputs.keys, layout.spaces, layout.dimensions,
-                                 inputs, result, layout.storage, layout.backend)
+                                 inputs, result, layout.storage, layout.backend, integrals)
 end

@@ -148,3 +148,82 @@ simplify(substitute(H_eff2, history2), facts)
 ```
 
 `load_procedure(tree; bindings)` also works in memory. The loader interprets a restricted set of expressions without `eval` or a search through module globals. It accepts arithmetic, operator adjoints, tuples, dictionaries and named calls. It rejects comprehensions, arbitrary macro calls and computed function calls. Only supply trusted bindings. A saved step can invoke a function you provide by name.
+
+## Replay a pulse calculation
+
+A pulse recipe can be reused even when the drive changes. Consider a
+two-level Hamiltonian $H(t)=Z+g\,t X$ over $[0,T]$, with $\hbar=1$.
+The $Z$ term stays constant while the $X$ term ramps up. The order in
+which they act matters because $Z$ and $X$ do not commute.
+
+Choose the second-order Magnus generator so we can check both the
+area of the ramp and the first correction from time ordering.
+
+```@example guide-procedures
+@algebra RampQubit HilbertSpace(:ramp; dimension=2) begin
+    @operator X :hermitian
+    @operator Z :hermitian
+end
+
+@variables t T g
+ramp = RampQubit.Z + (g * t) * RampQubit.X
+
+@procedure pulse_generator begin
+    @step propagator (0, T) time=t
+    @step magnus order=2 generator=true
+    @step evaluate_integrals
+end
+
+pulse_path = joinpath(mktempdir(), "ramp.yaml")
+save_procedure(pulse_path, pulse_generator)
+@assert procedure_bindings(pulse_path) == [:T, :t] # hide
+procedure_bindings(pulse_path)
+```
+
+Pass the same **time variable** used in `ramp`. The propagator binds
+`t` inside the Hamiltonian. The gate duration `T` remains adjustable.
+The amplitude `g` comes from the input Hamiltonian, so it needs no
+separate entry in the recipe.
+
+Older files can list the evolution functions themselves as external
+names. The loader checks that list against the original order of first
+use. Use `procedure_bindings(path)` to see which inputs to supply today.
+
+```@example guide-procedures
+replay = load_procedure(pulse_path; bindings=(; T, t))
+Ω, pulse_history = replay(ramp)
+@assert length(pulse_history.steps) == 3 # hide
+Ω
+```
+
+For this linear ramp, the generator through second order is
+
+$$
+\Omega = -i\left(TZ+\frac{gT^2}{2}X\right)
+       + \frac{gT^3}{12}[Z,X].
+$$
+
+The polynomial integrations are exact. Truncating the Magnus series
+still introduces an approximation. To check the recipe, compare its
+gate with the matrix exponential of this same generator.
+
+```@example guide-procedures
+x = [0 1; 1 0]
+z = [1 0; 0 -1]
+operators = Dict(RampQubit.X => x, RampQubit.Z => z)
+gate = compile(exp(Ω), RampQubit, operators; free_parameters=[g, T])
+strength, duration = 0.4, 0.25
+expected = -im * (duration*z + strength*duration^2*x/2) +
+    strength*duration^3 * (z*x - x*z)/12
+@assert gate(strength, duration) ≈ exp(expected)
+gate(strength, duration)
+```
+
+The YAML stores the recipe. Each session supplies its own operators,
+parameters and numerical solver. For a [smooth pulse](representations.md#Reuse-a-smooth-pulse-across-amplitudes),
+use `factor_integrals` to separate fixed operators from scalar
+integrals and pass the remaining integrals to `compile` with an
+`integrator`. To return a gate directly, replace the Magnus step with
+`@step dyson order=2` or [`@step fer order=2`](fer.md) and skip the
+final `exp`. Dyson gives a truncated sum and Fer gives an ordered
+product of exponentials.

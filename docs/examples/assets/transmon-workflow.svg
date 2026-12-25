@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 732" width="1180" height="732" role="img" aria-label="First gate and next pulse">
+<title>First gate and next pulse</title><desc>Selected workflows. The next pulse changes the envelope and reuses the prepared model.</desc>
+<rect width="1180" height="732" rx="16" fill="#f4f7fa"/>
+<g font-family="system-ui,-apple-system,Segoe UI,sans-serif" style="font-variant-numeric:tabular-nums">
+
+<text x="32" y="40" fill="#202f42" font-size="25" font-weight="700" text-anchor="start">First gate and next pulse</text>
+<text x="32" y="66" fill="#4c6075" font-size="14" font-weight="400" text-anchor="start">Selected workflows. The next pulse changes the envelope and reuses the prepared model.</text>
+<rect x="20" y="84" width="1140" height="628" fill="#ffffff" rx="10"/>
+<text x="44" y="116" fill="#202f42" font-size="14" font-weight="650" text-anchor="start">ID</text>
+<text x="105" y="116" fill="#202f42" font-size="14" font-weight="650" text-anchor="start">Model</text>
+<text x="531" y="107" fill="#202f42" font-size="14" font-weight="650" text-anchor="middle">Time (ms, log scale)</text>
+<text x="753" y="116" fill="#3059a5" font-size="14" font-weight="650" text-anchor="end">First (ms)</text>
+<text x="852" y="116" fill="#08746c" font-size="14" font-weight="650" text-anchor="end">Next (ms)</text>
+<text x="990" y="116" fill="#202f42" font-size="14" font-weight="650" text-anchor="end">Fidelity to X</text>
+<text x="1132" y="116" fill="#202f42" font-size="14" font-weight="650" text-anchor="end">RMS to charge</text>
+<rect x="33" y="158" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<rect x="33" y="212" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<rect x="33" y="266" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<rect x="33" y="320" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<rect x="33" y="374" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<rect x="33" y="428" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<rect x="33" y="482" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<rect x="33" y="536" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<rect x="33" y="590" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<rect x="33" y="644" width="1114" height="27" fill="#f3f6fa" rx="3"/>
+<text x="408.0" y="126" fill="#202f42" font-size="11" font-weight="400" text-anchor="middle">0.1</text>
+<line x1="408.0" y1="132" x2="408.0" y2="701" stroke="#dbe3eb" stroke-width="1"/>
+<text x="506.4" y="126" fill="#202f42" font-size="11" font-weight="400" text-anchor="middle">10</text>
+<line x1="506.4" y1="132" x2="506.4" y2="701" stroke="#dbe3eb" stroke-width="1"/>
+<text x="604.8" y="126" fill="#202f42" font-size="11" font-weight="400" text-anchor="middle">1e+03</text>
+<line x1="604.8" y1="132" x2="604.8" y2="701" stroke="#dbe3eb" stroke-width="1"/>
+<text x="654.0" y="126" fill="#202f42" font-size="11" font-weight="400" text-anchor="middle">1e+04</text>
+<line x1="654.0" y1="132" x2="654.0" y2="701" stroke="#dbe3eb" stroke-width="1"/>
+<text x="44" y="151" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">C101</text>
+<text x="105" y="151" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Charge basis · 101</text>
+<line x1="609.2418063370703" y1="147" x2="607.064966185008" y2="147" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="609.2418063370703" cy="147" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 1231.063958 ms</title></circle>
+<circle cx="607.064966185008" cy="147" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 1111.823625 ms</title></circle>
+<text x="753" y="151" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">1231.1</text>
+<text x="852" y="151" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">1111.8</text>
+<text x="990" y="151" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920251</text>
+<text x="1132" y="151" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0</text>
+<text x="44" y="178" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">P6</text>
+<text x="105" y="178" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Projected charge · 6</text>
+<line x1="560.700321106187" y1="174" x2="512.6803153992724" y2="174" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="560.700321106187" cy="174" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 126.959459 ms</title></circle>
+<circle cx="512.6803153992724" cy="174" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 13.416792000000001 ms</title></circle>
+<text x="753" y="178" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">127.0</text>
+<text x="852" y="178" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">13.4</text>
+<text x="990" y="178" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920245</text>
+<text x="1132" y="178" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">5.13e−08</text>
+<text x="44" y="205" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">DL6</text>
+<text x="105" y="205" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Leading Duffing · 6</text>
+<line x1="576.0409972720857" y1="201" x2="512.0848310219002" y2="201" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="576.0409972720857" cy="201" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 260.295958 ms</title></circle>
+<circle cx="512.0848310219002" cy="201" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 13.048041999999999 ms</title></circle>
+<text x="753" y="205" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">260.3</text>
+<text x="852" y="205" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">13.0</text>
+<text x="990" y="205" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.882584085</text>
+<text x="1132" y="205" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.27</text>
+<text x="44" y="232" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">DM6</text>
+<text x="105" y="232" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Matched Duffing · 6</text>
+<line x1="576.472875833135" y1="228" x2="511.05335075880674" y2="228" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="576.472875833135" cy="228" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 265.61062499999997 ms</title></circle>
+<circle cx="511.05335075880674" cy="228" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 12.433125 ms</title></circle>
+<text x="753" y="232" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">265.6</text>
+<text x="852" y="232" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">12.4</text>
+<text x="990" y="232" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996561993</text>
+<text x="1132" y="232" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00273</text>
+<text x="44" y="259" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">FM1</text>
+<text x="105" y="259" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Floquet–Magnus 1 · 6</text>
+<line x1="558.088456879174" y1="255" x2="436.87625313469846" y2="255" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="558.088456879174" cy="255" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 112.351375 ms</title></circle>
+<circle cx="436.87625313469846" cy="255" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 0.38629199999999997 ms</title></circle>
+<text x="753" y="259" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">112.4</text>
+<text x="852" y="259" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">0.386</text>
+<text x="990" y="259" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996557108</text>
+<text x="1132" y="259" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00276</text>
+<text x="44" y="286" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">FM2</text>
+<text x="105" y="286" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Floquet–Magnus 2 · 6</text>
+<line x1="557.8320239061845" y1="282" x2="437.3705829517111" y2="282" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="557.8320239061845" cy="282" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 111.011083 ms</title></circle>
+<circle cx="437.3705829517111" cy="282" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 0.395333 ms</title></circle>
+<text x="753" y="286" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">111.0</text>
+<text x="852" y="286" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">0.395</text>
+<text x="990" y="286" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996914206</text>
+<text x="1132" y="286" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">5.04e−05</text>
+<text x="44" y="313" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">FM3</text>
+<text x="105" y="313" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Floquet–Magnus 3 · 6</text>
+<line x1="557.5390527037085" y1="309" x2="437.0963160050927" y2="309" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="557.5390527037085" cy="309" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 109.499375 ms</title></circle>
+<circle cx="437.0963160050927" cy="309" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 0.390291 ms</title></circle>
+<text x="753" y="313" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">109.5</text>
+<text x="852" y="313" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">0.390</text>
+<text x="990" y="313" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996923566</text>
+<text x="1132" y="313" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">2.52e−05</text>
+<text x="44" y="340" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">FM4</text>
+<text x="105" y="340" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Floquet–Magnus 4 · 6</text>
+<line x1="559.2076029119637" y1="336" x2="438.79487147890865" y2="336" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="559.2076029119637" cy="336" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 118.392792 ms</title></circle>
+<circle cx="438.79487147890865" cy="336" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 0.422583 ms</title></circle>
+<text x="753" y="340" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">118.4</text>
+<text x="852" y="340" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">0.423</text>
+<text x="990" y="340" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996923965</text>
+<text x="1132" y="340" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">2.83e−05</text>
+<text x="44" y="367" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">T2-18</text>
+<text x="105" y="367" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Cosine order 2 · 18</text>
+<line x1="565.1774201731002" y1="363" x2="533.9223744976744" y2="363" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="565.1774201731002" cy="363" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 156.553583 ms</title></circle>
+<circle cx="533.9223744976744" cy="363" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 36.2575 ms</title></circle>
+<text x="753" y="367" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">156.6</text>
+<text x="852" y="367" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">36.3</text>
+<text x="990" y="367" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.333344439</text>
+<text x="1132" y="367" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.978</text>
+<text x="44" y="394" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">T4-18</text>
+<text x="105" y="394" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Cosine order 4 · 18</text>
+<line x1="565.9930377502944" y1="390" x2="538.6611166568266" y2="390" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="565.9930377502944" cy="390" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 162.644958 ms</title></circle>
+<circle cx="538.6611166568266" cy="390" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 45.259916999999994 ms</title></circle>
+<text x="753" y="394" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">162.6</text>
+<text x="852" y="394" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">45.3</text>
+<text x="990" y="394" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.917985806</text>
+<text x="1132" y="394" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.293</text>
+<text x="44" y="421" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">T6-18</text>
+<text x="105" y="421" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Cosine order 6 · 18</text>
+<line x1="563.9851642872079" y1="417" x2="534.3318101485856" y2="417" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="563.9851642872079" cy="417" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 148.057417 ms</title></circle>
+<circle cx="534.3318101485856" cy="417" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 36.958958 ms</title></circle>
+<text x="753" y="421" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">148.1</text>
+<text x="852" y="421" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">37.0</text>
+<text x="990" y="421" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.995412129</text>
+<text x="1132" y="421" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0109</text>
+<text x="44" y="448" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">T8-18</text>
+<text x="105" y="448" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Cosine order 8 · 18</text>
+<line x1="563.9477472298834" y1="444" x2="534.2510082270185" y2="444" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="563.9477472298834" cy="444" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 147.79837500000002 ms</title></circle>
+<circle cx="534.2510082270185" cy="444" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 36.819459 ms</title></circle>
+<text x="753" y="448" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">147.8</text>
+<text x="852" y="448" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">36.8</text>
+<text x="990" y="448" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996959342</text>
+<text x="1132" y="448" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.000313</text>
+<text x="44" y="475" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">T10-18</text>
+<text x="105" y="475" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Cosine order 10 · 18</text>
+<line x1="564.8708690597845" y1="471" x2="534.4885113008692" y2="471" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="564.8708690597845" cy="471" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 154.32358299999999 ms</title></circle>
+<circle cx="534.4885113008692" cy="471" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 37.231 ms</title></circle>
+<text x="753" y="475" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">154.3</text>
+<text x="852" y="475" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">37.2</text>
+<text x="990" y="475" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996920891</text>
+<text x="1132" y="475" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">5.68e−06</text>
+<text x="44" y="502" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">SW10</text>
+<text x="105" y="502" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">SW (1, 0) · 6</text>
+<line x1="561.1013724989605" y1="498" x2="512.0376295541797" y2="498" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="561.1013724989605" cy="498" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 129.364917 ms</title></circle>
+<circle cx="512.0376295541797" cy="498" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 13.01925 ms</title></circle>
+<text x="753" y="502" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">129.4</text>
+<text x="852" y="502" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">13.0</text>
+<text x="990" y="502" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.882584085</text>
+<text x="1132" y="502" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.27</text>
+<text x="44" y="529" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">SW20</text>
+<text x="105" y="529" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">SW (2, 0) · 6</text>
+<line x1="560.5721978066487" y1="525" x2="511.5774803409325" y2="525" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="560.5721978066487" cy="525" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 126.20045799999998 ms</title></circle>
+<circle cx="511.5774803409325" cy="525" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 12.741875 ms</title></circle>
+<text x="753" y="529" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">126.2</text>
+<text x="852" y="529" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">12.7</text>
+<text x="990" y="529" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.989523905</text>
+<text x="1132" y="529" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0492</text>
+<text x="44" y="556" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">SW21</text>
+<text x="105" y="556" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">SW (2, 1) · 6</text>
+<line x1="560.3963650822815" y1="552" x2="511.0666655848346" y2="552" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="560.3963650822815" cy="552" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 125.166208 ms</title></circle>
+<circle cx="511.0666655848346" cy="552" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 12.440875 ms</title></circle>
+<text x="753" y="556" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">125.2</text>
+<text x="852" y="556" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">12.4</text>
+<text x="990" y="556" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.991332919</text>
+<text x="1132" y="556" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.0337</text>
+<text x="44" y="583" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">SW22</text>
+<text x="105" y="583" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">SW (2, 2) · 6</text>
+<line x1="561.1665976755387" y1="579" x2="510.95229007635584" y2="579" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="561.1665976755387" cy="579" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 129.760416 ms</title></circle>
+<circle cx="510.95229007635584" cy="579" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 12.374459000000002 ms</title></circle>
+<text x="753" y="583" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">129.8</text>
+<text x="852" y="583" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">12.4</text>
+<text x="990" y="583" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.991426724</text>
+<text x="1132" y="583" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.033</text>
+<text x="44" y="610" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">SW33</text>
+<text x="105" y="610" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">SW (3, 3) · 6</text>
+<line x1="560.048476923987" y1="606" x2="510.8671502642684" y2="606" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="560.048476923987" cy="606" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 123.14483399999999 ms</title></circle>
+<circle cx="510.8671502642684" cy="606" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 12.325249999999999 ms</title></circle>
+<text x="753" y="610" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">123.1</text>
+<text x="852" y="610" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">12.3</text>
+<text x="990" y="610" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996152354</text>
+<text x="1132" y="610" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00579</text>
+<text x="44" y="637" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">SW44</text>
+<text x="105" y="637" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">SW (4, 4) · 6</text>
+<line x1="560.1278418993521" y1="633" x2="511.0408169350862" y2="633" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="560.1278418993521" cy="633" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 123.603084 ms</title></circle>
+<circle cx="511.0408169350862" cy="633" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 12.425834 ms</title></circle>
+<text x="753" y="637" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">123.6</text>
+<text x="852" y="637" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">12.4</text>
+<text x="990" y="637" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996764524</text>
+<text x="1132" y="637" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.00123</text>
+<text x="44" y="664" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">SW-M44</text>
+<text x="105" y="664" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Matched SW 4/4 · 6</text>
+<line x1="560.8242645222462" y1="660" x2="510.8474212419054" y2="660" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="560.8242645222462" cy="660" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 127.69804200000002 ms</title></circle>
+<circle cx="510.8474212419054" cy="660" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 12.313875 ms</title></circle>
+<text x="753" y="664" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">127.7</text>
+<text x="852" y="664" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">12.3</text>
+<text x="990" y="664" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996918879</text>
+<text x="1132" y="664" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">1.07e−05</text>
+<text x="44" y="691" fill="#202f42" font-size="13" font-weight="650" text-anchor="start">FIT</text>
+<text x="105" y="691" fill="#202f42" font-size="13" font-weight="400" text-anchor="start">Spectrum-matched sextic + cubic · 6</text>
+<line x1="560.3538086136098" y1="687" x2="506.89736588115056" y2="687" stroke="#b4c3d3" stroke-width="2"/>
+<circle cx="560.3538086136098" cy="687" r="4.5" fill="#3059a5" stroke="none" stroke-width="1"><title>First 124.91716699999999 ms</title></circle>
+<circle cx="506.89736588115056" cy="687" r="4" fill="#ffffff" stroke="#08746c" stroke-width="2"><title>Next 10.2355 ms</title></circle>
+<text x="753" y="691" fill="#3059a5" font-size="14" font-weight="400" text-anchor="end">124.9</text>
+<text x="852" y="691" fill="#08746c" font-size="14" font-weight="400" text-anchor="end">10.2</text>
+<text x="990" y="691" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">0.996919863</text>
+<text x="1132" y="691" fill="#202f42" font-size="14" font-weight="400" text-anchor="end">3.05e−06</text>
+</g></svg>

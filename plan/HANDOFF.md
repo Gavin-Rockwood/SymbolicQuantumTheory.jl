@@ -11,8 +11,42 @@ The [pulse example](../examples/pulse_coefficients.ipynb) separates
 fixed operators from scalar pulse integrals and evaluates polynomial
 envelopes. The [compiler example](../examples/compile_operators.ipynb)
 uses ordered systems and local matrices to build a reusable numerical
-operator in SQT. QD integration is pending. Next, compare repeated gate sequences under parameter drift
-and measure the cost of updating the predictions. Defer leakage.
+operator in SQT. A1–A3 now compile ordered scalar integrals for
+[smooth pulses](../examples/compiled_pulse_integrals.ipynb).
+A4 adds [interaction-picture dynamics](../examples/interaction_picture_iq.ipynb)
+and a graded Magnus recurrence with shared scalar histories.
+A5 adds [saved pulse recipes](../docs/guide/procedures.md#replay-a-pulse-calculation)
+and a [measured batch of 100 gates](../examples/transmon_x_gate.ipynb).
+Use the comparison with the same projected model to check the expansion.
+Use the full charge reference when selecting the model.
+B1 integrates [polynomial harmonics](../examples/polynomial_harmonics.ipynb)
+over arbitrary endpoints. It handles zero and cancelling frequencies
+and leaves unresolved frequencies held.
+B2 adds [Floquet–Magnus and micromotion](../docs/guide/floquet.md)
+through four Magnus terms. The [circular drive](../examples/floquet_magnus.ipynb)
+checks both endpoint phases and accumulated error across 100 cycles.
+B3 adds [van Vleck](../docs/guide/van-vleck.md) through second order
+in inverse frequency. Its [notebook](../examples/van_vleck.ipynb)
+compares reconstructed gates in both gauges at the same endpoints.
+B4 uses [driven Schrieffer–Wolff](../docs/examples/driven.md#predict-the-gate-in-the-lab-frame)
+for lab-frame gates. The [notebook](../examples/driven_sw_gate.ipynb)
+checks both endpoint transformations through fourth order.
+C1 adds the [Fer expansion](../docs/guide/fer.md) for a single held interval.
+The [notebook](../examples/fer.ipynb) checks the product order and gate
+error as the pulse amplitude changes.
+C2 adds [commutator-free propagation](../docs/guide/commutator-free.md).
+The [notebook](../examples/commutator_free.ipynb) reuses the compiled
+step on progressively finer grids and checks both orders against an exact gate.
+C3 adds [fixed and adaptive gate subdivision](../docs/guide/commutator-free.md#Let-the-grid-refine-itself).
+The [phase-jump example](../examples/gate_subdivision.ipynb) preserves
+the switching time and compares both methods with the exact gate.
+The [pulse workflow comparison](../docs/examples/transmon-x-gate.md#which-pulse-workflow-should-i-reuse)
+times nine methods across 100 amplitude updates. Four-level CF4 and
+four-level direct evolution passed both error targets. CF4 was faster
+for the batch. Caching small dense matrices at compilation and using a
+typed grid reduced cumulative CF4 allocations from 1.15 GB to 0.77 MB
+on 100 amplitudes. Check the same tradeoff on [sequences](quantum/qd_sequences.md).
+QD integration is pending. Defer leakage.
 
 **Mathematical background (paused).** The [core draft](core/algebra/presentations.md#a-group-its-operators-and-their-linear-combinations)
 separates a presented group, a representation and the induced operator

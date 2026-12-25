@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 683" width="1050" height="683" role="img" aria-label="Time and ideal X error">
+<title>Time and ideal X error</title><desc>Estimated for 100 gates: first gate + 99 × next pulse. IDs match the workflow measurements.</desc>
+<rect width="1050" height="683" rx="16" fill="#f4f7fa"/>
+<g font-family="system-ui,-apple-system,Segoe UI,sans-serif" style="font-variant-numeric:tabular-nums">
+
+<text x="32" y="40" fill="#202f42" font-size="25" font-weight="700" text-anchor="start">Time and ideal X error</text>
+<text x="32" y="66" fill="#4c6075" font-size="14" font-weight="400" text-anchor="start">Estimated for 100 gates: first gate + 99 × next pulse. IDs match the workflow measurements.</text>
+<rect x="20" y="87" width="1010" height="521" fill="#ffffff" rx="10"/>
+<text x="45" y="119" fill="#202f42" font-size="14" font-weight="650" text-anchor="start">Infidelity to ideal X (1 − F) (log scale)</text>
+<line x1="114" y1="489.0" x2="945" y2="489.0" stroke="#dbe3eb" stroke-width="1"/>
+<text x="102" y="493.0" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">1e−06</text>
+<line x1="114" y1="376.6666666666667" x2="945" y2="376.6666666666667" stroke="#dbe3eb" stroke-width="1"/>
+<text x="102" y="380.6666666666667" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.0001</text>
+<line x1="114" y1="264.33333333333337" x2="945" y2="264.33333333333337" stroke="#dbe3eb" stroke-width="1"/>
+<text x="102" y="268.33333333333337" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">0.01</text>
+<line x1="114" y1="152.0" x2="945" y2="152.0" stroke="#dbe3eb" stroke-width="1"/>
+<text x="102" y="156.0" fill="#202f42" font-size="12" font-weight="400" text-anchor="end">1</text>
+<line x1="126.0" y1="141" x2="126.0" y2="500" stroke="#dbe3eb" stroke-width="1"/>
+<text x="126.0" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">100</text>
+<line x1="327.75" y1="141" x2="327.75" y2="500" stroke="#dbe3eb" stroke-width="1"/>
+<text x="327.75" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">1e+03</text>
+<line x1="529.5" y1="141" x2="529.5" y2="500" stroke="#dbe3eb" stroke-width="1"/>
+<text x="529.5" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">1e+04</text>
+<line x1="731.25" y1="141" x2="731.25" y2="500" stroke="#dbe3eb" stroke-width="1"/>
+<text x="731.25" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">1e+05</text>
+<line x1="933.0" y1="141" x2="933.0" y2="500" stroke="#dbe3eb" stroke-width="1"/>
+<text x="933.0" y="574" fill="#202f42" font-size="12" font-weight="400" text-anchor="middle">1e+06</text>
+<text x="529.5" y="594" fill="#202f42" font-size="14" font-weight="650" text-anchor="middle">Estimated total time (ms, log scale)</text>
+<circle cx="350.8243671452277" cy="178.75128633650132" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C9 · Charge basis · 9 · 1.3e+03 ms · Infidelity to ideal X (1 − F) 0.334</title></circle>
+<circle cx="360.2823890328242" cy="292.44663446526386" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C13 · Charge basis · 13 · 1.45e+03 ms · Infidelity to ideal X (1 − F) 0.00316</title></circle>
+<circle cx="376.8004149640091" cy="293.0616410867111" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C17 · Charge basis · 17 · 1.75e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="392.21584597176064" cy="293.0617272554816" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C21 · Charge basis · 21 · 2.09e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="426.7969814888431" cy="293.06172604689164" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C29 · Charge basis · 29 · 3.1e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="564.395819019971" cy="293.0617248568576" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C51 · Charge basis · 51 · 1.49e+04 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="740.6316611967279" cy="293.06172490416793" r="3.8" fill="#324e83" stroke="none" stroke-width="1"><title>C101 · Charge basis · 101 · 1.11e+05 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="327.9442830057502" cy="293.26931654307543" r="3.8" fill="#457f96" stroke="none" stroke-width="1"><title>P3 · Projected charge · 3 · 1e+03 ms · Infidelity to ideal X (1 − F) 0.00305</title></circle>
+<circle cx="342.7144379865715" cy="293.0548984593994" r="3.8" fill="#457f96" stroke="none" stroke-width="1"><title>P4 · Projected charge · 4 · 1.19e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="360.6209685336914" cy="293.06167374194774" r="3.8" fill="#457f96" stroke="none" stroke-width="1"><title>P6 · Projected charge · 6 · 1.46e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="386.1473734718925" cy="293.06172237066016" r="3.8" fill="#457f96" stroke="none" stroke-width="1"><title>P8 · Projected charge · 8 · 1.95e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="413.73928967844523" cy="293.0617254972087" r="3.8" fill="#457f96" stroke="none" stroke-width="1"><title>P12 · Projected charge · 12 · 2.67e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="366.2653460736717" cy="204.25033534522896" r="3.8" fill="#97692b" stroke="none" stroke-width="1"><title>DL6 · Leading Duffing · 6 · 1.55e+03 ms · Infidelity to ideal X (1 − F) 0.117</title></circle>
+<circle cx="278.3691206603256" cy="466.63425620642926" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM2 · Matched Duffing · 2 · 569 ms · Infidelity to ideal X (1 − F) 2.5e−06</title></circle>
+<circle cx="322.4681728234914" cy="290.6278388708953" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM3 · Matched Duffing · 3 · 941 ms · Infidelity to ideal X (1 − F) 0.0034</title></circle>
+<circle cx="338.18388258358584" cy="290.3777432914725" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM4 · Matched Duffing · 4 · 1.13e+03 ms · Infidelity to ideal X (1 − F) 0.00344</title></circle>
+<circle cx="363.0711430031175" cy="290.37743611866085" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM6 · Matched Duffing · 6 · 1.5e+03 ms · Infidelity to ideal X (1 − F) 0.00344</title></circle>
+<circle cx="404.76238087017697" cy="290.37743619156026" r="3.8" fill="#b14b3b" stroke="none" stroke-width="1"><title>DM8 · Matched Duffing · 8 · 2.41e+03 ms · Infidelity to ideal X (1 − F) 0.00344</title></circle>
+<circle cx="161.87286186635325" cy="290.34280151500616" r="3.8" fill="#7562ab" stroke="none" stroke-width="1"><title>FM1 · Floquet–Magnus 1 · 6 · 151 ms · Infidelity to ideal X (1 − F) 0.00344</title></circle>
+<circle cx="161.61343227877364" cy="293.013891509607" r="3.8" fill="#7562ab" stroke="none" stroke-width="1"><title>FM2 · Floquet–Magnus 2 · 6 · 150 ms · Infidelity to ideal X (1 − F) 0.00309</title></circle>
+<circle cx="363.72601011657446" cy="161.89086541545436" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T2-6 · Cosine order 2 · 6 · 1.51e+03 ms · Infidelity to ideal X (1 − F) 0.667</title></circle>
+<circle cx="397.45354522869405" cy="161.89086541563523" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T2-10 · Cosine order 2 · 10 · 2.22e+03 ms · Infidelity to ideal X (1 − F) 0.667</title></circle>
+<circle cx="424.30084334848175" cy="161.8908654158152" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T2-14 · Cosine order 2 · 14 · 3.01e+03 ms · Infidelity to ideal X (1 − F) 0.667</title></circle>
+<circle cx="443.46837608505456" cy="161.89086541597175" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T2-18 · Cosine order 2 · 18 · 3.75e+03 ms · Infidelity to ideal X (1 − F) 0.667</title></circle>
+<circle cx="358.5672114464774" cy="215.26060344677273" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T4-6 · Cosine order 4 · 6 · 1.42e+03 ms · Infidelity to ideal X (1 − F) 0.0748</title></circle>
+<circle cx="399.0295804436661" cy="213.220101184189" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T4-10 · Cosine order 4 · 10 · 2.26e+03 ms · Infidelity to ideal X (1 − F) 0.0813</title></circle>
+<circle cx="421.9039110019741" cy="213.1451514843003" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T4-14 · Cosine order 4 · 14 · 2.93e+03 ms · Infidelity to ideal X (1 − F) 0.0815</title></circle>
+<circle cx="462.283743690315" cy="213.0032333396457" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T4-18 · Cosine order 4 · 18 · 4.64e+03 ms · Infidelity to ideal X (1 − F) 0.082</title></circle>
+<circle cx="359.86821855094263" cy="278.7056176983093" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T6-6 · Cosine order 6 · 6 · 1.44e+03 ms · Infidelity to ideal X (1 − F) 0.00555</title></circle>
+<circle cx="399.72136722164356" cy="283.30129516734155" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T6-10 · Cosine order 6 · 10 · 2.27e+03 ms · Infidelity to ideal X (1 − F) 0.0046</title></circle>
+<circle cx="424.7982141756051" cy="283.33906159671665" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T6-14 · Cosine order 6 · 14 · 3.03e+03 ms · Infidelity to ideal X (1 − F) 0.00459</title></circle>
+<circle cx="444.88246326686743" cy="283.3395037544169" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T6-18 · Cosine order 6 · 18 · 3.81e+03 ms · Infidelity to ideal X (1 − F) 0.00459</title></circle>
+<circle cx="359.27376949222173" cy="287.3942299928581" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T8-6 · Cosine order 8 · 6 · 1.43e+03 ms · Infidelity to ideal X (1 − F) 0.00389</title></circle>
+<circle cx="400.2454206425434" cy="293.3068589572666" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T8-10 · Cosine order 8 · 10 · 2.29e+03 ms · Infidelity to ideal X (1 − F) 0.00305</title></circle>
+<circle cx="424.5115671124809" cy="293.37180549927405" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T8-14 · Cosine order 8 · 14 · 3.02e+03 ms · Infidelity to ideal X (1 − F) 0.00304</title></circle>
+<circle cx="444.55805173554944" cy="293.37332081937336" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T8-18 · Cosine order 8 · 18 · 3.79e+03 ms · Infidelity to ideal X (1 − F) 0.00304</title></circle>
+<circle cx="360.9026517445141" cy="287.14303048565614" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T10-6 · Cosine order 10 · 6 · 1.46e+03 ms · Infidelity to ideal X (1 − F) 0.00393</title></circle>
+<circle cx="399.560975875204" cy="293.0026351797085" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T10-10 · Cosine order 10 · 10 · 2.27e+03 ms · Infidelity to ideal X (1 − F) 0.00309</title></circle>
+<circle cx="424.34815570121435" cy="293.0654371804078" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T10-14 · Cosine order 10 · 14 · 3.01e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="445.6432186541082" cy="293.06679181094614" r="3.8" fill="#4c794a" stroke="none" stroke-width="1"><title>T10-18 · Cosine order 10 · 18 · 3.84e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="358.36740262336554" cy="204.25033534522737" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW10 · SW (1, 0) · 6 · 1.42e+03 ms · Infidelity to ideal X (1 − F) 0.117</title></circle>
+<circle cx="356.45473057006" cy="263.1987997220898" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW20 · SW (2, 0) · 6 · 1.39e+03 ms · Infidelity to ideal X (1 − F) 0.0105</title></circle>
+<circle cx="354.48589841427395" cy="267.8228073226595" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW21 · SW (2, 1) · 6 · 1.36e+03 ms · Infidelity to ideal X (1 − F) 0.00867</title></circle>
+<circle cx="354.3578794353941" cy="268.0882555280398" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW22 · SW (2, 2) · 6 · 1.35e+03 ms · Infidelity to ideal X (1 − F) 0.00857</title></circle>
+<circle cx="353.61181374089585" cy="287.63153953393135" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW33 · SW (3, 3) · 6 · 1.34e+03 ms · Infidelity to ideal X (1 − F) 0.00385</title></circle>
+<circle cx="354.28857554695617" cy="291.8584753565127" r="3.8" fill="#993e75" stroke="none" stroke-width="1"><title>SW44 · SW (4, 4) · 6 · 1.35e+03 ms · Infidelity to ideal X (1 − F) 0.00324</title></circle>
+<circle cx="353.8350586993114" cy="293.05085958474706" r="3.8" fill="#a65b38" stroke="none" stroke-width="1"><title>SW-M44 · Matched SW 4/4 · 6 · 1.35e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="339.09453647110826" cy="293.0586494856192" r="3.8" fill="#685942" stroke="none" stroke-width="1"><title>FIT · Spectrum-matched sextic + cubic · 6 · 1.14e+03 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="276.74291805350265" cy="466.634256275716" r="5.5" fill="#457f96" stroke="none" stroke-width="1"><title>P2 · Projected charge · 2 · 559 ms · Infidelity to ideal X (1 − F) 2.5e−06</title></circle>
+<circle cx="276.74291805350265" cy="466.634256275716" r="8" fill="none" stroke="#457f96" stroke-width="1.6"><title>P2 · Projected charge · 2 · 559 ms · Infidelity to ideal X (1 − F) 2.5e−06</title></circle>
+<circle cx="160.43207056038895" cy="293.0879948637822" r="5.5" fill="#7562ab" stroke="none" stroke-width="1"><title>FM3 · Floquet–Magnus 3 · 6 · 148 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="160.43207056038895" cy="293.0879948637822" r="8" fill="none" stroke="#7562ab" stroke-width="1.6"><title>FM3 · Floquet–Magnus 3 · 6 · 148 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="167.30625291447035" cy="293.09115851539104" r="5.5" fill="#7562ab" stroke="none" stroke-width="1"><title>FM4 · Floquet–Magnus 4 · 6 · 160 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<circle cx="167.30625291447035" cy="293.09115851539104" r="8" fill="none" stroke="#7562ab" stroke-width="1.6"><title>FM4 · Floquet–Magnus 4 · 6 · 160 ms · Infidelity to ideal X (1 − F) 0.00308</title></circle>
+<line x1="160.43207056038895" y1="293.0879948637822" x2="171.43207056038895" y2="278.0879948637822" stroke="#899aab" stroke-width="1"/>
+<text x="172.43207056038895" y="281.0879948637822" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">FM3</text>
+<line x1="276.74291805350265" y1="466.634256275716" x2="287.74291805350265" y2="451.634256275716" stroke="#899aab" stroke-width="1"/>
+<text x="288.74291805350265" y="454.634256275716" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">P2</text>
+<line x1="167.30625291447035" y1="293.09115851539104" x2="155.30625291447035" y2="278.09115851539104" stroke="#899aab" stroke-width="1"/>
+<text x="125.30625291447035" y="281.09115851539104" fill="#202f42" font-size="12" font-weight="700" text-anchor="start">FM4</text>
+<circle cx="40" cy="633" r="4" fill="#324e83" stroke="none" stroke-width="1"><title></title></circle>
+<text x="49" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Charge basis</text>
+<circle cx="145.0" cy="633" r="4" fill="#457f96" stroke="none" stroke-width="1"><title></title></circle>
+<text x="154.0" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Projected charge</text>
+<circle cx="276.0" cy="633" r="4" fill="#97692b" stroke="none" stroke-width="1"><title></title></circle>
+<text x="285.0" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Leading Duffing</text>
+<circle cx="400.5" cy="633" r="4" fill="#b14b3b" stroke="none" stroke-width="1"><title></title></circle>
+<text x="409.5" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Matched Duffing</text>
+<circle cx="525.0" cy="633" r="4" fill="#7562ab" stroke="none" stroke-width="1"><title></title></circle>
+<text x="534.0" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Floquet–Magnus</text>
+<circle cx="643.0" cy="633" r="4" fill="#4c794a" stroke="none" stroke-width="1"><title></title></circle>
+<text x="652.0" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Cosine Taylor</text>
+<circle cx="754.5" cy="633" r="4" fill="#993e75" stroke="none" stroke-width="1"><title></title></circle>
+<text x="763.5" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Schrieffer–Wolff</text>
+<circle cx="885.5" cy="633" r="4" fill="#a65b38" stroke="none" stroke-width="1"><title></title></circle>
+<text x="894.5" y="637" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Matched SW</text>
+<circle cx="40" cy="657" r="4" fill="#685942" stroke="none" stroke-width="1"><title></title></circle>
+<text x="49" y="661" fill="#202f42" font-size="12" font-weight="400" text-anchor="start">Fitted higher-order</text>
+<circle cx="190.5" cy="657" r="6" fill="none" stroke="#202f42" stroke-width="1.4"><title></title></circle>
+<text x="201.5" y="661" fill="#202f42" font-size="12" font-weight="650" text-anchor="start">Nondominated</text>
+</g></svg>
