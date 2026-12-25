@@ -112,7 +112,7 @@ function collect_quantum_sum(expr, terms, relations, check; kets_only=false, spe
     end
     isempty(matches) && return nothing
     if spent !== nothing
-        args = collect(expr.arguments)
+        args = collect(CanonicalExpr, expr.arguments)
         removed = BitSet()
         first_indices = BitSet()
         for (first_index, index) in matches
@@ -124,7 +124,8 @@ function collect_quantum_sum(expr, terms, relations, check; kets_only=false, spe
             weight = first(acc.entries[acc.positions[body]])
             args[first_index] = collected_quantum_term(weight, body, relations, kets_only)
         end
-        candidate = foldl(+, (arg for (i, arg) in pairs(args) if !(i in removed)))
+        candidate = ordered_sum(CanonicalExpr[arg for (i, arg) in pairs(args) if !(i in removed)],
+                                expr.algebra)
         if check(expr, candidate, relations)
             spent[] += length(matches) - 1
             return candidate
@@ -137,8 +138,7 @@ function collect_quantum_sum(expr, terms, relations, check; kets_only=false, spe
         weight = add_weights(left, right)
         weight === nothing && continue
         combined = collected_quantum_term(weight, body, relations, kets_only)
-        args = Base.setindex(expr.arguments, combined, first_index)
-        candidate = foldl(+, (args[1:index-1]..., args[index+1:end]...))
+        candidate = edited_quantum_sum(expr, combined, first_index, index)
         check(expr, candidate, relations) && return candidate
     end
     return nothing

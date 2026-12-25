@@ -1,0 +1,38 @@
+format: "sqt-procedure"
+version: 2
+name: "multimode"
+bindings:
+  - "Ts"
+  - "Bs"
+  - "nzpfs"
+  - "ϕzpfs"
+  - "collect_terms"
+  - "facts"
+steps:
+  - let: "rules"
+    value: "Dict()"
+  - for: "i"
+    in: "eachindex(Ts, Bs, nzpfs, ϕzpfs)"
+    body:
+      - set: "rules"
+        key: "(Ts[i]).Nc"
+        value: "im * nzpfs[i] * (((Bs[i]).a)' - (Bs[i]).a)"
+      - set: "rules"
+        key: "(Ts[i]).Jp"
+        value: "cos(ϕzpfs[i] * (((Bs[i]).a)' + (Bs[i]).a))"
+  - step: "substitute"
+    args:
+      - "rules"
+  - for: "i"
+    in: "eachindex(Ts)"
+    body:
+      - step: "power_series"
+        kwargs:
+          at: "rules[(Ts[i]).Jp]"
+          order: "4"
+  - if: "collect_terms"
+    then:
+      - step: "expand"
+      - step: "simplify"
+        args:
+          - "facts"

@@ -83,6 +83,20 @@ end
     @test quantum_role(joint_zero) === :operator
     @test domain(joint_zero) == codomain(joint_zero) == Set((H, other.space))
 
+    @testset "Large flat ordered sums" begin
+        sqt = SymbolicQuantumTheory
+        local_terms = [i * A for i in 1:48]
+        remote_terms = [i * other.C for i in 1:40]
+        local_sum = sqt.quantum_rebuild(+, local_terms)
+        remote_sum = sqt.quantum_rebuild(+, remote_terms)
+        grouped = sqt.ordered_sum((local_sum, remote_sum), nothing)
+        reordered = sqt.ordered_sum((remote_sum, local_sum), nothing)
+        @test terms(grouped) == vcat(local_terms, remote_terms)
+        @test grouped == reordered
+        @test hash(grouped) == hash(reordered)
+        @test grouped != sqt.quantum_rebuild(+, vcat(reverse(local_terms), remote_terms))
+    end
+
     @testset "Shared weights preserve ordered products" begin
         g = s / (s + t)
         half = 1 // 2
@@ -114,6 +128,20 @@ end
         @test collect_like_coefficients(expand(product), facts) == expected
         @test expand(expected) == expand(product)
         @test_throws ArgumentError expand(product; group_coefficients=true, max_terms=3)
+    end
+
+    @testset "Opposite weights with signed rational numerators" begin
+        @variables u v
+        # The negative sign is distributed into the numerator, including its quotient.
+        positive = (2s*t / u + 2s*t) / v
+        negative = ((-2s*t) / u - (2 // 1)*s*t) / v
+        distinct = (2s*t / u - 2s*t) / v
+        interleaved = positive * A * B + distinct * C + negative * B * A
+        @test collect_like_coefficients(interleaved) == positive * (A * B - B * A) + distinct * C
+        @test collect_like_coefficients(distinct * C + negative * B * A + positive * A * B) ==
+              distinct * C + negative * (B * A - A * B)
+        @test expand(interleaved * D; group_coefficients=true) ==
+              positive * (A * B * D - B * A * D) + distinct * C * D
     end
 end
 

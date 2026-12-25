@@ -30,7 +30,7 @@ const StoredProcedure = Union{QuantumProcedure,AlgebraProcedure}
 function (procedure::AlgebraProcedure)(input::QExpr, algebras...)
     names = procedure.parameters
     length(algebras) == length(names) ||
-        throw(ArgumentError("expected $(length(names)) algebra arguments after the expression, got $(length(algebras))"))
+        throw(ArgumentError("call procedure(H, $(join(names, ", "))); expected $(length(names)) algebra arguments after H, got $(length(algebras))"))
     for (name, algebra) in zip(names, algebras)
         algebra isa QAlgebra || throw(ArgumentError("expected a QAlgebra instance for $name"))
     end
@@ -98,33 +98,74 @@ function procedure_step_call(entry)
     return call
 end
 
-function procedure_block(body, tree)
-    # Each let binding sees the previous bindings, including when the caller
-    # has a local with the same name. Step arguments are captured in order.
-    algebras = gensym(:algebras)
-    bindings = Expr(:block, :($algebras = (;)))
-    steps = Expr(:tuple)
-    for entry in body.args
-        entry isa LineNumberNode && continue
-        if Meta.isexpr(entry, :(=))
-            lhs = first(entry.args)
-            names = Meta.isexpr(lhs, :tuple) ? lhs.args : (lhs,)
+emit_procedure_step!(steps, step) = push!(steps, snapshot_step(step))
+
+function finish_procedure(steps, algebras, tree)
+    if isempty(steps)
+        name = length(tree.args) == 4 ? first(procedure_signature(tree.args[3])) : nothing
+        label = name === nothing ? "@procedure" : "@procedure $name"
+        throw(ArgumentError("$label emitted no @step statements"))
+    end
+    return QuantumProcedure(Tuple(steps), algebras, tree)
+end
+
+include("control_flow.jl")
+
+function procedure_lower_scope(body, result, steps, algebras, exports, record_names=nothing)
+    bindings = Expr(:block)
+    emit = GlobalRef(@__MODULE__, :emit_procedure_step!)
+    record = GlobalRef(@__MODULE__, :procedure_algebra)
+    for entry in procedure_scope_entries(body)
+        action = procedure_statement(entry)
+        if action === :assign
             push!(bindings.args, entry)
-            for name in names
-                name isa Symbol || throw(ArgumentError("assign to local names inside @procedure"))
-                all(==('_'), string(name)) && continue
-                record = GlobalRef(@__MODULE__, :procedure_algebra)
-                push!(bindings.args, :($algebras = $record($algebras, $(QuoteNode(name)), $name)))
+            for name in procedure_assignment_names(first(entry.args))
+                (record_names === nothing || name in record_names) || continue
+                capture = :($algebras[] = $record($algebras[], $(QuoteNode(name)), $name))
+                push!(bindings.args, Expr(:(=), gensym(:capture), capture))
             end
+        elseif action === :set || action === :step
+            value = action === :set ? entry : :($emit($steps, $(procedure_step_call(entry))))
+            push!(bindings.args, Expr(:(=), gensym(:statement), value))
         else
-            step = gensym(:step)
-            push!(bindings.args, Expr(:(=), step, procedure_step_call(entry)))
-            push!(steps.args, step)
+            names = exports[entry]
+            record_here = record_names === nothing ? names : intersect(names, record_names)
+            tuple = Expr(:tuple, names...)
+            value = if action === :branch
+                yes = procedure_lower_scope(entry.args[2], tuple, steps, algebras, exports, record_here)
+                no = length(entry.args) == 3 ?
+                    procedure_lower_scope(entry.args[3], tuple, steps, algebras, exports, record_here) : tuple
+                Expr(:if, procedure_condition(entry), yes, no)
+            else
+                state = gensym(:loop_state)
+                header, loop_body = entry.args
+                iteration = procedure_lower_scope(loop_body, tuple, steps, algebras, exports, record_here)
+                locals = isempty(names) ? Expr(:block) : Expr(:block, Expr(:(=), tuple, state))
+                update = Expr(:let, locals, Expr(:block, Expr(:(=), state, iteration)))
+                loop = Expr(:for, header, Expr(:block, update))
+                Expr(:let, Expr(:(=), state, tuple), Expr(:block, loop, state))
+            end
+            lhs = isempty(names) ? gensym(:statement) : tuple
+            push!(bindings.args, Expr(:(=), lhs, value))
         end
     end
-    isempty(steps.args) && throw(ArgumentError("@procedure needs at least one @step"))
-    call = Expr(:call, GlobalRef(@__MODULE__, :QuantumProcedure), steps, algebras, QuoteNode(tree))
-    return Expr(:let, bindings, Expr(:block, call))
+    return Expr(:let, bindings, Expr(:block, result))
+end
+
+function procedure_block(body, tree, parameters=())
+    # Sequential let bindings preserve the caller value in the RHS of
+    # a same-name assignment. Control statements return the bindings
+    # that remain visible at the next statement.
+    exports = IdDict{Expr,Vector{Symbol}}()
+    validate_procedure_body(body, parameters; exports)
+    algebras, steps = gensym(:algebras), gensym(:steps)
+    constructor = GlobalRef(@__MODULE__, :finish_procedure)
+    result = :($constructor($steps, $algebras[], $(QuoteNode(tree))))
+    statements = procedure_lower_scope(body, result, steps, algebras, exports)
+    step_type = GlobalRef(@__MODULE__, :ProcedureStep)
+    bindings = Expr(:block, :($algebras = $(GlobalRef(Core, :Ref)){$(GlobalRef(Core, :NamedTuple))}((;))),
+                    :($steps = $step_type[]))
+    return Expr(:let, bindings, Expr(:block, statements))
 end
 
 procedure_identifier(name) =
@@ -175,6 +216,10 @@ anonymous input. The named form also binds the returned callable.
 Assignments between steps stay local. Algebra instances such as
 `b = Boson(:b)` are available after a call as `history.algebras.b`.
 
+`for` and `if` build the sequence of steps before it runs. A loop can fill
+a local `Dict()` for one substitution or emit a separate step per iteration.
+Step arguments that are dictionaries are copied when the step is emitted.
+
 ```julia
 @variables EC EJ ω
 f = sqrt(8EC * EJ) - EC
@@ -204,7 +249,7 @@ macro procedure(args...)
         throw(ArgumentError("expected @procedure [name] begin ... end"))
     name, parameters = length(args) == 1 ? (nothing, ()) : procedure_signature(first(args))
     tree = procedure_syntax(Expr(:macrocall, Symbol("@procedure"), nothing, args...))
-    call = procedure_block(last(args), tree)
+    call = procedure_block(last(args), tree, parameters)
     if !isempty(parameters)
         factory = Expr(:->, Expr(:tuple, parameters...), call)
         call = Expr(:call, GlobalRef(@__MODULE__, :AlgebraProcedure),

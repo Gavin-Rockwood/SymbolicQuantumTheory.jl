@@ -33,13 +33,16 @@ function same_simplification_state(a, b)
     a === b && return true
     a.algebra === b.algebra && a.method === b.method && length(a.arguments) == length(b.arguments) ||
         return false
-    return all(zip(a.arguments, b.arguments)) do (left, right)
+    for index in 1:length(a.arguments)
+        left, right = a.arguments[index], b.arguments[index]
         if left isa CanonicalExpr && right isa CanonicalExpr
-            return same_simplification_state(left, right)
+            same_simplification_state(left, right) || return false
+        elseif left !== right
+            (left isa Number && right isa Number && typeof(left) === typeof(right) &&
+             isequal(left, right)) || return false
         end
-        return left === right ||
-               (left isa Number && right isa Number && typeof(left) === typeof(right) && isequal(left, right))
     end
+    return true
 end
 
 function remember_simplification_edit!(visits, before, after, rule)

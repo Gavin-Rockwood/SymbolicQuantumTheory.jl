@@ -149,11 +149,11 @@ function early_zero_joint_ket(expr, result)
 end
 
 function joint_collect_sum(expr, relations, cache; spent=nothing)
-    terms = map(term -> quantum_ket_coefficient(term, relations), expr.arguments)
+    arguments = expr.arguments
+    terms = [quantum_ket_coefficient(arguments[i], relations) for i in 1:length(arguments)]
     for (index, (coefficient, _)) in pairs(terms)
         iszero(coefficient) || continue
-        arguments = expr.arguments
-        candidate = foldl(+, (arguments[1:index-1]..., arguments[index+1:end]...))
+        candidate = edited_quantum_sum(expr, arguments[index], index, index)
         checked_joint_replacement(expr, candidate, relations, cache) && return candidate
     end
     check = (before, after, rels) -> checked_joint_replacement(before, after, rels, cache)
@@ -161,9 +161,9 @@ function joint_collect_sum(expr, relations, cache; spent=nothing)
     collected === nothing || return collected
     for (index, (coefficient, term)) in pairs(terms)
         term.method === (+) || continue
-        expanded = map(summand -> coefficient * summand, term.arguments)
-        args = expr.arguments
-        candidate = foldl(+, (args[1:index-1]..., expanded..., args[index+1:end]...))
+        expanded = ordered_sum(CanonicalExpr[coefficient * summand for summand in term.arguments],
+                               term.algebra)
+        candidate = edited_quantum_sum(expr, expanded, index)
         checked_joint_replacement(expr, candidate, relations, cache) && return candidate
     end
     return nothing

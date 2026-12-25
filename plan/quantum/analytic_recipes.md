@@ -31,6 +31,11 @@ describe future uses. Changes to QuantumDevices (QD) are out of scope.
 
 ## Write the calculation as a procedure
 
+For several modes, use [procedure control flow](procedure_control_flow.md)
+to build one substitution dictionary, then repeat the per-mode expansion.
+The [multimode recipe](../../examples/multimode_procedure.yaml) saves
+both loops and the optional final simplification.
+
 Use [`@procedure`](../../src/quantum/procedures/procedures.jl) to define a
 callable sequence of transformations. In the
 notebook, `to_boson` already contains the three cosines we want to expand.

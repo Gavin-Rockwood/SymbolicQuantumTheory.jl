@@ -34,7 +34,7 @@ function total_operator_syntax(expr, relations)
         return contraction_number(value)
     end
     return expr.method in ((+), (-), (*)) &&
-           all(term -> total_operator_syntax(term, relations), expr.arguments)
+           canonical_arguments_all(term -> total_operator_syntax(term, relations), expr.arguments)
 end
 
 # Prove full domains from leaves. An adjoint needs boundedness as well as
@@ -62,7 +62,7 @@ function total_quantum_path_syntax(expr::CanonicalExpr, relations, bounded::Bool
         return total_quantum_path_syntax(only(expr.arguments), relations, true)
     end
     return method in ((+), (-), (*)) &&
-           all(term -> total_quantum_path_syntax(term, relations, bounded), expr.arguments)
+           canonical_arguments_all(term -> total_quantum_path_syntax(term, relations, bounded), expr.arguments)
 end
 
 function declared_formal_expansion_word(expr, scope, relations; allow_scalar_guards=false, formal=nothing)
@@ -84,8 +84,8 @@ function declared_formal_expansion_word(expr, scope, relations; allow_scalar_gua
         return total_quantum_path_syntax(expr, relations, true)
     end
     (method in ((+), (*), (-)) || is_operator_function(method)) || return false
-    all(term -> declared_formal_expansion_word(term, scope, relations; allow_scalar_guards, formal),
-        expr.arguments) && return true
+    canonical_arguments_all(term -> declared_formal_expansion_word(term, scope, relations; allow_scalar_guards, formal),
+                            expr.arguments) && return true
     # A composite declaration certifies that exact word, including its
     # pairing and system, even if one of its factors has no standalone rule.
     any(algebra -> declared_symbolic_operator(expr, algebra), quantum_bindings(scope)) || return false
@@ -94,10 +94,20 @@ function declared_formal_expansion_word(expr, scope, relations; allow_scalar_gua
 end
 
 function formal_operator_conditions(expr, relations)
+    expr.method === identity && return domain_conditions(only(expr.arguments), relations)
+    return Tuple(append_formal_operator_conditions!(Assumption[], expr, relations))
+end
+
+function append_formal_operator_conditions!(conditions, expr, relations)
     if expr.method === identity
-        return domain_conditions(only(expr.arguments), relations)
+        append!(conditions, domain_conditions(only(expr.arguments), relations))
+    else
+        arguments = expr.arguments
+        for i in 1:length(arguments)
+            append_formal_operator_conditions!(conditions, getfield(arguments, i), relations)
+        end
     end
-    return Tuple(Iterators.flatten(formal_operator_conditions(term, relations) for term in expr.arguments))
+    return conditions
 end
 
 function formal_operator_endomorphism(expr, scope, relations)
@@ -118,7 +128,7 @@ end
 function contains_operator_adjoint_syntax(expr)
     expr.method === identity && return false
     return (expr.method === adjoint && named_formal_operator_word(only(expr.arguments))) ||
-        any(contains_operator_adjoint_syntax, expr.arguments)
+        canonical_arguments_any(contains_operator_adjoint_syntax, expr.arguments)
 end
 
 function checked_expansion(before, after, relations)

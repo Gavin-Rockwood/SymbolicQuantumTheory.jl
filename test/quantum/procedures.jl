@@ -304,3 +304,137 @@ end
         @test_throws ArgumentError invalid(H)
     end
 end
+
+module ProcedureModeFixture
+using SymbolicQuantumTheory
+
+@algebra ModeCharge begin
+    @operator Nc
+    @operator S :unitary
+    @derived Jp = (S + S') * (1//2)
+end
+@algebra ModeBoson begin
+    @operator a
+end
+end
+
+@testset "Native procedure control flow" begin
+    fixture = ProcedureModeFixture
+    Ts = [fixture.ModeCharge(name) for name in (:q1, :q2, :c)]
+    Bs = [fixture.ModeBoson(name) for name in (:q1, :q2, :c)]
+    amplitude = [1//3, 1//4, 1//5]
+    H = sum(4 * q.Nc^2 - 3 * q.Jp for q in Ts) + Ts[1].Nc * Ts[3].Nc + Ts[2].Nc * Ts[3].Nc
+    reference = Dict()
+    for (q, b, x) in zip(Ts, Bs, amplitude)
+        reference[q.Nc] = im*x*(b.a' - b.a)
+        reference[q.Jp] = cos(x*(b.a' + b.a))
+    end
+    @procedure to_boson begin
+        to_boson = Dict()
+        for i in eachindex(Ts, Bs, amplitude)
+            q, b, x = Ts[i], Bs[i], amplitude[i]
+            to_boson[q.Nc] = im*x*(b.a' - b.a)
+            to_boson[q.Jp] = cos(x*(b.a' + b.a))
+        end
+        @step substitute to_boson
+    end
+    result, history = to_boson(H)
+    @test result == substitute(H, reference)
+    @test only(only(history.steps).args) == reference
+    @test isempty(history.algebras)
+
+    calls = Ref(0)
+    check(x) = (calls[] += 1; x)
+    for mode in (1, 2, 3)
+        recipe = @procedure begin
+            b = Bs[1]
+            for i in 1:3
+                if check(i == mode)
+                    target = Ts[i].Nc
+                    @step substitute target => b.a
+                elseif i == 1
+                    @step simplify
+                else
+                    @step expand
+                end
+            end
+            if mode == 1
+                keep = Bs[2]
+            else
+                keep = Bs[3]
+            end
+            @step substitute Ts[1].Jp => keep.a
+        end
+        _, hist = recipe(Ts[mode].Nc)
+        operations = [i == mode ? substitute : i == 1 ? simplify : expand for i in 1:3]
+        @test map(step -> step.operation, hist.steps) == [operations..., substitute]
+        @test hist.algebras === (b=Bs[1], keep=Bs[mode == 1 ? 2 : 3])
+        recipe(Ts[mode].Nc)
+        @test calls[] == 3mode
+    end
+
+    @procedure snapshot_rules begin
+        rules = Dict()
+        for i in 1:2
+            rules[Ts[1].Nc] = Bs[i].a
+            @step substitute rules
+        end
+    end
+    _, history = snapshot_rules(Ts[1].Nc)
+    @test [only(step.args)[Ts[1].Nc] for step in history.steps] == [Bs[1].a, Bs[2].a]
+
+    @procedure counter begin
+        total = 0
+        for i in 1:3
+            total = total + i
+        end
+        @step substitute Ts[1].Nc => total * Bs[1].a
+    end
+    @test first(counter(Ts[1].Nc)) == 6 * Bs[1].a
+
+    @test_throws ArgumentError @procedure empty_recipe begin
+        for idx in 1:0
+            @step expand
+        end
+    end
+
+    rejected = (
+        :(@procedure begin
+            for i in 1:3
+                temporary = Ts[i]
+            end
+            @step substitute temporary.Nc => Bs[1].a
+        end),
+        :(@procedure begin
+            if true
+                temporary = Ts[1]
+            end
+            @step substitute temporary.Nc => Bs[1].a
+        end),
+        :(@procedure begin
+            rules = Dict()
+            for i in 1:2
+                rules[i] = i
+                rules = reference
+            end
+            @step expand
+        end),
+    )
+    for expression in rejected
+        @test_throws ArgumentError macroexpand(@__MODULE__, expression)
+    end
+
+    line = LineNumberNode(@__LINE__, Symbol(@__FILE__))
+    steps = Expr(:block, Expr(:macrocall, Symbol("@step"), line, :expand))
+    @testset "Malformed branch syntax" begin
+        for branch in (
+            Expr(:if, true, only(steps.args)),
+            Expr(:if, true, steps, false),
+            Expr(:if, true, steps, Expr(:elseif, Expr(:block, line), steps)),
+            Expr(:if, true, steps, Expr(:elseif, Expr(:block, line, false, true), steps)),
+        )
+            declaration = Expr(:macrocall, Symbol("@procedure"), line, Expr(:block, branch))
+            @test_throws ArgumentError macroexpand(@__MODULE__, declaration)
+        end
+    end
+end

@@ -12,11 +12,11 @@ struct QExpr{F<:QuantumFormalism}
     algebra::Union{Nothing,QuantumAlgebraContext}
     _metadata::Any
 
-    function QExpr{F}(method::Function, arguments::Tuple,
-                      algebra::Union{Nothing,QuantumAlgebraContext}=nothing) where {F<:QuantumFormalism}
+    Base.@nospecializeinfer function QExpr{F}(method::Function, @nospecialize(arguments::Tuple),
+                     algebra::Union{Nothing,QuantumAlgebraContext}=nothing) where {F<:QuantumFormalism}
         check_defining_data(method)
-        check_defining_data(arguments)
         for argument in arguments
+            check_defining_data(argument)
             argument isa QExpr || continue
             algebra = merge_quantum_algebra(algebra, argument.algebra)
         end

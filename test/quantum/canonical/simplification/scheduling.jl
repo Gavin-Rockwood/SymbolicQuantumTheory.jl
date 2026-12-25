@@ -84,6 +84,20 @@ function scheduling_cases()
         end
     end
 
+    @testset "Large sum keeps the position of an expanded child" begin
+        @algebra LargeSumProbe begin
+            @operator A B C
+        end
+        (; A, B, C) = LargeSumProbe
+        summands = [QExpr(n) * C for n in 1:96]
+        parent = SQT.ordered_sum(summands, LargeSumProbe)
+        rebuilt = SQT.rebuild_ordering_correction(parent, A + B, 43, true)
+        @test length(rebuilt.arguments) == 97
+        @test rebuilt.arguments[43:44] === (A, B)
+        @test rebuilt.arguments[1:42] === parent.arguments[1:42]
+        @test rebuilt.arguments[45:end] === parent.arguments[44:end]
+    end
+
     @testset "A held function preserves an enclosing restriction" begin
         @algebra RestrictedProbe begin
             @operator A

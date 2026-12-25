@@ -149,6 +149,67 @@ simplify(substitute(H_eff2, history2), facts)
 
 `load_procedure(tree; bindings)` also works in memory. The loader interprets a restricted set of expressions without `eval` or a search through module globals. It accepts arithmetic, operator adjoints, tuples, dictionaries and named calls. It rejects comprehensions, arbitrary macro calls and computed function calls. Only supply trusted bindings. A saved step can invoke a function you provide by name.
 
+## Loop over several modes
+
+Take two transmons and a coupler. Give all three the same energies to keep the example short. Their operator labels still distinguish the modes. We can prepare a charge and a cosine substitution for each mode using one loop.
+
+```@example guide-procedures
+@algebra ChargeMode begin
+    @operator Nc :hermitian
+    @operator S :unitary
+    @derived Jp = (S + S') / 2
+end
+
+Ts = [ChargeMode(:left), ChargeMode(:right), ChargeMode(:coupler)]
+Bs = [Boson(:b1), Boson(:b2), Boson(:bc)]
+ϕzpfs = fill((2EC / EJ)^(1//4), length(Ts))
+nzpfs = [1 / (2ϕ) for ϕ in ϕzpfs]
+H3 = sum(4EC * q.Nc^2 - EJ * q.Jp for q in Ts)
+collect_terms = true;
+```
+
+The first loop builds six rules for **one simultaneous substitution**. The second loop adds **three successive Taylor expansions**. Each step remembers the cosine at its own index. Inspect the three recorded targets below.
+
+```@example guide-procedures
+@procedure multimode begin
+    rules = Dict()
+    for i in eachindex(Ts, Bs, nzpfs, ϕzpfs)
+        rules[Ts[i].Nc] = im * nzpfs[i] * (Bs[i].a' - Bs[i].a)
+        rules[Ts[i].Jp] = cos(ϕzpfs[i] * (Bs[i].a' + Bs[i].a))
+    end
+    @step substitute rules
+
+    for i in eachindex(Ts)
+        @step power_series at=rules[Ts[i].Jp] order=4
+    end
+    if collect_terms
+        @step expand
+        @step simplify facts
+    end
+end
+
+quartic_H, log3 = multimode(H3)
+@assert length(only(log3.steps[1].args)) == 6
+@assert length(log3.steps) == 6
+[step.kwargs.at for step in log3.steps[2:4]]
+```
+
+The saved YAML recipe keeps both loops and the conditional. For a procedure without algebra arguments, the branch is selected when you define or load the recipe. Reload it with `collect_terms=false` to skip the final expansion and simplification. The three fourth-order Taylor steps still run.
+
+```@example guide-procedures
+multimode_path = joinpath(mktempdir(), "multimode_procedure.yaml")
+save_procedure(multimode_path, multimode)
+@assert procedure_tree(multimode_path) == procedure_tree(multimode) # hide
+inputs = (; Ts, Bs, nzpfs, ϕzpfs, collect_terms, facts)
+reloaded = load_procedure(multimode_path; bindings=inputs)
+@assert first(reloaded(H3)) == quartic_H
+
+short = load_procedure(multimode_path; bindings=merge(inputs, (; collect_terms=false)))
+_, short_log = short(H3)
+@assert length(short_log.steps) == 4
+(length(log3.steps), length(short_log.steps))
+```
+
 ## Replay a pulse calculation
 
 A pulse recipe can be reused even when the drive changes. Consider a

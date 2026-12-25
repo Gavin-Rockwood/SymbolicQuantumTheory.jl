@@ -51,7 +51,7 @@ end
 function contains_symbolic_operator_adjoint(expr)
     expr.method === identity && return false
     expr.method === adjoint && symbolic_adjoint_word(expr) && return true
-    return any(contains_symbolic_operator_adjoint, expr.arguments)
+    return canonical_arguments_any(contains_symbolic_operator_adjoint, expr.arguments)
 end
 
 function normalize_declared_basis_product(expr, relations)

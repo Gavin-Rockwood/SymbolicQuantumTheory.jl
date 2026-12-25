@@ -152,6 +152,9 @@ the error from omitting higher charges.
   as an inspectable expression tree or [readable YAML](../../examples/transmon_procedure.yaml).
   Load it with explicit bindings in a fresh Julia session. Check the
   declaration before calling any registered functions.
+- [x] Add [procedure control flow](procedure_control_flow.md) for local
+  substitution dictionaries, repeated steps and conditional stages.
+  Replay finite loops and branches from readable YAML without `eval`.
 - [ ] Use the resulting definitions across SW and subsystem projection,
   then compile them for repeated scalar evaluation.
 

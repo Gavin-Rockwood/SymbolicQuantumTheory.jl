@@ -59,8 +59,38 @@ end
 
 is_exposed_path(path) = path.input !== nothing || path.output !== nothing
 
-function sum_quantum_paths(terms)
-    operands = map(term -> filter(is_exposed_path, local_quantum_paths(term)), terms)
+const SmallQuantumArguments = Union{Tuple{},Tuple{Any},Tuple{Any,Any},Tuple{Any,Any,Any}}
+canonical_arguments_all(f, arguments::SmallQuantumArguments) = all(f, arguments)
+canonical_arguments_any(f, arguments::SmallQuantumArguments) = any(f, arguments)
+
+# Avoid compiling a new traversal for every large operand tuple.
+Base.@nospecializeinfer function canonical_arguments_all(f::F, @nospecialize(arguments::Tuple)) where {F}
+    for i in 1:length(arguments)
+        f(getfield(arguments, i)) || return false
+    end
+    return true
+end
+
+Base.@nospecializeinfer function canonical_arguments_any(f::F, @nospecialize(arguments::Tuple)) where {F}
+    for i in 1:length(arguments)
+        f(getfield(arguments, i)) && return true
+    end
+    return false
+end
+
+exposed_quantum_paths(term) = filter(is_exposed_path, local_quantum_paths(term))
+
+sum_quantum_paths(terms::SmallQuantumArguments) = sum_quantum_path_endpoints(map(exposed_quantum_paths, terms))
+
+Base.@nospecializeinfer function sum_quantum_paths(@nospecialize(terms::Tuple))
+    operands = Vector{Tuple}(undef, length(terms))
+    for i in eachindex(operands)
+        operands[i] = exposed_quantum_paths(getfield(terms, i))
+    end
+    return sum_quantum_path_endpoints(operands)
+end
+
+function sum_quantum_path_endpoints(operands)
     isempty(operands) && return ()
     if all(paths -> !isempty(paths) &&
                     all(path -> path.input !== nothing && isequal(path.input, path.output), paths),
@@ -152,7 +182,7 @@ function continuous_joint_functionals(expr, relations)
             continuous_joint_functionals(joint_word(expr.arguments, positions), relations)
         end
     elseif expr.method in ((+), (-))
-        return all(term -> continuous_joint_functionals(term, relations), expr.arguments)
+        return canonical_arguments_all(term -> continuous_joint_functionals(term, relations), expr.arguments)
     elseif expr.method === adjoint
         # A ket has a one-dimensional source and is bounded.
         return isempty(domain(only(expr.arguments)))
@@ -193,11 +223,12 @@ function named_formal_operator_word(expr)
                (value isa CanonicalLeaf && value.method === identity &&
                 canonical_role(value) isa OperatorRole && !has_restricted_domain(value))
     end
-    return expr.method in ((+), (*), (-), adjoint) && all(named_formal_operator_word, expr.arguments)
+    return expr.method in ((+), (*), (-), adjoint) &&
+           canonical_arguments_all(named_formal_operator_word, expr.arguments)
 end
 
 function bounded_formal_operator_word(expr)
-    expr.method === identity || return all(bounded_formal_operator_word, expr.arguments)
+    expr.method === identity || return canonical_arguments_all(bounded_formal_operator_word, expr.arguments)
     value = only(expr.arguments)
     value isa Number && return true
     role = canonical_role(value)
@@ -207,7 +238,7 @@ end
 function formal_word_needs_symbolic_adjoint(expr)
     expr.method === identity && return false
     expr.method === adjoint && !bounded_formal_operator_word(only(expr.arguments)) && return true
-    return any(formal_word_needs_symbolic_adjoint, expr.arguments)
+    return canonical_arguments_any(formal_word_needs_symbolic_adjoint, expr.arguments)
 end
 
 symbolic_adjoint_word(expr) = expr.method !== identity && named_formal_operator_word(expr) &&

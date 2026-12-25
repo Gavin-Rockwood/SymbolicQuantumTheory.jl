@@ -311,4 +311,177 @@ end
     @test_throws ArgumentError load_procedure(IOBuffer(invalid); bindings=(; t, stop))
 end
 
+@testset "Stored control flow builds ordered steps" begin
+    Ts = [Transmon(:first), Transmon(:second), Transmon(:third)]
+    Bs = [Boson(:first), Boson(:second), Boson(:third)]
+    template = :(@procedure begin
+        rules = Dict()
+        for i in 1:3
+            rules[Ts[i].N] = Bs[i].a
+            rules[Ts[i].Jp] = cos(Bs[i].a' + Bs[i].a)
+        end
+        @step substitute rules
+        for i in eachindex(Ts, Bs)
+            @step power_series at=rules[Ts[i].Jp] order=4
+        end
+    end)
+    @test procedure_bindings(template) == [:Ts, :Bs]
+    input = sum(4 * q.N^2 - 3 * q.Jp for q in Ts)
+    replacements = Dict(source.N => target.a for (source, target) in zip(Ts, Bs))
+    for (source, target) in zip(Ts, Bs)
+        replacements[source.Jp] = cos(target.a' + target.a)
+    end
+    reference = substitute(input, replacements)
+    for source in Ts
+        reference = power_series(reference; at=replacements[source.Jp], order=4)
+    end
+    recipe = load_procedure(template; bindings=(; Ts, Bs))
+    result, log = recipe(input)
+    @test result == reference
+    @test length(log.steps) == 4
+    @test only(log.steps[1].args) == replacements
+    @test [step.kwargs.at for step in log.steps[2:end]] == [replacements[q.Jp] for q in Ts]
+    @test isempty(log.algebras)
+
+    events = Symbol[]
+    mark(label, output) = (push!(events, label); output)
+    observe(x; rules) = x
+    branch = :(@procedure replay(q) begin
+        for i in 1:0
+            unused = mark(:empty, i)
+        end
+        rules = Dict()
+        rules[q.N] = 2 * q.N
+        @step observe rules=rules
+        if mark(:condition, flag)
+            selected = q
+            scratch = q
+            rules[q.N] = mark(:rewrite, 3 * q.N)
+        elseif flag < threshold && mark(:elseif, true)
+            selected = q
+            rules[q.N] = 4 * q.N
+        else
+            selected = q
+        end
+        @step substitute rules
+    end)
+    @test procedure_bindings(branch) == [:mark, :observe, :flag, :threshold]
+    @test_throws ArgumentError load_procedure(branch; bindings=(; mark, observe, flag=true))
+    @test isempty(events)
+    for (flag, threshold, scale, expected_events) in
+        ((true, false, 3, [:condition, :rewrite]), (false, true, 4, [:condition, :elseif]),
+         (false, false, 2, [:condition]))
+        replay = load_procedure(branch; bindings=(; mark, observe, flag, threshold))
+        empty!(events)
+        for _ in 1:2
+            empty!(events)
+            q = first(Ts)
+            result, log = replay(q.N, q)
+            @test result == scale * q.N
+            @test log.steps[1].kwargs.rules == Dict(q.N => 2 * q.N)
+            @test log.steps[2].args == (Dict(q.N => scale * q.N),)
+            @test keys(log.algebras) == (:selected,)
+            @test log.algebras.selected == q
+            @test events == expected_events
+        end
+    end
+end
+
+@testset "Reject invalid stored control flow before execution" begin
+    calls = Ref(0)
+    record() = (calls[] += 1)
+    external = Dict()
+    for source in (
+        :(@procedure begin
+            value = record()
+            if false
+                wrong = Base.sin(1)
+            end
+            @step simplify
+        end),
+        :(@procedure begin
+            value = record()
+            for i in 1:0
+                wrong = Base.sin(1)
+            end
+            @step simplify
+        end),
+        :(@procedure begin
+            value = record()
+            external[1] = 1
+            @step simplify
+        end),
+        :(@procedure begin
+            value = record()
+            rules = Dict()
+            for i in 1:2
+                rules[i] = i
+                rules = external
+            end
+            @step simplify
+        end),
+        :(@procedure begin
+            value = record()
+            for i in record()
+                @step simplify
+            end
+        end),
+        :(@procedure begin
+            value = record()
+            for i in 1:1
+                local_name = i
+            end
+            @step simplify local_name
+        end),
+        :(@procedure begin
+            value = record()
+            if false
+                mutation = setindex!(external, 1, 1)
+            end
+            @step simplify
+        end),
+    )
+        @test_throws ArgumentError load_procedure(source; bindings=(; record, external))
+        @test calls[] == 0
+        @test isempty(external)
+    end
+
+    for source in (
+        :(@procedure begin
+            for i in eachindex(left, right)
+                @step simplify
+            end
+        end),
+        :(@procedure begin
+            for i in lower:upper
+                @step simplify
+            end
+        end),
+        :(@procedure begin
+            for i in 1:300
+                for j in 1:300
+                    @step simplify
+                end
+            end
+        end),
+        :(@procedure begin
+            if flag
+                @step simplify
+            end
+        end),
+        :(@procedure empty_recipe begin
+            for i in 3:1
+                @step simplify
+            end
+        end),
+        :(@procedure begin
+            @step substitute large
+        end),
+    )
+        bindings = (; left=(1, 2), right=[1], lower=typemin(Int), upper=typemax(Int),
+                    flag=1, large=Dict(i => i for i in 1:16384))
+        @test_throws ArgumentError load_procedure(source; bindings)
+    end
+end
+
 end

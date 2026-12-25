@@ -7,8 +7,12 @@ Base.isequal(a::JointReductionKey, b::JointReductionKey) = a.expression === b.ex
 
 function Base.hash(key::JointReductionKey, seed::UInt)
     expr = key.expression
-    return foldr(joint_reduction_hash, expr.arguments;
-                 init=hash(expr.method, hash(length(expr.arguments), seed)))
+    arguments = expr.arguments
+    state = hash(expr.method, hash(length(arguments), seed))
+    for index in length(arguments):-1:1
+        state = joint_reduction_hash(arguments[index], state)
+    end
+    return state
 end
 
 joint_reduction_hash(value, seed) = hash(typeof(value), seed)

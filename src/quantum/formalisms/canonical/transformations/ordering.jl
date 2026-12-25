@@ -167,9 +167,22 @@ function bound_ordering_step(expr::CanonicalExpr, scope, relations, remaining; m
     return result
 end
 
+function edited_quantum_sum(expr, replacement, position, omit=0)
+    arguments = expr.arguments
+    terms = CanonicalExpr[]
+    sizehint!(terms, length(arguments))
+    for index in 1:length(arguments)
+        index == omit && continue
+        push!(terms, index == position ? replacement : arguments[index])
+    end
+    return ordered_sum(terms, expr.algebra)
+end
+
 function rebuild_ordering_correction(parent, child, position, ordered)
+    parent.method === (+) && return edited_quantum_sum(parent, child, position)
     if ordered && parent.method === (-) && child.method === (+)
-        return ordered_sum(map(negate_expanded_quantum, child.arguments), parent.algebra)
+        return ordered_sum(CanonicalExpr[negate_expanded_quantum(term) for term in child.arguments],
+                           parent.algebra)
     end
     arguments = Base.setindex(parent.arguments, child, position)
     return quantum_rebuild(parent.method, arguments)

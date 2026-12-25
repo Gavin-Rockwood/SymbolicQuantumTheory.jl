@@ -94,6 +94,47 @@ function collect_coefficients(expr::CanonicalExpr, relations::Relations=Relation
     end
 end
 
+# Build a comparison key by moving a sign through sums and fraction
+# numerators. Keep divisions as structural keys so no factors cancel.
+function scalar_weight_sign_key(value, negative=false)
+    raw = scalar_raw(value)
+    if raw isa SymbolicUtils.BasicSymbolic && SymbolicUtils.iscall(raw)
+        method = SymbolicUtils.operation(raw)
+        arguments = SymbolicUtils.arguments(raw)
+        if method === (+)
+            terms = Dict{Any,Int}()
+            for argument in arguments
+                key = scalar_weight_sign_key(argument, negative)
+                terms[key] = get(terms, key, 0) + 1
+            end
+            return (+, terms)
+        elseif method === (/)
+            numerator, denominator = arguments
+            return (/, scalar_weight_sign_key(numerator, negative), scalar_weight_sign_key(denominator))
+        elseif method === (*)
+            scale = negative ? -1 : 1
+            factors = Dict{Any,Int}()
+            for argument in arguments
+                factor = scalar_raw(argument)
+                if factor isa Real && !(factor isa Unsigned)
+                    scale *= factor
+                else
+                    factors[factor] = get(factors, factor, 0) + 1
+                end
+            end
+            if length(factors) == 1 && abs(scale) == 1
+                factor, count = only(factors)
+                count == 1 && return scalar_weight_sign_key(factor, scale < 0)
+            end
+            return (*, scale, factors)
+        end
+    end
+    if raw isa Real && !(raw isa Unsigned)
+        return (false, negative ? -raw : raw)
+    end
+    return (negative, raw)
+end
+
 """
     collect_like_coefficients(expr, [relations])
 
@@ -108,6 +149,7 @@ function collect_like_coefficients(expr::CanonicalExpr, relations::Relations=Rel
     return ordered_transformation(expr, relations, checked_collection) do
         words = Vector{CanonicalExpr}[]
         groups = Dict{Number,Vector{Int}}()
+        signed_keys = Dict{Any,Tuple{Number,Bool}}()
         for (index, term) in pairs(expr.arguments)
             weight, word = ordered_weight_and_word(term, relations)
             push!(words, word)
@@ -120,11 +162,23 @@ function collect_like_coefficients(expr::CanonicalExpr, relations::Relations=Rel
             # stored weight or expanding a symbolic scalar.
             if haskey(groups, weight)
                 push!(groups[weight], index)
+                continue
             elseif !(weight isa Unsigned) && haskey(groups, -weight)
                 push!(groups[-weight], -index)
-            else
-                groups[weight] = [index]
+                continue
             end
+            if weight isa Symbolics.Num && !is_concrete_scalar(weight)
+                key = scalar_weight_sign_key(weight)
+                match = get(signed_keys, key, nothing)
+                if match !== nothing
+                    representative, negative = match
+                    push!(groups[representative], negative ? -index : index)
+                    continue
+                end
+                signed_keys[key] = (weight, false)
+                get!(signed_keys, scalar_weight_sign_key(weight, true), (weight, true))
+            end
+            groups[weight] = [index]
         end
         keep = trues(length(words))
         result = collect(CanonicalExpr, expr.arguments)

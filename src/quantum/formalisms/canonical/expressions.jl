@@ -1,6 +1,7 @@
 @inline canonical_expression_systems(expr::CanonicalExpr) = expr._metadata::Tuple
 
-function expression_metadata(::Type{CanonicalQuantumMechanics}, method, arguments)
+Base.@nospecializeinfer function expression_metadata(::Type{CanonicalQuantumMechanics}, method,
+                                                     @nospecialize(arguments::Tuple))
     is_held_binding(method) && return canonical_expression_systems(only(arguments).body)
     if method === identity
         value = only(arguments)
@@ -40,11 +41,20 @@ end
 function quantum_argument_identity(expr::CanonicalExpr)
     systems = canonical_expression_systems(expr)
     if length(systems) > 1 && expr.method in ((+), (*))
-        words = Set(system => filter(term -> term isa CanonicalExpr &&
-                                            system in canonical_expression_systems(term), expr.arguments)
-                    for system in systems)
-        scalars = filter(term -> !(term isa CanonicalExpr) ||
-                                isempty(canonical_expression_systems(term)), expr.arguments)
+        words = Set{Pair{Any,Vector{Any}}}()
+        for system in systems
+            word = Any[]
+            for term in expr.arguments
+                term isa CanonicalExpr && system in canonical_expression_systems(term) && push!(word, term)
+            end
+            push!(words, system => word)
+        end
+        scalars = Any[]
+        for term in expr.arguments
+            if !(term isa CanonicalExpr) || isempty(canonical_expression_systems(term))
+                push!(scalars, term)
+            end
+        end
         return words, scalars
     end
     return expr.arguments
@@ -57,11 +67,18 @@ as_quantum_expression(value) = CanonicalExpr(value)
 # Callers that change roles or supports validate the completed expression.
 function quantum_rebuild(method, arguments)
     method === (*) && return unchecked_quantum_product(map(as_quantum_expression, arguments)...)
-    method === (+) && return foldl(+, arguments)
+    method === (+) && return rebuild_quantum_sum(arguments)
     method === (^) && return rebuild_canonical_power(arguments...)
     is_taylor_operator_function(method) && return operator_function_node(method, only(arguments))
     is_held_binding(method) && return bound_expression(method, only(arguments))
     return CanonicalExpr(method, Tuple(arguments))
+end
+
+function rebuild_quantum_sum(@nospecialize(arguments))
+    if !isempty(arguments) && all(arg -> arg isa CanonicalExpr, arguments)
+        return ordered_sum(arguments, nothing)
+    end
+    return foldl(+, arguments)
 end
 
 # Recognize a written zero without simplifying or deciding its domain.
@@ -92,12 +109,17 @@ end
 ordered_identity(boundary, relations) =
     CanonicalExpr(canonical_identity(boundary.space; pairing=boundary.pairing, relations))
 
-function ordered_sum(terms, algebra)
+Base.@nospecializeinfer function ordered_sum(@nospecialize(terms), algebra)
     length(terms) == 1 && return only(terms)
-    arguments = if any(term -> term.method === (+), terms)
-        Tuple(Iterators.flatten(term.method === (+) ? term.arguments : (term,) for term in terms))
-    else
-        Tuple(terms)
+    arguments = Any[]
+    sizehint!(arguments, length(terms))
+    for term in terms
+        if term.method === (+)
+            algebra = merge_quantum_algebra(algebra, term.algebra)
+            append!(arguments, term.arguments)
+        else
+            push!(arguments, term)
+        end
     end
-    return CanonicalExpr(+, arguments, algebra)
+    return CanonicalExpr(+, Tuple(arguments), algebra)
 end
