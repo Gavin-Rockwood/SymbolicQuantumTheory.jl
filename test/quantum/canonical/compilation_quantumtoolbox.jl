@@ -253,3 +253,25 @@ end
         @test waveform.data ≈ (T(0.5) + T(rational) * cos(T(0.25))) * matrix
     end
 end
+
+@testset "Prepared operator evolution refreshes fixed values and runtime slots" begin
+    @variables g h t
+    space = HilbertSpace(:prepared_qt_operator; dimension=2)
+    X = operator(:X, space)
+    matrix = Float32[0 1; 1 0]
+    bindings = Dict(X => QT.Qobj(matrix))
+    H = (g + h*t) * X + 1
+    plan = SymbolicQuantumTheory.prepare_numeric_operator(H, (space,), bindings;
+        parameters=(h, g, t), time=t, scalar=2f0, energy_shift=1)
+    evo = plan((3f0, missing, missing))
+    @test evo isa QT.QobjEvo
+    @test evo(Dict(g => 2f0), 0.5f0).data ≈ 7f0 * matrix
+    @test plan((5f0, 2f0, missing))(0.5f0).data ≈ 9f0 * matrix
+    @test evo(Dict(g => 2f0), 0.5f0).data ≈ 7f0 * matrix
+    @test_throws ArgumentError plan((3f0, 2f0, 0.5f0))
+
+    initial, evaluate = to_numeric(H, bindings, Dict(h => 3f0); time=t, scalar=2f0,
+                                   energy_shift=1, return_evaluator=true)
+    @test initial(Dict(g => 2f0), 0.5f0).data ≈ 7f0 * matrix
+    @test evaluate(Dict(:h => 5f0, g => 2f0))(0.5f0).data ≈ 9f0 * matrix
+end

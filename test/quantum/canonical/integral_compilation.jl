@@ -173,3 +173,18 @@ using Symbolics: @variables
         end
     end
 end
+
+if Base.get_extension(SymbolicQuantumTheory, :SymbolicQuantumTheoryTsit5Ext) !== nothing
+    @testset "Prepared operators refresh held scalar integral inputs" begin
+        @variables g t
+        q = HilbertSpace(:prepared_integral_operator; dimension=2)
+        X = operator(:X, q)
+        matrix = Float64[0 1; 1 0]
+        H = integral(sin(g*t), t, (0, 1)) * X
+        initial, evaluate = to_numeric(H, Dict(X => matrix), Dict(g => 1.0);
+                                       integrator=(;), return_evaluator=true)
+        @test initial ≈ (1 - cos(1.0)) * matrix
+        @test evaluate(Dict(g => 1.5)) ≈ ((1 - cos(1.5)) / 1.5) * matrix
+        @test evaluate() ≈ initial
+    end
+end

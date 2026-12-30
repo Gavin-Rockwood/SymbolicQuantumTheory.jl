@@ -1,5 +1,6 @@
 using Test
 using LinearAlgebra: kron
+import SparseArrays
 using Symbolics: @variables
 using SymbolicQuantumTheory
 
@@ -126,5 +127,105 @@ end
         @test qt.isket(native)
         @test native.dims == kron(qt.basis(2, 0), qt.basis(2, 1)).dims
         @test native.data == [0, 1, 0, 0]
+    end
+end
+
+@testset "Enumerated ket coordinates" begin
+    @algebra CoordinateSpin begin
+        @basis jm(j ∈ 0:1, m ∈ -j:j) begin end
+        @basis alternate(n ∈ 0:3) begin end
+    end
+    @algebra CoordinateNamed begin
+        @basis tag(label ∈ (:g, :e)) begin end
+    end
+    q = CoordinateSpin(HilbertSpace(:coordinate_spin; dimension=4))
+    r = CoordinateNamed(HilbertSpace(:coordinate_named; dimension=2))
+    @variables unresolved gain n
+    retained = r.tag(:e) * q.jm(1, -1)
+    other = q.jm(0, 0) * r.tag(:g)
+    dropped = q.jm(1, 1) * r.tag(:e)
+    state = im * gain * retained + 2 * other + unresolved * dropped
+    states = (q.jm, r.tag)
+    labels = ([(1, -1), (0, 0)], [:g, :e])
+    point = Dict(gain => 3f0)
+    data = to_numeric(state, Dict(), point; states, labels, spaces=(q, r))
+    @test data == ComplexF32[0, 3im, 2, 0]
+    @test eltype(data) === ComplexF32
+    sparse_data = to_numeric(state, Dict(), point; states, labels, storage=:sparse)
+    @test sparse_data isa SparseArrays.SparseVector
+    @test sparse_data == data
+    zero_data = to_numeric(gain * retained, Dict(), Dict(gain => 0f0); states, labels, storage=:sparse)
+    @test SparseArrays.nnz(zero_data) == 0
+    @test to_numeric(state, Dict(), point; states=reverse(states), labels=reverse(labels)) ==
+        [0, 2, 3im, 0]
+    @test to_numeric(state, Dict(), point; states,
+                     labels=[((0, 0), :g), ((1, -1), :e)]) == [2, 3im]
+    @test to_numeric(gain * q.jm(1, n), Dict(), Dict(gain => 4, n => -1);
+                     states=q.jm, labels=[(0, 0), (1, -1)]) == [0, 4]
+    @test to_numeric(unresolved * dropped; states, labels) == zeros(4)
+    @test to_numeric(retained; states, labels, scalar=2im) == [0, 2im, 0, 0]
+    unused = CoordinateNamed(HilbertSpace(:unused_coordinate; dimension=2))
+    @test to_numeric(retained, Dict(unused.tag(:g) => [1, 0]); states, labels) == [0, 1, 0, 0]
+    @test_throws ArgumentError to_numeric(state, Dict(), point; states, labels, max_dims=3)
+    @test_throws ArgumentError to_numeric(state, Dict(), point; states, labels, spaces=(r, q))
+    @test_throws ArgumentError to_numeric(q.alternate(0) * r.tag(:g); states, labels)
+    @test_throws ArgumentError to_numeric(state; states, labels)
+    @test_throws DimensionMismatch to_numeric(retained, Dict(retained => ones(8)); states, labels)
+    @test to_numeric(retained, Dict(retained => [1, 2, 3, 4]); states, labels, spaces=(q, r)) ==
+        [1, 3, 2, 4]
+    @test to_numeric(dropped + other, Dict(q.jm(1, 1) => [3, 0]); states, labels) ==
+        [0, 3, 1, 0]
+    symbolic = q.jm(1, n) * r.tag(:e)
+    @test to_numeric(symbolic, Dict(retained => [0, 1, 0, 0]), Dict(n => -1); states, labels) ==
+        [0, 0, 1, 0]
+    joint_labels = [((0, 0), :g), ((1, -1), :e)]
+    @test to_numeric(dropped + other, Dict(dropped => [0, 4]); states, labels=joint_labels) == [1, 4]
+    @test_throws ArgumentError to_numeric(other, Dict(q.jm(0, 0) => [1, 0]); states, labels=joint_labels)
+    extension = Base.get_extension(SymbolicQuantumTheory, :SymbolicQuantumTheoryQuantumToolboxExt)
+    if extension !== nothing
+        qt = extension.QT
+        override = kron(qt.basis(2, 0), qt.basis(2, 0))
+        native = to_numeric(dropped + other, Dict(dropped => override); states, labels)
+        @test qt.isket(native)
+        @test native.dims == override.dims
+        @test native.data == [1, 0, 1, 0]
+    end
+end
+
+@testset "Numerical generators project before resolving weights" begin
+    @algebra NumericProjection begin
+        @basis number(n ∈ ℕ₀) begin end
+    end
+    q = NumericProjection(:numeric_projection)
+    @variables unresolved gain
+    states = Dict(q.number => (n -> n == 2 ? zeros(ComplexF32, 2) :
+                                           [ComplexF32(n == 0), ComplexF32(n == 1)]))
+    @test to_numeric(q.number(0) + unresolved * q.number(2); states) == ComplexF32[1, 0]
+    @test to_numeric(unresolved * q.number(2); states) == zeros(ComplexF32, 2)
+    @test_throws ArgumentError to_numeric(unresolved * q.number(1); states)
+    @test to_numeric(q.number(0) + (gain - 1) * q.number(1), Dict(q.number(0) => [1, 0, 0]),
+                     Dict(gain => 1); states=Dict()) == [1, 0, 0]
+end
+
+@testset "Ket scalar reuse stays within a parameter point and precision" begin
+    @algebra NumericReuse begin
+        @basis number(n ∈ 0:1) begin end
+    end
+    q = NumericReuse(HilbertSpace(:numeric_reuse; dimension=2))
+    @variables x y
+    shared = sqrt(x) / (1 + y^2)
+    ket0, ket1 = q.number(0), q.number(1)
+    state = (shared^2 + shared) * ket0 + im * (shared^3 - shared) * ket1
+    coefficients_by_ket = coefficients(state)
+    for T in (Float32, Float64, BigFloat), point in ((2, 3), (5, 2))
+        bindings = Dict(x => T(point[1]), y => T(point[2]))
+        expected = [SymbolicQuantumTheory.numeric_ket_weight(coefficients_by_ket[ket], bindings, T)
+                    for ket in (ket0, ket1)]
+        direct = to_numeric(state, Dict(), bindings; states=q.number, labels=0:1)
+        generated = to_numeric(state, Dict(), bindings; states=n -> [n == 0, n == 1])
+        @test eltype(direct) === Complex{T}
+        @test isequal(direct, expected)
+        expected_generated = expected[1] * [true, false] + expected[2] * [false, true]
+        @test isequal(generated, expected_generated)
     end
 end

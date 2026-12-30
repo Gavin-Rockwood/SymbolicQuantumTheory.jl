@@ -75,12 +75,118 @@ For composite expressions, set `spaces=(left, right)` to choose the tensor
 order. The rightmost system varies fastest. A full-support joint ket binding
 can establish this order for both the operator and ket conversion.
 
+### Enumerate ket coordinates
+
+Pass an orthonormal basis family or an ordered tuple of families as `states`
+and select finite `labels` to obtain ket coordinates without supplying
+vectors. In a Cartesian selection, each axis belongs to one family. A
+multi-index label such as `(1, -1)` is one entry on its axis, and a named
+label such as `:ready` works the same way. The last axis varies fastest.
+If you also supply `spaces`, use the same order as `states`.
+
+In this example the spin axis lists two `(j, m)` labels and the readout
+axis lists two symbols. The amplitude of `spin.jm(1, 1)` lies outside the
+selection, so its scalar value is unnecessary for this projection.
+
+```@example guide-representations
+@algebra ReadoutSpin begin
+    @basis jm(j ∈ 0:1, m ∈ -j:j) begin end
+end
+@algebra ReadoutTag begin
+    @basis tagged(label ∈ (:ready, :done)) begin end
+end
+
+spin, tag = ReadoutSpin(:spin), ReadoutTag(:tag)
+families = (spin.jm, tag.tagged)
+ket_labels = ([(0, 0), (1, -1)], [:ready, :done])
+Symbolics.@variables outside
+spin_readout = spin.jm(0, 0) * tag.tagged(:ready) +
+               gap * spin.jm(1, -1) * tag.tagged(:done) +
+               outside * spin.jm(1, 1) * tag.tagged(:done)
+
+coordinates = to_numeric(spin_readout, Dict(), value_assignment; states=families, labels=ket_labels)
+@assert coordinates == [1, 0, 0, 2] # hide
+coordinates
+```
+
+Each Cartesian axis uses a lookup from the full local label to its
+one-hot coordinate in that axis. These lookups place each retained
+amplitude directly in its joint coordinate. For an arbitrary joint
+order, list the complete joint labels explicitly.
+
+```@example guide-representations
+joint_labels = [((1, -1), :done), ((0, 0), :ready)]
+selected_coordinates = to_numeric(spin_readout, Dict(), value_assignment;
+                                  states=families, labels=joint_labels)
+@assert selected_coordinates == [2, 1] # hide
+selected_coordinates
+```
+
+A binding for the whole ket takes precedence. Within an expanded state,
+an explicit joint ket binding takes precedence over its local bindings.
+Local assignments override the corresponding coordinate lookups or
+generators. For Cartesian layouts, use the selected axis lengths as the
+dimensions of local vectors. For arbitrary joint lists, supply whole
+joint ket bindings as raw vectors in the listed coordinate order.
+
+```@example guide-representations
+spin_override = Dict(spin.jm(1, -1) => [1, 0])
+overridden = to_numeric(spin_readout, spin_override, value_assignment;
+                        states=families, labels=ket_labels)
+@assert overridden == [1, 2, 0, 0] # hide
+overridden
+```
+
+### Reuse a numerical evaluator
+
+Set `return_evaluator=true` to receive `(value, evaluator)`. The
+`NumericalEvaluator` reuses the chosen layout and numerical bindings.
+It prepares shared scalar subexpressions once and evaluates them in
+shared slots for each parameter point before assembling the matrix or
+vector. A ket generator runs during preparation for potentially active
+local basis kets, whose numerical vectors are reused on later calls.
+
+Call `evaluator()` to use the original `value_assignment`. To vary a
+parameter, pass a dictionary keyed by its Symbolics variable or
+unambiguous full name as a symbol or string. Each call starts from the
+original defaults, and unrelated keys are ignored. Use `missing` to clear
+a default when the representation supports an unresolved value.
+
+```@example guide-representations
+reference_state, evaluate_state = to_numeric(spin_readout, Dict(), value_assignment;
+    states=families, labels=ket_labels, return_evaluator=true)
+
+current_state = evaluate_state(Dict(:gap => 0.75f0))
+@assert evaluate_state() == reference_state == [1, 0, 0, 2] # hide
+@assert current_state == Float32[1, 0, 0, 0.75] # hide
+current_state
+```
+
+The same option prepares an operator from its assigned matrices.
+
+```@example guide-representations
+reference_H, evaluate_H = to_numeric(Qubit.X + gap * Qubit.Z, assignments,
+                                     value_assignment; return_evaluator=true)
+updated_H = evaluate_H(Dict(gap => -1))
+@assert evaluate_H() == reference_H == numeric_H # hide
+@assert updated_H == [-1 1; 1 1] # hide
+updated_H
+```
+
+Resolve symbolic basis labels before preparing a ket. Later calls vary
+scalar amplitudes within the fixed layout. If a scalar expression is
+unsupported by the prepared path, use one-shot
+`to_numeric` for forms that it supports.
+
 With QuantumToolbox inputs, fixed expressions return an operator or ket.
 An operator with unfixed scalar coefficients multiplying fixed matrices
 returns a `QuantumToolbox.QobjEvo`.
 Pass `time=t` to let the solver supply the value of the symbolic time
 variable. Supply the other free values in the solver's parameter dictionary
 `p`, keyed by their Symbolics variables so each callback reads `p[var]`.
+For a prepared operator, the evaluator's overrides fix scalar values
+before it returns the operator or evolution object. Leave the `time`
+variable unassigned so the solver can supply it.
 
 ## Represent an operator
 
@@ -150,9 +256,9 @@ The [lattice hopping example](../examples/lattice-hopping.md#Follow-one-hop) use
 ## Reuse a matrix compilation plan
 
 The advanced examples below use the internal matrix compilation engine,
-`SymbolicQuantumTheory.compile`, to inspect compiled terms or reuse one plan
-across numerical evaluations. Use `to_numeric` for direct conversion
-to a matrix, state vector or QuantumToolbox object.
+`SymbolicQuantumTheory.compile`, to inspect compiled terms, choose positional
+inputs, or write results into a destination matrix. For dictionary-based
+parameter sweeps, use the [numerical evaluator](#Reuse-a-numerical-evaluator).
 
 Suppose you have already chosen a basis and want to sweep the coupling
 $g$ in $H(g) = g X_1 Z_2$. The two small matrices stay fixed for the

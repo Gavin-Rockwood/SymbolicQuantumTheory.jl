@@ -85,3 +85,41 @@ end
     @test eltype(to_numeric(X, Dict(X => matrix); scalar=2.0)) === Float64
     @test eltype(to_numeric(ψ, Dict(ψ => vector); scalar=2.0)) === Float64
 end
+
+@testset "Prepared operator compilation refreshes scalar bindings" begin
+    @variables g h
+    q = HilbertSpace(:prepared_numeric_operator; dimension=2)
+    X = operator(:X, q)
+    matrix = Float32[0 1; 1 0]
+    H = (sqrt(g) + big(1)//big(7)) * X + h
+    for binding in (matrix, sparse(matrix))
+        bindings = Dict(X => binding)
+        plan = SymbolicQuantumTheory.prepare_numeric_operator(H, (q,), bindings;
+            parameters=(h, g), scalar=2, energy_shift=1)
+        @test isequal(plan.parameters, (h, g))
+        for T in (Float32, Float64, BigFloat)
+            h_value, g_value = T(2), T(3)
+            result = plan((h_value, g_value))
+            expected = to_numeric(H, bindings, Dict(h => h_value, g => g_value);
+                                  scalar=2, energy_shift=1)
+            @test eltype(result) === T
+            @test issparse(result) == issparse(binding)
+            @test result ≈ expected
+        end
+        @test_throws ArgumentError plan((2,))
+        @test_throws ArgumentError plan((Inf, 3))
+    end
+    plan = SymbolicQuantumTheory.prepare_numeric_operator(exp(im * g * X), (q,), Dict(X => matrix))
+    @test plan((0.4,)) ≈ exp(0.4im * matrix)
+
+    initial, evaluate = to_numeric(H, Dict(X => matrix), Dict(h => 2f0, g => 3f0);
+                                   scalar=2, energy_shift=1, return_evaluator=true)
+    @test initial isa Matrix{Float32}
+    @test initial ≈ 2f0 * ((sqrt(3f0) + 1f0/7f0) * matrix + I)
+    updated = evaluate(Dict(:g => BigFloat(4)))
+    @test updated isa Matrix{BigFloat}
+    @test updated ≈ to_numeric(H, Dict(X => matrix), Dict(h => 2f0, g => BigFloat(4));
+                               scalar=2, energy_shift=1)
+    matrix[1, 2] = 12
+    @test evaluate() == initial
+end

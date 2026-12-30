@@ -48,7 +48,7 @@ export Kets, Bras, Operators, ket, bra, operator, basis_vector, Normalized
 export StateFamily, EigenFamily, eigenket, eigenvalue, with_family
 export with_overlaps, basis_change, change_basis, overlap_matrix
 export operator_matrix, Spec, tr, ptrace, density, density_conditions
-export to_numeric, compiled_terms, evaluate!
+export to_numeric, NumericalEvaluator, compiled_terms, evaluate!
 export purity, entropy, spectral_function
 export interpret, generate_map, quantum_role, ket_vector
 export diagram, tikz, structure_diagram, mermaid

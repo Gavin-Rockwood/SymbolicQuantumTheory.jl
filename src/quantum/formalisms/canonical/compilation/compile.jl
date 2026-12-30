@@ -73,13 +73,16 @@ compilation_scalar_syntax(value::Complex) =
     compilation_scalar_syntax(real(value)) && compilation_scalar_syntax(imag(value))
 compilation_scalar_syntax(value::Symbolics.Num) = compilation_scalar_syntax(scalar_raw(value))
 
+compilation_scalar_operation(operation) =
+    operation in ((+), (-), (*), (/), (^), mod, sqrt, sin, cos, sinpi, cospi, tan, exp, real, imag, conj)
+
 function compilation_scalar_syntax(value::SymbolicUtils.BasicSymbolic)
     raw = scalar_raw(value)
     raw === value || return compilation_scalar_syntax(raw)
     SymbolicUtils.issym(raw) && return Symbolics.symtype(raw) <: Real
     SymbolicUtils.iscall(raw) || return false
     operation = SymbolicUtils.operation(raw)
-    operation in ((+), (-), (*), (/), (^), mod, sqrt, sin, cos, sinpi, cospi, tan, exp, real, imag, conj) || return false
+    compilation_scalar_operation(operation) || return false
     return all(compilation_scalar_syntax, SymbolicUtils.arguments(raw))
 end
 
@@ -107,18 +110,22 @@ function lower_compilation_scalar(expr, context)
     if expr.method === identity
         value = only(expr.arguments)
         value isa Number || throw(ArgumentError("unsupported scalar coefficient in matrix compilation"))
-        coefficient = context.preserve_precision ?
-                      typed_compilation_coefficient(value, context.inputs.fixed, context.precision) :
-                      substitute_compilation_coefficient(value, context.inputs.fixed)
-        factor, residual = split_compilation_scalar(coefficient)
-        (residual === nothing || iszero(factor)) && return factor
-        evaluator = lower_residual_scalar_coefficient(residual, context)
-        return isone(factor) ? evaluator : compilation_call(*, (factor, evaluator))
+        return lower_compilation_literal(value, context)
     end
     method = expr.method === adjoint ? conj : expr.method
     method in ((+), (-), (*), (^), conj) ||
         throw(ArgumentError("unsupported scalar coefficient in matrix compilation"))
     return compilation_call(method, map(term -> lower_compilation_scalar(term, context), expr.arguments))
+end
+
+function lower_compilation_literal(value, context)
+    coefficient = context.preserve_precision ?
+                  typed_compilation_coefficient(value, context.inputs.fixed, context.precision) :
+                  substitute_compilation_coefficient(value, context.inputs.fixed)
+    factor, residual = split_compilation_scalar(coefficient)
+    (residual === nothing || iszero(factor)) && return factor
+    evaluator = lower_residual_scalar_coefficient(residual, context)
+    return isone(factor) ? evaluator : compilation_call(*, (factor, evaluator))
 end
 
 function compile_scalar_coefficient(value, context)
@@ -161,6 +168,8 @@ function compilation_sum(terms)
     length(dynamic) == 1 && return only(dynamic)
     return compilation_call(+, Tuple(dynamic))
 end
+
+lower_compilation_sum(terms, context) = compilation_sum(terms)
 
 function compilation_product(factors...)
     return foldl(*, factors)
@@ -247,7 +256,7 @@ function lower_compilation(expr, context)
             return isempty(canonical_expression_systems(term)) ?
                    compilation_call(*, (lowered, layout.unit)) : lowered
         end
-        return compilation_sum(terms)
+        return lower_compilation_sum(terms, context)
     elseif method === (^)
         base, exponent = expr.arguments
         quantum_literal_scalar(exponent) ||
@@ -359,29 +368,10 @@ function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameter
                  free_parameters=nothing, auto_time_dependence=true, scalar=1,
                  energy_shift=0, herm_check=0, max_terms=4096, storage=:auto,
                  max_dims=1000, integrator=nothing, preserve_precision::Bool=false)
-    held = contains_held_binding(expr)
-    held && integrator === nothing && throw(ArgumentError("evaluate held expressions before compiling"))
-    relations = Relations()
-    quantum_role(expr, relations) === :operator ||
-        throw(ArgumentError("matrix compilation requires an operator endomorphism"))
-    isempty(joint_domain_conditions(expr, relations)) ||
-        throw(ArgumentError("resolve expression domain conditions before compiling"))
-    checked_compilation_scalar(scalar)
-    checked_compilation_scalar(energy_shift)
-    herm_check isa Real && is_concrete_scalar(herm_check) && isfinite(herm_check) && herm_check >= 0 ||
-        throw(ArgumentError("herm_check must be a finite nonnegative real threshold"))
-    max_terms isa Integer && !(max_terms isa Bool) && 0 < max_terms <= typemax(Int) ||
-        throw(ArgumentError("max_terms must be a positive machine-sized integer"))
-    options = integrator === nothing ? nothing : integral_options(integrator)
-    variables = held ? collect_free_indices!(Set{Symbolics.Num}(), expr, true) :
-                compilation_variables!(Set{Symbolics.Num}(), expr)
-    inputs = compilation_inputs(variables, parameters, free_parameters, auto_time_dependence)
-    lowered = held ? integral_words(expr; max_terms=Int(max_terms)) : nothing
-    expr = held ? lowered.expression : expr
-    held && compilation_variables!(Set{Symbolics.Num}(), expr)
-    expanded = expand_compilation_expression(expr, relations, Int(max_terms))
-    layout = compilation_layout(expanded, spaces, operators; storage, max_dims)
-    coefficient_inputs, integrals = held ? compile_integrals(lowered, inputs, options) : (inputs, ())
+    (; expanded, layout, inputs, coefficient_inputs, integrals) =
+        matrix_compilation_source(expr, spaces, operators, parameters, free_parameters,
+                                  auto_time_dependence, scalar, energy_shift, herm_check,
+                                  max_terms, storage, max_dims, integrator)
     precision = Union{}
     if preserve_precision
         for matrix in values(layout.operators)
@@ -401,3 +391,37 @@ function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameter
     return MatrixCompilationPlan(inputs.parameters, inputs.keys, layout.spaces, layout.dimensions,
                                  inputs, result, layout.storage, layout.backend, integrals)
 end
+
+matrix_compilation_variables(expr, held) =
+    held ? collect_free_indices!(Set{Symbolics.Num}(), expr, true) :
+           compilation_variables!(Set{Symbolics.Num}(), expr)
+
+function matrix_compilation_source(expr, spaces, operators, parameters, free_parameters,
+                                   auto_time_dependence, scalar, energy_shift, herm_check,
+                                   max_terms, storage, max_dims, integrator)
+    held = contains_held_binding(expr)
+    held && integrator === nothing && throw(ArgumentError("evaluate held expressions before compiling"))
+    relations = Relations()
+    quantum_role(expr, relations) === :operator ||
+        throw(ArgumentError("matrix compilation requires an operator endomorphism"))
+    isempty(joint_domain_conditions(expr, relations)) ||
+        throw(ArgumentError("resolve expression domain conditions before compiling"))
+    checked_compilation_scalar(scalar)
+    checked_compilation_scalar(energy_shift)
+    herm_check isa Real && is_concrete_scalar(herm_check) && isfinite(herm_check) && herm_check >= 0 ||
+        throw(ArgumentError("herm_check must be a finite nonnegative real threshold"))
+    max_terms isa Integer && !(max_terms isa Bool) && 0 < max_terms <= typemax(Int) ||
+        throw(ArgumentError("max_terms must be a positive machine-sized integer"))
+    options = integrator === nothing ? nothing : integral_options(integrator)
+    variables = matrix_compilation_variables(expr, held)
+    inputs = compilation_inputs(variables, parameters, free_parameters, auto_time_dependence)
+    lowered = held ? integral_words(expr; max_terms=Int(max_terms)) : nothing
+    expr = held ? lowered.expression : expr
+    held && compilation_variables!(Set{Symbolics.Num}(), expr)
+    expanded = expand_compilation_expression(expr, relations, Int(max_terms))
+    layout = compilation_layout(expanded, spaces, operators; storage, max_dims)
+    coefficient_inputs, integrals = held ? compile_integrals(lowered, inputs, options) : (inputs, ())
+    return (; expanded, layout, inputs, coefficient_inputs, integrals)
+end
+
+include("numerical_operator_plan.jl")

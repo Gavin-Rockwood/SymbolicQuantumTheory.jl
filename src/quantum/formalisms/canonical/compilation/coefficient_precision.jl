@@ -21,11 +21,47 @@ function typed_compilation_coefficient(value, replacements, precision)
     return coefficient_at_precision(value, replacements, T)
 end
 
-function coefficient_at_precision(value, replacements, ::Type{T}) where {T}
+const SCALAR_COMPILATION_MEMO_LIMIT = 16_384
+
+# Key the shared symbolic nodes by identity so the lookup does not walk the
+# expression. An instance belongs to one set of replacements and one precision.
+struct CompilationScalarMemo{T,V}
+    replacements::V
+    syntax::IdDict{SymbolicUtils.BasicSymbolic,Bool}
+    results::IdDict{SymbolicUtils.BasicSymbolic,Number}
+end
+
+CompilationScalarMemo(values, ::Type{T}) where {T} =
+    CompilationScalarMemo{T,typeof(values)}(values, IdDict{SymbolicUtils.BasicSymbolic,Bool}(),
+                                           IdDict{SymbolicUtils.BasicSymbolic,Number}())
+
+function memoized_compilation_scalar_syntax(value, cache)
     raw = scalar_raw(value)
     if raw isa Complex
-        return complex(coefficient_at_precision(real(raw), replacements, T),
-                       coefficient_at_precision(imag(raw), replacements, T))
+        return memoized_compilation_scalar_syntax(real(raw), cache) &&
+               memoized_compilation_scalar_syntax(imag(raw), cache)
+    elseif !(raw isa SymbolicUtils.BasicSymbolic && SymbolicUtils.iscall(raw))
+        return compilation_scalar_syntax(raw)
+    end
+    saved = get(cache, raw, nothing)
+    saved === nothing || return saved
+    accepted = compilation_scalar_operation(SymbolicUtils.operation(raw)) &&
+               all(arg -> memoized_compilation_scalar_syntax(arg, cache), SymbolicUtils.arguments(raw))
+    length(cache) < SCALAR_COMPILATION_MEMO_LIMIT && (cache[raw] = accepted)
+    return accepted
+end
+
+function typed_compilation_coefficient(value, memo::CompilationScalarMemo{T}) where {T}
+    memoized_compilation_scalar_syntax(value, memo.syntax) ||
+        return substitute_compilation_coefficient(value, memo.replacements)
+    return coefficient_at_precision(value, memo.replacements, T, memo.results)
+end
+
+function coefficient_at_precision(value, replacements, ::Type{T}, cache=nothing) where {T}
+    raw = scalar_raw(value)
+    if raw isa Complex
+        return complex(coefficient_at_precision(real(raw), replacements, T, cache),
+                       coefficient_at_precision(imag(raw), replacements, T, cache))
     elseif raw isa Real
         return convert(T, raw)
     elseif SymbolicUtils.issym(raw)
@@ -34,6 +70,10 @@ function coefficient_at_precision(value, replacements, ::Type{T}) where {T}
         return fixed === nothing ? wrapped : convert(T, fixed)
     end
 
+    if cache !== nothing
+        saved = get(cache, raw, nothing)
+        saved === nothing || return saved
+    end
     operation = SymbolicUtils.operation(raw)
     operands = SymbolicUtils.arguments(raw)
     arguments = map(eachindex(operands)) do index
@@ -41,8 +81,12 @@ function coefficient_at_precision(value, replacements, ::Type{T}) where {T}
         if operation === (^) && index == 2 && operand isa Integer
             return operand
         end
-        return coefficient_at_precision(operand, replacements, T)
+        return coefficient_at_precision(operand, replacements, T, cache)
     end
-    all(is_concrete_scalar, arguments) && return operation(arguments...)
-    return Symbolics.wrap(SymbolicUtils.term(operation, map(scalar_raw, arguments)...; type=Real))
+    result = all(is_concrete_scalar, arguments) ? operation(arguments...) :
+             Symbolics.wrap(SymbolicUtils.term(operation, map(scalar_raw, arguments)...; type=Real))
+    if cache !== nothing && length(cache) < SCALAR_COMPILATION_MEMO_LIMIT
+        cache[raw] = result
+    end
+    return result
 end
