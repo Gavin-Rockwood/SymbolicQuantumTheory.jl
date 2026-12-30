@@ -64,7 +64,7 @@ x = [0 1; 1 0]
 y = [0 -im; im 0]
 z = [1 0; 0 -1]
 operators = Dict(q.X => x, q.Y => y, q.Z => z)
-matrix(A) = compile(A, q, operators)()
+matrix(A) = SymbolicQuantumTheory.compile(A, q, operators)()
 
 models = [van_vleck(H; time=t, period=T, order=k) for k in 0:2]
 coefficients = [real(matrix(model.hamiltonian)[1,1]) for model in models]
@@ -166,7 +166,7 @@ in_phase = cos(ω*t)*q.X + sin(ω*t)*q.Y
 quadrature = -sin(ω*t)*q.X + cos(ω*t)*q.Y
 variable_drive = d*q.Z + I₀*in_phase + Q₀*quadrature
 model = van_vleck(variable_drive; time=t, period=T, order=2)
-gate = compile(propagator(model, (start_time, stop_time)), q, operators;
+gate = SymbolicQuantumTheory.compile(propagator(model, (start_time, stop_time)), q, operators;
                free_parameters=(start_time, stop_time, I₀, Q₀))
 @assert gate(a, b, g, 0.0) ≈ matrix(propagator(V, (a, b))) # hide
 @assert gate(a, b, 0.0, 0.0) ≈ exp(-im*(b-a)*d*z) # hide

@@ -2,6 +2,7 @@ module ProcedureStorageTests
 
 using Test
 using SymbolicQuantumTheory
+using SymbolicQuantumTheory: compile
 using Symbolics: @variables
 
 @algebra Transmon begin
@@ -68,6 +69,102 @@ end
     empty!(snapshot.args[end].args)
     @test procedure_tree(restored) != snapshot
     @test first(restored(q.N)) == 2 * q.N
+end
+
+@testset "Stored series simplification keywords" begin
+    q = Transmon(:stored_series)
+    @variables scale
+    facts = Relations(equations=(Equation(QExpr(scale), 3),))
+    recipe = @procedure begin
+        @step power_series order=1 simplify_expanded=true facts=facts
+    end
+    io = IOBuffer()
+    save_procedure(io, recipe)
+    restored = load_procedure(seekstart(io); bindings=(; facts))
+    result, history = restored(sin(scale * q.N))
+    @test result == 3 * q.N
+    @test only(history.steps).kwargs.simplify_expanded
+    @test only(history.steps).kwargs.facts == facts
+end
+
+@testset "Stored inline steps" begin
+    q, r = Transmon(:offset_q), Transmon(:offset_r)
+    H = q.N + r.N + 7
+    calls = Ref(0)
+    inputs = QExpr[]
+    function capture(current, shift)
+        calls[] += 1
+        push!(inputs, current)
+        return current + shift * qidentity(current)
+    end
+    amount = 3
+    @procedure remove_offset begin
+        @step simplify
+        @step current -> capture(current, amount)
+        @step current -> set_zero(current, qidentity(current); exact=true)
+    end
+    @test calls[] == 0
+    @test procedure_bindings(remove_offset) == [:capture, :amount]
+    io = IOBuffer()
+    save_procedure(io, remove_offset)
+    yaml = String(take!(io))
+    @test occursin("version: 2", yaml)
+    @test procedure_tree(IOBuffer(yaml)) == procedure_tree(remove_offset)
+    restored = load_procedure(IOBuffer(yaml); bindings=(; capture, amount))
+    @test calls[] == 0
+    for procedure in (remove_offset, restored)
+        result, history = procedure(H)
+        @test result == q.N + r.N
+        @test length(history.steps) == 3
+    end
+    @test calls[] == 2
+    @test inputs == [simplify(H), simplify(H)]
+    legacy_inline = replace(yaml, "qidentity" => "qeye")
+    replay = load_procedure(IOBuffer(legacy_inline); bindings=(; capture, amount))
+    @test calls[] == 2
+    @test first(replay(H)) == q.N + r.N
+    composed = @procedure begin
+        @step remove_offset
+        @step current -> current + amount * qidentity(current)
+    end
+    @test first(composed(H)) == q.N + r.N + amount * qidentity(H)
+    @test_throws ArgumentError load_procedure(IOBuffer(replace(yaml, "version: 2" => "version: 1")); bindings=(; capture, amount))
+    @test_throws ArgumentError load_procedure(IOBuffer(replace(yaml, "argument:" => "unsupported:")); bindings=(; capture, amount))
+    @test_throws ArgumentError load_procedure(IOBuffer(replace(yaml, "capture(current" => "Base.eval(current")); bindings=(; capture, amount))
+    @test calls[] == 4
+    native = @procedure begin
+        @step h -> begin
+            x = simplify(h)
+            set_zero(x, qidentity(x); exact=true)
+        end
+    end
+    @test first(native(H)) == q.N + r.N
+    @test_throws ArgumentError save_procedure(IOBuffer(), native)
+
+    @procedure loop_offsets begin
+        for i in 1:3
+            @step current -> current + i * qidentity(current)
+        end
+    end
+    loop_io = IOBuffer()
+    save_procedure(loop_io, loop_offsets)
+    loaded_loop = load_procedure(seekstart(loop_io))
+    @test first(loaded_loop(q.N)) == first(loop_offsets(q.N))
+    @test coefficient(first(loaded_loop(q.N)), q.I) == 6
+
+    for version in (1, 2)
+        old = """
+        format: sqt-procedure
+        version: $version
+        name: old_identity
+        bindings: [qeye]
+        steps:
+          - step: qeye
+        """
+        @test isempty(procedure_bindings(IOBuffer(old)))
+        @test first(load_procedure(IOBuffer(old))(H)) == qidentity(H)
+        @test_throws ArgumentError procedure_tree(IOBuffer(replace(old, "[qeye]" => "[other]")))
+    end
 end
 
 @testset "Stored procedures with algebra inputs" begin

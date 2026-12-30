@@ -141,6 +141,23 @@ end
 
 function interpret_sum(expr, relations)
     operands = map(term -> interpret_canonical(term, relations), expr.arguments)
+    if !isempty(canonical_expression_systems(expr)) &&
+       any(operand -> operand.source === nothing ||
+                      (operand.source.unit && operand.target.unit), operands)
+        unit = operator_sum_identity(expr, relations)
+        if unit !== nothing
+            # The retained system and pairing select the local identity map.
+            identity_value = interpret_canonical(unit, relations)
+            operands = map(operands) do operand
+                if operand.source === nothing || (operand.source.unit && operand.target.unit)
+                    scaled = scale_realized_map(scalar_result(operand, relations),
+                                                identity_value.value, relations)
+                    return CanonicalValue(scaled, identity_value.source, identity_value.target)
+                end
+                return operand
+            end
+        end
+    end
     first_operand = first(operands)
     if first_operand.source === nothing || (first_operand.source.unit && first_operand.target.unit)
         values = map(operand -> scalar_result(operand, relations), operands)

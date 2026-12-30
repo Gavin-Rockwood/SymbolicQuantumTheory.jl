@@ -219,7 +219,7 @@ function compilation_trace_norm_below(defect::SparseArrays.SparseMatrixCSC, thre
 end
 
 function finish_compilation(expression, unit, scalar, shift, threshold)
-    iszero(scalar) && return AffineCompilation(zero(unit), ())
+    iszero(scalar) && return AffineCompilation(scalar * zero(unit), ())
     terms = Tuple{AbstractMatrix,Any}[]
     if !collect_affine_compilation!(terms, expression)
         iszero(threshold) || throw(ArgumentError("herm_check requires a fixed-matrix term decomposition"))

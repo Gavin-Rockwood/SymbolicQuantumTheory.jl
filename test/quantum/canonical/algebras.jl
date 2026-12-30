@@ -1,5 +1,56 @@
 using Symbolics: @variables
 
+@testset "Local algebra identity" begin
+    @algebra IdentityMode begin
+        @operator A :hermitian
+    end
+    first_mode, second_mode = IdentityMode(:first_identity), IdentityMode(:second_identity)
+    @test hasproperty(first_mode, :I)
+    @test :I in propertynames(first_mode, true)
+    @test !haskey(first_mode.operators, :I)
+    @test is_identity_operator(first_mode.I)
+    @test first_mode.I.algebra === first_mode
+    @test generate_map(first_mode.I) == identitymap(first_mode.space)
+    @test generate_map(second_mode.I) == identitymap(second_mode.space)
+    @test first_mode.I != second_mode.I
+    @test generate_map(3 + first_mode.A) == generate_map(3 * first_mode.I + first_mode.A)
+    @test generate_map(first_mode.A + 3) == generate_map(first_mode.A + 3 * first_mode.I)
+    @test !hasproperty(QAlgebra(), :I)
+    @test_throws ArgumentError QAlgebra().I
+    @test_throws ArgumentError QAlgebra(first_mode.space; operators=(I=operator(:I, first_mode.space),))
+    @test_throws ArgumentError macroexpand(@__MODULE__, :(@algebra ReservedIdentity begin
+        @operator I
+    end))
+end
+
+@testset "Identity on an expression's endpoints" begin
+    @test :qidentity in names(SymbolicQuantumTheory)
+    @test :qeye ∉ names(SymbolicQuantumTheory)
+    @test SymbolicQuantumTheory.qeye === qidentity
+    @algebra EyeMode HilbertSpace(:eye; dimension=2, pairing=:transition) begin
+        @operator Z :hermitian
+    end
+    q, r = EyeMode(:eye_q), EyeMode(:eye_r)
+    @test qidentity(q.Z + 3) == q.I
+    @test qidentity(q.Z).algebra === q
+    @test simplify(adjoint(qidentity(q.Z))) == qidentity(q.Z)
+    @test generate_map(qidentity(q.Z)) == generate_map(q.I)
+    @test coefficient(q.Z + 3, qidentity(q.Z)) == 3
+    H = q.Z + r.Z + 3
+    @test qidentity(H) == q.I * r.I
+    @test domain(qidentity(H)) == codomain(qidentity(H)) == Set((q.space, r.space))
+    @test coefficient(H, qidentity(H)) == 3
+    @test get(coefficients(H), qidentity(H), 0) == 3
+    @test get(coefficients(q.Z + r.Z), qidentity(q.Z + r.Z), 0) == 0
+    @test coefficient(q.Z + r.Z, qidentity(q.Z + r.Z)) == 0
+    @test qidentity(QExpr(3)) == QExpr(1)
+    ψ, ϕ = ket(:ψ, q.space), ket(:ϕ, r.space)
+    @test qidentity(ψ' * ψ) == QExpr(1)
+    @test_throws ArgumentError qidentity(ψ)
+    @test_throws ArgumentError qidentity(ψ')
+    @test_throws ArgumentError qidentity(ψ * ϕ')
+end
+
 @testset "Spin-half rules lower to a scoped core algebra" begin
     H = HilbertSpace(:spin; dimension=2)
     Jz = observable(:Jz, H)

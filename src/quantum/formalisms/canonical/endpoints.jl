@@ -92,8 +92,7 @@ end
 
 function sum_quantum_path_endpoints(operands)
     isempty(operands) && return ()
-    if all(paths -> !isempty(paths) &&
-                    all(path -> path.input !== nothing && isequal(path.input, path.output), paths),
+    if all(paths -> all(path -> path.input !== nothing && isequal(path.input, path.output), paths),
            operands)
         result = Dict{AbstractSpace,LocalQuantumPath}()
         for paths in operands, path in paths
@@ -153,6 +152,37 @@ function quantum_endpoint_data(expr::CanonicalExpr)
     return (; inputs, outputs)
 end
 
+function quantum_path_identity(expr, paths, relations)
+    all(path -> path.input !== nothing && isequal(path.input, path.output), paths) || return nothing
+    isempty(paths) && return CanonicalExpr(1)
+    factors = CanonicalExpr[]
+    for system in canonical_expression_systems(expr)
+        for path in paths
+            isequal(path.system, system) || continue
+            push!(factors, ordered_identity(path.input, relations))
+            break
+        end
+    end
+    return quantum_rebuild(*, factors)
+end
+
+"""
+    qidentity(expr::QExpr{CanonicalQuantumMechanics})
+
+Return the identity operator on the exposed systems of an endomorphism,
+with the same system pairings. Return the canonical scalar one for a
+scalar expression. Kets, bras and other non-endomorphisms have no
+single identity on both endpoints.
+"""
+function qidentity(expr::CanonicalExpr)
+    paths = exposed_quantum_paths(expr)
+    unit = quantum_path_identity(expr, paths, Relations())
+    unit === nothing && throw(ArgumentError("qidentity requires a canonical endomorphism or scalar"))
+    return isempty(paths) ? unit : retain_joint_scope(unit, expr.algebra)
+end
+
+const qeye = qidentity
+
 """The physical systems on which a canonical expression has exposed inputs."""
 domain(expr::CanonicalExpr) =
     Set{AbstractSpace}(boundary.space for boundary in quantum_endpoint_data(expr).inputs)
@@ -207,11 +237,11 @@ function joint_quantum_role(expr::CanonicalExpr, relations::Relations=Relations(
     return same_systems ? :operator : :map
 end
 
-function same_joint_endpoints(before, after)
-    left, right = quantum_endpoint_data(before), quantum_endpoint_data(after)
-    return same_joint_boundaries(left.inputs, right.inputs) &&
-           same_joint_boundaries(left.outputs, right.outputs)
-end
+same_joint_endpoints(before, after) =
+    same_joint_endpoint_data(quantum_endpoint_data(before), quantum_endpoint_data(after))
+
+same_joint_endpoint_data(left, right) =
+    same_joint_boundaries(left.inputs, right.inputs) && same_joint_boundaries(left.outputs, right.outputs)
 
 same_joint_boundaries(left, right) =
     length(left) == length(right) && all(item -> any(other -> isequal(item, other), right), left)

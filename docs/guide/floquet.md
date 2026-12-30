@@ -43,7 +43,7 @@ x = [0 1; 1 0]
 y = [0 -im; im 0]
 operators = Dict(q.X => x, q.Y => y)
 
-quarter = compile(F.micromotion(T/4), q, operators;
+quarter = SymbolicQuantumTheory.compile(F.micromotion(T/4), q, operators;
                   free_parameters=(I₀, Q₀))
 @assert quarter(0.6, 0.2) ≈ exp(-im * (0.6 + 0.2) / ω * x) # hide
 quarter(0.6, 0.2)
@@ -86,7 +86,7 @@ would reverse the direction of the rotation.
 
 ```@example guide-floquet
 a, b = T/4, 2.5T
-gate = compile(propagator(F, (a, b)), q, operators;
+gate = SymbolicQuantumTheory.compile(propagator(F, (a, b)), q, operators;
                free_parameters=(I₀, Q₀))
 @assert gate(0.6, 0.2) ≈ exp(-im * (0.2 - 0.6) / ω * x)
 gate(0.6, 0.2)
@@ -99,7 +99,7 @@ you supply the times.
 
 ```@example guide-floquet
 @variables start_time stop_time
-sweep = compile(propagator(F, (start_time, stop_time)), q, operators;
+sweep = SymbolicQuantumTheory.compile(propagator(F, (start_time, stop_time)), q, operators;
                 free_parameters=(start_time, stop_time, I₀, Q₀))
 @assert sweep(a, b, 0.6, 0.2) ≈ gate(0.6, 0.2) # hide
 @assert sweep(-T/4, T/4, 0.6, 0.2) ≈ exp(-im * 1.2 / ω * x) # hide
@@ -109,7 +109,7 @@ sweep(-T/4, T/4, 0.6, 0.2)
 The last interval is symmetric about zero, so the sine contributes
 nothing. The cosine contributes $2I_0/\omega$.
 
-For repeated gate predictions, build the model and call `compile` once.
+For repeated gate predictions, build the model and call `SymbolicQuantumTheory.compile` once.
 Julia also compiles code on the first call to `sweep`. Measure that
 setup cost separately from the time spent updating amplitudes.
 
@@ -126,7 +126,7 @@ g = 0.5
 circular = g * (cos(ω*t) * q.X + sin(ω*t) * q.Y)
 second = floquet_magnus(circular; time=t, period=T, order=2)
 z = [1 0; 0 -1]
-effective = compile(second.hamiltonian, q, operators)()
+effective = SymbolicQuantumTheory.compile(second.hamiltonian, q, operators)()
 @assert effective ≈ -(g^2 / ω) * z # hide
 effective
 ```
@@ -145,7 +145,7 @@ function errors(order)
     start = 0.125T
     return map((1, 10, 100)) do cycles
         stop = (cycles + 0.375) * T
-        predicted = compile(propagator(model, (start, stop)), q, operators)()
+        predicted = SymbolicQuantumTheory.compile(propagator(model, (start, stop)), q, operators)()
         norm(predicted - reference(start, stop))
     end
 end
@@ -182,7 +182,7 @@ local fact that establishes its sign.
 facts = Relations(positive=(ν,))
 tone = floquet_magnus(cos(ν*t) * q.X; time=t, period=2π/ν,
                       order=1, relations=facts)
-@assert compile(tone.hamiltonian, q, operators)() == zeros(2, 2) # hide
+@assert SymbolicQuantumTheory.compile(tone.hamiltonian, q, operators)() == zeros(2, 2) # hide
 tone.hamiltonian
 ```
 

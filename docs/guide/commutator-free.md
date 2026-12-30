@@ -67,7 +67,7 @@ y = [0 -im; im 0]
 z = [1 0; 0 -1]
 operators = Dict(TurningSpin.X => x, TurningSpin.Y => y)
 
-prepare(expr) = compile(expr, TurningSpin, operators; free_parameters=(a, b, g))
+prepare(expr) = SymbolicQuantumTheory.compile(expr, TurningSpin, operators; free_parameters=(a, b, g))
 step2 = prepare(midpoint)
 step4 = prepare(fourth)
 nothing # hide
@@ -181,7 +181,7 @@ a maximum. The field appears constant.
 
 ```@example guide-cf
 carrier = propagator(cos(8π*t) * TurningSpin.X, (a, b); time=t)
-sample = compile(commutator_free(carrier; order=2), TurningSpin,
+sample = SymbolicQuantumTheory.compile(commutator_free(carrier; order=2), TurningSpin,
                  Dict(TurningSpin.X => x); free_parameters=(a, b))
 coarse = propagate(sample, (0.0, 1.0); tol=1e-6, diagnostics=true)
 resolved = propagate(sample, (0.0, 1.0); steps=16)

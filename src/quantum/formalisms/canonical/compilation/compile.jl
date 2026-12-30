@@ -107,7 +107,9 @@ function lower_compilation_scalar(expr, context)
     if expr.method === identity
         value = only(expr.arguments)
         value isa Number || throw(ArgumentError("unsupported scalar coefficient in matrix compilation"))
-        coefficient = substitute_compilation_coefficient(value, context.inputs.fixed)
+        coefficient = context.preserve_precision ?
+                      typed_compilation_coefficient(value, context.inputs.fixed, context.precision) :
+                      substitute_compilation_coefficient(value, context.inputs.fixed)
         factor, residual = split_compilation_scalar(coefficient)
         (residual === nothing || iszero(factor)) && return factor
         evaluator = lower_residual_scalar_coefficient(residual, context)
@@ -240,7 +242,12 @@ function lower_compilation(expr, context)
     elseif method === (*)
         return lower_compilation_product(expr, context)
     elseif method === (+)
-        return compilation_sum(map(term -> lower_compilation(term, context), expr.arguments))
+        terms = map(expr.arguments) do term
+            lowered = lower_compilation(term, context)
+            return isempty(canonical_expression_systems(term)) ?
+                   compilation_call(*, (lowered, layout.unit)) : lowered
+        end
+        return compilation_sum(terms)
     elseif method === (^)
         base, exponent = expr.arguments
         quantum_literal_scalar(exponent) ||
@@ -351,7 +358,7 @@ before compilation.
 function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameters=nothing,
                  free_parameters=nothing, auto_time_dependence=true, scalar=1,
                  energy_shift=0, herm_check=0, max_terms=4096, storage=:auto,
-                 max_dims=1000, integrator=nothing)
+                 max_dims=1000, integrator=nothing, preserve_precision::Bool=false)
     held = contains_held_binding(expr)
     held && integrator === nothing && throw(ArgumentError("evaluate held expressions before compiling"))
     relations = Relations()
@@ -375,7 +382,20 @@ function compile(expr::CanonicalExpr, spaces, operators::AbstractDict; parameter
     expanded = expand_compilation_expression(expr, relations, Int(max_terms))
     layout = compilation_layout(expanded, spaces, operators; storage, max_dims)
     coefficient_inputs, integrals = held ? compile_integrals(lowered, inputs, options) : (inputs, ())
-    context = (; layout, inputs=coefficient_inputs, coefficients=Dict{Number,Any}())
+    precision = Union{}
+    if preserve_precision
+        for matrix in values(layout.operators)
+            precision = promote_type(precision, coefficient_float_type(eltype(matrix)))
+        end
+        for value in Iterators.flatten((values(inputs.fixed), (scalar, energy_shift)))
+            precision = promote_type(precision, coefficient_float_type(value))
+        end
+        if precision !== Union{}
+            scalar = coefficient_at_precision(scalar, inputs.fixed, precision)
+            energy_shift = coefficient_at_precision(energy_shift, inputs.fixed, precision)
+        end
+    end
+    context = (; layout, inputs=coefficient_inputs, coefficients=Dict{Number,Any}(), precision, preserve_precision)
     expression = lower_compilation(expanded, context)
     result = finish_compilation(expression, layout.unit, scalar, energy_shift, herm_check)
     return MatrixCompilationPlan(inputs.parameters, inputs.keys, layout.spaces, layout.dimensions,

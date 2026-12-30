@@ -58,6 +58,9 @@ Base.getindex(::UnreadableCompilationMatrix, ::Int, ::Int) = error("dimension va
     identity = operator(identitymap(q.space))
     @test compile(identity, (q.space, spectator), Dict())() == kron(i2, i3)
     @test compile(X, (q.space, spectator), local_operators)() == kron(mx, i3)
+    @test compile(3 + X + B, (q, r), operators)() == 3 * kron(i2, i3) + kron(mx, i3) + kron(i2, mb)
+    @test compile(X + g, (q, r), operators)(2) == kron(mx, i3) + 2 * kron(i2, i3)
+    @test compile(q.I + r.I, (q, r), operators)() == 2 * kron(i2, i3)
 
     for f in (exp, sin, cos)
         function_plan = compile(f(g * X + im * w * Z), q, local_operators)

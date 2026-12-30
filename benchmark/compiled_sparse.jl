@@ -14,10 +14,10 @@ end
 
 function sparse_allocations(dimension, herm_check)
     expression, space, operators = sparse_fixture(dimension)
-    plan = compile(expression, space, operators; herm_check)
+    plan = SymbolicQuantumTheory.compile(expression, space, operators; herm_check)
     destination = spzeros(ComplexF64, dimension, dimension)
     evaluate!(destination, plan, 0.5)
-    compile_bytes = @allocated compile(expression, space, operators; herm_check)
+    compile_bytes = @allocated SymbolicQuantumTheory.compile(expression, space, operators; herm_check)
     evaluate_bytes = @allocated evaluate!(destination, plan, 0.75)
     return (; dimension, herm_check, stored_entries=nnz(destination), compile_bytes, evaluate_bytes)
 end

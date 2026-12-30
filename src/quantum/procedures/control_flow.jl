@@ -1,6 +1,17 @@
 procedure_entries(body) = filter(entry -> !(entry isa LineNumberNode), body.args)
 procedure_scope_entries(body) = Meta.isexpr(body, :block) ? procedure_entries(body) : (body,)
 
+function procedure_inline_step(entry)
+    arrow = entry.args[3]
+    Meta.isexpr(arrow, :->) || return nothing
+    length(entry.args) == 3 && length(arrow.args) == 2 && procedure_identifier(first(arrow.args)) ||
+        throw(ArgumentError("an inline @step requires one named argument and no separate step arguments"))
+    name, body = arrow.args
+    expressions = procedure_scope_entries(body)
+    length(expressions) == 1 || throw(ArgumentError("an inline @step requires one body expression"))
+    return name, only(expressions)
+end
+
 function procedure_assignment_names(lhs)
     names = Meta.isexpr(lhs, :tuple) ? lhs.args : (lhs,)
     all(name -> name isa Symbol && Base.isidentifier(name), names) ||

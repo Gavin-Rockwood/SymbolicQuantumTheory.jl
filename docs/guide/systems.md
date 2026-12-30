@@ -30,6 +30,19 @@ both
 
 A ket or bra in an operator application must supply every system on which the operator acts. Supply both factors together, as in `numbers * ψ`. The expression `numbers * q1.charge(2)` raises a dimension mismatch because the second system is missing.
 
+Use `q1.I` for the identity operator on the first system. Products of local identities act as the identity on the combined systems. In a sum, the operands extend to both systems, so `q1.I + q2.I` is twice that joint identity. A scalar added to an operator multiplies the identity on the operator's systems.
+Use `qidentity(H)` to obtain the identity directly from an operator expression.
+
+```@example guide-systems
+H = q1.N + q2.N + 3
+joint_identity = qidentity(H)
+@assert joint_identity == q1.I * q2.I # hide
+@assert simplify(joint_identity * ψ) == ψ # hide
+@assert simplify(q1.I + q2.I) == simplify(2 * joint_identity) # hide
+@assert coefficient(H, joint_identity) == 3 # hide
+get(coefficients(H), joint_identity, 0)
+```
+
 ## Project product states and correlated sums
 
 The product `(a0 + a1) * (b0 + b1)` offers two charge choices on each system. The sum `a0 * b0 + a1 * b1` correlates the choices. Project both states onto charge zero on the first system and charge one on the second.

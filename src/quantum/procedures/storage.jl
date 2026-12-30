@@ -49,8 +49,17 @@ function procedure_fragment(text, path="document")
     return value
 end
 
-function decode_procedure_call(record, path)
+function decode_procedure_call(record, path, version)
     procedure_fields(record, ("step",), ("args", "kwargs"); path)
+    if record["step"] isa AbstractDict
+        version == 2 || throw(ArgumentError("inline steps require procedure YAML version 2 at $path"))
+        procedure_fields(record, ("step",); path)
+        inline = record["step"]
+        procedure_fields(inline, ("argument", "body"); path="$path.step")
+        name = procedure_name(inline["argument"], "$path.step.argument")
+        body = procedure_fragment(inline["body"], "$path.step.body")
+        return Expr(:macrocall, Symbol("@step"), nothing, Expr(:->, name, Expr(:block, body)))
+    end
     entry = Expr(:macrocall, Symbol("@step"), nothing, procedure_name(record["step"], "$path.step"))
     for (i, text) in enumerate(procedure_list(get(record, "args", []), "$path.args"))
         arg = procedure_fragment(text, "$path.args[$i]")
@@ -127,7 +136,7 @@ function decode_procedure_statement(record, path, version, remaining, depth)
         end
         return decode_procedure_branch(record, path, version, remaining, depth)
     end
-    return decode_procedure_call(record, path)
+    return decode_procedure_call(record, path, version)
 end
 
 """Read and validate a saved procedure declaration without running the procedure."""
@@ -149,10 +158,11 @@ function procedure_tree(io::IO)
     expected = map(procedure_name, procedure_list(record["bindings"], "bindings"))
     spec = checked_procedure(tree)
     if spec.required != expected
-        # Older files listed the evolution operations as external names.
-        # Validate that entire list before replay uses the trusted operations.
-        valid_legacy = version == 1 &&
-                       checked_procedure(tree; builtins=PROCEDURE_LEGACY_BUILTINS).required == expected
+        # Check the whole first-use list against the earlier builtin sets.
+        valid_legacy =
+            checked_procedure(tree; builtins=PROCEDURE_PRE_QEYE_BUILTINS).required == expected ||
+            (version == 1 &&
+             checked_procedure(tree; builtins=PROCEDURE_LEGACY_BUILTINS).required == expected)
         valid_legacy ||
             throw(ArgumentError("declared bindings must match the procedure's external names in first-use order"))
     end
@@ -214,6 +224,11 @@ function encode_procedure_statement(entry)
 end
 
 function encode_procedure_call(entry)
+    inline = procedure_inline_step(entry)
+    if inline !== nothing
+        name, body = inline
+        return OrderedDict("step" => OrderedDict("argument" => string(name), "body" => procedure_text(body)))
+    end
     record = OrderedDict{String,Any}("step" => string(entry.args[3]))
     args, kwargs = String[], OrderedDict{String,String}()
     for arg in entry.args[4:end]
@@ -235,15 +250,18 @@ end
 
 Save an ordered YAML declaration. It contains the expressions and the names
 of their external bindings. Bindings and runtime values stay with the caller.
-Straight-line procedures use version 1. Procedures with structured control
-flow or local dictionary writes use version 2.
+Straight-line procedures with named steps use version 1. Procedures with
+structured control flow, local dictionary writes or inline steps use version 2.
 Validate the entire round trip before opening a destination file.
 """
 function save_procedure(destination::Union{AbstractString,IO}, source::Union{StoredProcedure,Expr})
     spec = checked_procedure(source isa Expr ? source : procedure_tree(source))
     tree = spec.tree
     body = last(tree.args)
-    version = all(entry -> procedure_statement(entry) in (:assign, :step), body.args) ? 1 : 2
+    version = all(body.args) do entry
+        kind = procedure_statement(entry)
+        kind === :assign || (kind === :step && procedure_inline_step(entry) === nothing)
+    end ? 1 : 2
     record = OrderedDict{String,Any}("format" => "sqt-procedure", "version" => version)
     if length(tree.args) == 4
         header = tree.args[3]

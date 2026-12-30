@@ -2,11 +2,51 @@ import Symbolics: terms
 
 abstract type QuantumSelectionPattern end
 
-struct QuantumWildcard <: QuantumSelectionPattern end
+struct QuantumWildcard <: QuantumSelectionPattern
+    name::Union{Nothing,Symbol}
+end
+
+QuantumWildcard() = QuantumWildcard(nothing)
+
+"""
+    wildcard(name::Symbol)
+
+Match and capture a subtree under `name`. Reusing a name requires the
+captured values to match in written order and scope. Scalar captures are
+scalar values. Other captures are canonical expressions.
+"""
+wildcard(name::Symbol) = QuantumWildcard(name)
 
 struct QuantumSelectionCall{F,A<:Tuple} <: QuantumSelectionPattern
     method::F
     arguments::A
+end
+
+struct QuantumConstrainedPattern{P,C<:Tuple} <: QuantumSelectionPattern
+    pattern::P
+    constraints::C
+end
+
+"""
+    match_pattern(pattern; constraints=())
+
+Apply constraints to a selector with named wildcards. Each constraint receives
+the captures as a named tuple and must return a Boolean. The resulting
+selector works with `find`, `terms`, `keep_only`, and `set_zero`.
+
+For a power of a literal operator, a wildcard exponent captures its
+written run length. A product of such powers matches
+runs in the given order, with zero for an omitted base. A run can also be
+adjacent to ordinary pattern factors. Matching tries the longest viable run
+first, trying shorter runs if a constraint fails. A written held power can
+also capture its exponent directly. For example, use
+`match_pattern(A^n * B^m; constraints=(p -> p.n != p.m,))` with
+`n = wildcard(:n)` and `m = wildcard(:m)`.
+"""
+function match_pattern(pattern; constraints=())
+    pattern isa QuantumSelector || throw(ArgumentError("match_pattern requires a quantum selector"))
+    constraints isa Tuple || throw(ArgumentError("pattern constraints must be a tuple"))
+    return QuantumConstrainedPattern(pattern, constraints)
 end
 
 """
@@ -49,6 +89,15 @@ for method in (:+, :-, :*)
     end
 end
 
+Base.:^(base::CanonicalExpr, exponent::QuantumSelectionPattern) =
+    QuantumSelectionCall(^, (base, exponent))
+Base.:^(base::ScalarValue, exponent::QuantumSelectionPattern) =
+    QuantumSelectionCall(^, (base, exponent))
+Base.:^(base::QuantumSelectionPattern, exponent::QuantumSelectionLiteral) =
+    QuantumSelectionCall(^, (base, exponent))
+Base.:^(base::QuantumSelectionPattern, exponent::QuantumSelectionPattern) =
+    QuantumSelectionCall(^, (base, exponent))
+
 for method in (:cos, :sin, :exp, :adjoint, :-)
     @eval Base.$method(a::QuantumSelectionPattern) = QuantumSelectionCall($method, (a,))
 end
@@ -71,12 +120,136 @@ function quantum_selection_match(expr::CanonicalExpr, pattern::CanonicalExpr, sc
     end
 end
 
-function quantum_selection_match(expr::CanonicalExpr, pattern::QuantumSelectionCall, scope)
-    expr.method === pattern.method && length(expr.arguments) == length(pattern.arguments) || return false
-    scope = merge_quantum_algebra(scope, expr.algebra)
-    return all(zip(expr.arguments, pattern.arguments)) do (operand, target)
-        operand isa CanonicalExpr && quantum_selection_match(operand, target, scope)
+selection_needs_captures(pattern) = false
+selection_needs_captures(pattern::QuantumWildcard) = pattern.name !== nothing
+selection_needs_captures(pattern::QuantumSelectionCall) = any(selection_needs_captures, pattern.arguments)
+selection_needs_captures(::QuantumConstrainedPattern) = true
+
+function quantum_selection_match(expr::CanonicalExpr, pattern::Union{QuantumSelectionCall,QuantumConstrainedPattern}, scope)
+    captures = selection_needs_captures(pattern) ? OrderedDict{Symbol,Any}() : nothing
+    return capture_selection_match(expr, pattern, scope, captures, _ -> true)
+end
+
+capture_selection_match(expr, pattern, scope, captures, finish) =
+    quantum_selection_match(expr, pattern, scope) && finish(captures)
+
+function bind_selection_capture!(captures, pattern::QuantumWildcard, value, scope)
+    name = pattern.name
+    name === nothing && return true
+    if haskey(captures, name)
+        existing = captures[name]
+        return value isa CanonicalExpr && existing isa CanonicalExpr ?
+               quantum_selection_match(value, existing, scope) : isequal(value, existing)
     end
+    captures[name] = value
+    return true
+end
+
+function capture_selection_match(expr, pattern::QuantumWildcard, scope, captures, finish)
+    pattern.name === nothing && return finish(captures)
+    value = scalar_weight_syntax(expr) ? quantum_scalar_value(expr, Relations()) :
+            selected_quantum_scope(expr, scope)
+    return bind_selection_capture!(captures, pattern, value, scope) && finish(captures)
+end
+
+function capture_selection_match(expr, pattern::QuantumConstrainedPattern, scope, captures, finish)
+    return capture_selection_match(expr, pattern.pattern, scope, captures, function (matches)
+        captured = (; matches...)
+        for constraint in pattern.constraints
+            applicable(constraint, captured) ||
+                throw(ArgumentError("pattern constraints must accept captures as a named tuple"))
+            accepted = constraint(captured)
+            accepted isa Bool || throw(ArgumentError("pattern constraints must return Bool"))
+            accepted || return false
+        end
+        return finish(matches)
+    end)
+end
+
+function captured_run_power(pattern)
+    pattern isa QuantumSelectionCall && pattern.method === (^) || return false
+    base, exponent = pattern.arguments
+    return base isa CanonicalExpr && exponent isa QuantumWildcard &&
+           !is_identity_operator(base) && !zero_operator_factor(base) &&
+           quantum_role(base) === :operator
+end
+
+function capture_selection_match(expr, pattern::QuantumSelectionCall, scope, captures, finish)
+    scope = merge_quantum_algebra(scope, expr.algebra)
+    if captured_run_power(pattern)
+        return capture_product(expr, (pattern,), scope, captures, finish)
+    elseif pattern.method === (*) && any(captured_run_power, pattern.arguments)
+        return capture_product(expr, pattern.arguments, scope, captures, finish)
+    end
+    expr.method === pattern.method && length(expr.arguments) == length(pattern.arguments) || return false
+    if captures === nothing
+        matches = all(zip(expr.arguments, pattern.arguments)) do (operand, target)
+            operand isa CanonicalExpr && quantum_selection_match(operand, target, scope)
+        end
+        return matches && finish(captures)
+    end
+    return capture_operands(expr.arguments, pattern.arguments, 1, 1, scope, captures, finish, false)
+end
+
+function capture_product(expr, patterns, scope, captures, finish)
+    factors = selection_operands(*, expr)
+    if all(captured_run_power, patterns)
+        bases = map(pattern -> first(pattern.arguments), patterns)
+        systems = Set(Iterators.flatten(map(canonical_expression_systems, bases)))
+        factors = filter(factors) do factor
+            !(is_identity_operator(factor) && all(in(systems), canonical_expression_systems(factor)))
+        end
+    end
+    return capture_operands(factors, patterns, 1, 1, scope, captures, finish, true)
+end
+
+function capture_operands(factors, patterns, index, step, scope, captures, finish, allow_runs)
+    step > length(patterns) && return index > length(factors) && finish(captures)
+    pattern = patterns[step]
+    if !(allow_runs && captured_run_power(pattern))
+        index <= length(factors) && factors[index] isa CanonicalExpr || return false
+        return capture_selection_match(factors[index], pattern, scope, captures, matches ->
+            capture_operands(factors, patterns, index + 1, step + 1, scope, matches, finish, allow_runs))
+    end
+
+    base, exponent = pattern.arguments
+    options = written_power_runs(factors, index, base, scope)
+    # A following wildcard or constraint can require a shorter run.
+    for (stop, count) in Iterators.reverse(options)
+        trial = length(options) > 1 && captures !== nothing ? copy(captures) : captures
+        bind_selection_capture!(trial, exponent, count, scope) || continue
+        capture_operands(factors, patterns, stop, step + 1, scope, trial, finish, allow_runs) && return true
+    end
+    return false
+end
+
+function written_power_runs(factors, start, base, scope)
+    word = selection_operands(*, base)
+    width = length(word)
+    options = Tuple{Int,ScalarValue}[(start, 0)]
+    index, power = start, 0
+    while index <= length(factors)
+        factor = factors[index]
+        if factor.method === (^) && quantum_selection_match(first(factor.arguments), base, scope)
+            exponent = last(factor.arguments)
+            scalar_weight_syntax(exponent) || break
+            count = quantum_scalar_value(exponent, Relations())
+            index += 1
+            if !(count isa Integer && !(count isa Bool) && count >= 0)
+                length(options) == 1 && push!(options, (index, count))
+                break
+            end
+        else
+            index + width - 1 <= length(factors) || break
+            all(i -> quantum_selection_match(factors[index + i - 1], word[i], scope), eachindex(word)) || break
+            count = 1
+            index += width
+        end
+        power = power isa Int && count isa Int && count <= typemax(Int) - power ?
+                power + count : big(power) + count
+        push!(options, (index, power))
+    end
+    return options
 end
 
 const QuantumSelector = Union{QuantumSelectionLiteral,QuantumSelectionPattern,Function}

@@ -152,6 +152,34 @@ without_linear
 
 The number operator survives because its whole ordered body is $\hat a^\dagger\hat a$. The wildcard `@...` in `keep_only` selects the term beginning with $\hat a^\dagger$, with its original coefficient. The default `set_zero` also finds a matching factor inside a larger product. Use `collect_coefficients` when repeated ordered words should be combined, for example to turn `2Boson.N + 3Boson.N` into `5Boson.N`.
 
+A named `wildcard` captures a subtree, and `match_pattern` checks the
+captures with a constraint. Reuse a name to match the same subtree twice.
+For example, `cos(x * x)` matches a cosine with two identical factors when
+`x = wildcard(:x)`. Constraints can also compare different captures.
+
+```@example guide-rewriting
+x, y = wildcard(:x), wildcard(:y)
+distinct = match_pattern(cos(x * y); constraints=(p -> p.x != p.y,))
+cosines = cos(Boson.a^2) + 2cos(Boson.a' * Boson.a)
+matches = terms(cosines; proportional_to=distinct)
+@assert matches == [2cos(Boson.a' * Boson.a)] # hide
+matches
+```
+
+A wildcard in the exponent of a literal operator captures the length of
+its written run. Missing bases bind to zero. Equal creation and
+annihilation counts preserve occupation.
+
+```@example guide-rewriting
+n, m = wildcard(:n), wildcard(:m)
+balanced = match_pattern((Boson.a')^n * Boson.a^m; constraints=(p -> p.n == p.m,))
+occupation_terms = keep_only(H, balanced)
+changing_terms = set_zero(H, balanced; exact=true)
+@assert occupation_terms == 3Boson.N # hide
+@assert changing_terms == Boson.a + Boson.a^2 # hide
+(; occupation_terms, changing_terms)
+```
+
 To read one coefficient directly, pass the complete product to `coefficient`. It adds repeated contributions and returns zero for a missing product. The longer product below contributes only to its own coefficient.
 
 ```@example guide-rewriting

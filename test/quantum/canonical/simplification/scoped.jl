@@ -1,4 +1,49 @@
 function scoped_cases()
+    @testset "Rebuilt sum equality compares only its changed slot" begin
+        a, b, c = map(ReferenceQubit, (:equality_first, :equality_second, :equality_third))
+        before = a.X * a.Z + b.X + c.Z
+        replaced = a.Z * a.X + b.X + c.Z
+        reordered = a.X * a.Z + c.Z + b.X
+        relocated = b.Z * b.X + b.X + c.Z
+        counts = SQT.SimplificationCounters()
+        @test !SQT.unchanged_rebuilt_sum(before, replaced, 1, counts)
+        @test counts.sum_child_equality_reuses == 1
+        @test SQT.unchanged_rebuilt_sum(before, reordered, 2, counts)
+        @test !SQT.unchanged_rebuilt_sum(before, relocated, 1, counts)
+        @test counts.sum_child_equality_reuses == 1
+    end
+
+    @testset "Rebuilt sums preserve shared and unshared scalar guards" begin
+        a, b = map(ReferenceQubit, (:guard_first, :guard_second))
+        @variables x y
+        ax = guarded_divide(1, x) * a.X
+        bx = guarded_divide(1, x) * b.X
+        by = guarded_divide(1, y) * b.Z
+        ay = guarded_divide(1, y) * a.Z
+        facts = Relations()
+        counts = SQT.SimplificationCounters()
+        cache = (; entries=Dict{SQT.JointReductionKey,Tuple}(), counters=counts)
+        cases = (
+            (a.X + bx, a.X + a.Z, true),    # Flattening with no changed guard.
+            (ax + bx, a.X, true),           # A sibling retains the guard.
+            (ax + b.X, a.X, false),         # Removing this guard changes the sum.
+            (ax + bx, ay, false),           # The new guard is unshared.
+            (ax + bx + by, ay, true),       # Both changed guards survive elsewhere.
+            (ax + by, a.X + ay, false),     # The old guard is lost on flattening.
+        )
+        for (before, child, expected) in cases
+            after = SQT.rebuild_ordering_correction(before, child, 1, false)
+            reference = Set(SQT.formal_operator_conditions(before, facts)) ==
+                        Set(SQT.formal_operator_conditions(after, facts))
+            @test SQT.same_rebuilt_sum_conditions(before, child, 1, facts, cache) === reference === expected
+        end
+        @test counts.sum_condition_reuses == 1
+
+        admitted = Relations(positive=(x,))
+        admitted_cache = (; entries=Dict{SQT.JointReductionKey,Tuple}(), counters=nothing)
+        @test SQT.same_rebuilt_sum_conditions(ax + b.X, a.X, 1, admitted, admitted_cache)
+    end
+
     @testset "Unrelated facts preserve contraction work" begin
         a, b = map(ReferenceQubit, (:scope_first, :scope_second))
         a0, a1, b0, b1 = a.state(0), a.state(1), b.state(0), b.state(1)

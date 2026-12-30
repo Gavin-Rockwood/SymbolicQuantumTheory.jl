@@ -16,8 +16,8 @@ export GroupStructure, VectorSpaceStructure, FieldStructure, AlgebraStructure, H
 export RealField, ComplexField, VectorSpace, scalar_field, Linear, islinear, Hom, End
 export addition, scalar_multiplication, multiplication, additive_inverse, AbelianGroup
 export coefficients, collect_coefficients, collect_like_coefficients, numerical
-export find, terms, coefficient, var"@..."
-export operator_factors, operator_properties, is_identity_operator, is_adjoint_factor
+export find, terms, coefficient, wildcard, match_pattern, var"@..."
+export operator_factors, operator_properties, is_identity_operator, is_adjoint_factor, qidentity
 export Algebra, ParametricRule, simplify, action, @algebra
 export InnerProductStructure, InnerProductSpace, inner_product, induced_norm, induced_metric
 export Hilbert, FiniteDimensional, Complete, Bounded, BoundedHom, BoundedHomSpace, isbounded, bound
@@ -48,7 +48,7 @@ export Kets, Bras, Operators, ket, bra, operator, basis_vector, Normalized
 export StateFamily, EigenFamily, eigenket, eigenvalue, with_family
 export with_overlaps, basis_change, change_basis, overlap_matrix
 export operator_matrix, Spec, tr, ptrace, density, density_conditions
-export compile, compiled_terms, evaluate!
+export to_numeric, compiled_terms, evaluate!
 export purity, entropy, spectral_function
 export interpret, generate_map, quantum_role, ket_vector
 export diagram, tikz, structure_diagram, mermaid

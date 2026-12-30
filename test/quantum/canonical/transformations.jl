@@ -343,6 +343,16 @@ end
     @test collect(both) == [a * b => 1, a => 2, b => 1, joint_one => 2]
     @test both[b^0 * a^0] == 2
     @test collect(table(3 + a + b)) == [joint_one => 3, a => 1, b => 1]
+    @test collect(coefficients(one_term)) == [one_term => 1]
+    @test collect(coefficients(one_term + b^0)) == [joint_one => 2]
+    @test collect_coefficients(one_term + b^0) == 2 * joint_one
+    constant = a + 2 * one_term + b + 3 * b^0 + 4
+    @test collect(table(constant)) == [a => 1, joint_one => 9, b => 1]
+    @test collect_coefficients(constant) == a + 9 * joint_one + b
+    @test coefficient(constant, joint_one) == coefficient(constant, b^0 * one_term) == 9
+    @test coefficient(constant, 2 * joint_one) == 9 // 2
+    @test coefficient(constant, a) == coefficient(constant, b) == 1
+    @test isempty(coefficients(one_term + b^0 - 2))
     # Cancelled operators still say which space the scalar acts on.
     @test collect(table((a + 1) - (2 + a))) == [one_term => -1]
     @test_throws ArgumentError coefficients((a + 1) * (a + 1); max_terms=3)

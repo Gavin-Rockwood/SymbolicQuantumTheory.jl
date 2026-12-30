@@ -65,7 +65,49 @@ function total_quantum_path_syntax(expr::CanonicalExpr, relations, bounded::Bool
            canonical_arguments_all(term -> total_quantum_path_syntax(term, relations, bounded), expr.arguments)
 end
 
+const FORMAL_VALIDATION_CACHE_LIMIT = 4096
+
+observe_formal_validation!(::Nothing, entries, hit) = nothing
+
+function observe_formal_validation!(counts::SimplificationCounters,
+                                    ::Dict{JointReductionKey,Tuple{Bool,Bool}}, hit)
+    counts.formal_proof_hits += hit
+    counts.formal_proof_misses += !hit
+    return nothing
+end
+
+function observe_formal_validation!(counts::SimplificationCounters, ::Dict{JointReductionKey,Tuple}, hit)
+    counts.formal_condition_hits += hit
+    counts.formal_condition_misses += !hit
+    return nothing
+end
+
+function cache_formal_validation(compute, cache, expr)
+    (; entries, counters) = cache
+    key = JointReductionKey(expr)
+    previous = get(entries, key, nothing)
+    observe_formal_validation!(counters, entries, previous !== nothing)
+    previous === nothing || return previous
+    result = compute()
+    length(entries) < FORMAL_VALIDATION_CACHE_LIMIT && (entries[key] = result)
+    return result
+end
+
 function declared_formal_expansion_word(expr, scope, relations; allow_scalar_guards=false, formal=nothing)
+    return prove_formal_expansion_word(expr, scope, relations, allow_scalar_guards, formal, nothing)
+end
+
+function cached_formal_expansion_child(expr, scope, relations, formal, cache)
+    accepted, uses_formal = cache_formal_validation(cache, expr) do
+        found = Ref(false)
+        accepted = prove_formal_expansion_word(expr, scope, relations, true, found, cache)
+        return accepted, found[]
+    end
+    formal === nothing || (formal[] |= uses_formal)
+    return accepted
+end
+
+function prove_formal_expansion_word(expr, scope, relations, allow_scalar_guards, formal, cache)
     method = expr.method
     if method === identity
         value = only(expr.arguments)
@@ -84,8 +126,15 @@ function declared_formal_expansion_word(expr, scope, relations; allow_scalar_gua
         return total_quantum_path_syntax(expr, relations, true)
     end
     (method in ((+), (*), (-)) || is_operator_function(method)) || return false
-    canonical_arguments_all(term -> declared_formal_expansion_word(term, scope, relations; allow_scalar_guards, formal),
-                            expr.arguments) && return true
+    child_proved = if cache === nothing
+        canonical_arguments_all(term -> prove_formal_expansion_word(term, scope, relations,
+                                                                    allow_scalar_guards, formal, nothing),
+                                expr.arguments)
+    else
+        canonical_arguments_all(term -> cached_formal_expansion_child(term, scope, relations, formal, cache),
+                                expr.arguments)
+    end
+    child_proved && return true
     # A composite declaration certifies that exact word, including its
     # pairing and system, even if one of its factors has no standalone rule.
     any(algebra -> declared_symbolic_operator(expr, algebra), quantum_bindings(scope)) || return false
@@ -110,7 +159,7 @@ function append_formal_operator_conditions!(conditions, expr, relations)
     return conditions
 end
 
-function formal_operator_endomorphism(expr, scope, relations)
+function formal_operator_evidence(expr, scope, relations; proof_cache=nothing)
     expr.method === identity && return false
     any(quantum_bindings(scope)) do algebra
         has_symbolic_basis_actions(algebra) ||
@@ -119,10 +168,15 @@ function formal_operator_endomorphism(expr, scope, relations)
     end || return false
     contains_operator_adjoint_syntax(expr) || return false
     formal = Ref(false)
-    declared_formal_expansion_word(expr, scope, relations; allow_scalar_guards=true, formal) &&
-        formal[] || return false
-    endpoints = quantum_endpoint_data(expr)
-    return !isempty(endpoints.inputs) && same_joint_boundaries(endpoints.inputs, endpoints.outputs)
+    return prove_formal_expansion_word(expr, scope, relations, true, formal, proof_cache) && formal[]
+end
+
+operator_endomorphism_endpoints(endpoints) =
+    !isempty(endpoints.inputs) && same_joint_boundaries(endpoints.inputs, endpoints.outputs)
+
+function formal_operator_endomorphism(expr, scope, relations; proof_cache=nothing)
+    formal_operator_evidence(expr, scope, relations; proof_cache) || return false
+    return operator_endomorphism_endpoints(quantum_endpoint_data(expr))
 end
 
 function contains_operator_adjoint_syntax(expr)

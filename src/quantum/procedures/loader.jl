@@ -18,10 +18,13 @@ const PROCEDURE_LEGACY_BUILTINS = Dict{Symbol,Any}(
 
 # These are the only implicit bindings in the current stored declaration.
 # Source files never provide a module, a callable object or a path to a Julia binding.
-const PROCEDURE_BUILTINS = merge(PROCEDURE_LEGACY_BUILTINS, Dict{Symbol,Any}(
+const PROCEDURE_PRE_QEYE_BUILTINS = merge(PROCEDURE_LEGACY_BUILTINS, Dict{Symbol,Any}(
     :propagator => propagator, :dyson => dyson, :magnus => magnus, :fer => fer,
     :commutator_free => commutator_free,
     :factor_integrals => factor_integrals, :evaluate_integrals => evaluate_integrals,
+))
+const PROCEDURE_BUILTINS = merge(PROCEDURE_PRE_QEYE_BUILTINS, Dict{Symbol,Any}(
+    :qidentity => qidentity, :qeye => qidentity,
 ))
 
 # The first pass checks the entire grammar and resolves names. Only the
@@ -168,6 +171,33 @@ function stored_value(scope, x)
     throw(ArgumentError("unsupported stored procedure expression: $(x.head)"))
 end
 
+function stored_inline_step(scope::ProcedureInputs, name, body)
+    nested = ProcedureInputs(union(scope.locals, (name,)), scope.required, scope.builtins)
+    stored_value(nested, body)
+    return nothing
+end
+
+function stored_inline_step(scope::StoredProcedureValues, name, body)
+    bindings = Dict{Symbol,Any}()
+    environment = scope
+    while environment !== nothing
+        for (key, value) in environment.values
+            haskey(bindings, key) && continue
+            charge_procedure_work!(scope)
+            bindings[key] = value
+        end
+        environment = environment.parent
+    end
+    captured = StoredProcedureValues(bindings, Set{Symbol}(), Set{Symbol}(), nothing,
+                                     Ref(PROCEDURE_TREE_LIMIT), scope.exports, nothing)
+    function inline_step(current)
+        local_scope = StoredProcedureValues(Dict{Symbol,Any}(name => current), Set((name,)), Set{Symbol}(),
+                                            captured, Ref(PROCEDURE_TREE_LIMIT), captured.exports, nothing)
+        return stored_value(local_scope, body)
+    end
+    return procedure_step(inline_step)
+end
+
 function stored_assignment!(scope, algebras, lhs, rhs)
     names = Meta.isexpr(lhs, :tuple) ? lhs.args : (lhs,)
     !isempty(names) && all(procedure_identifier, names) && allunique(names) ||
@@ -303,7 +333,9 @@ function stored_statement!(scope, steps, algebras, entry, path)
             dictionary[index] = value
         end
     elseif kind === :step
-        step = stored_call(scope, entry.args[3], entry.args[4:end]; step=true)
+        inline = procedure_inline_step(entry)
+        step = inline === nothing ? stored_call(scope, entry.args[3], entry.args[4:end]; step=true) :
+               stored_inline_step(scope, inline...)
         if scope isa StoredProcedureValues
             charge_procedure_work!(scope)
             for argument in Iterators.flatten((step.args, values(step.kwargs)))
@@ -399,8 +431,9 @@ direct named calls, arithmetic, adjoints, public algebra members, tuples,
 vectors, dictionaries, indexing, explicit keywords and argument splats.
 Use `for` over bounded integer ranges, tuples, vectors or `eachindex` of
 matching tuples and vectors. Conditions must return `Bool`. Assign dictionary
-entries through a local name initialized with `Dict(...)`. The full recipe
-is validated before construction, and a work limit bounds expansion.
+entries through a local name initialized with `Dict(...)`. An inline step
+has one named argument for the current expression and a single body expression.
+The full recipe is validated before construction, and a work limit bounds expansion.
 Computed call targets, module-qualified calls and other macros are rejected.
 """
 function load_procedure(tree::Expr; bindings=(;))

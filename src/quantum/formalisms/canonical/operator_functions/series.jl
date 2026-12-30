@@ -97,18 +97,27 @@ function find_operator_series_target(expr, target, inherited)
 end
 
 """
-    power_series(expr::QExpr; order, at=nothing, max_terms=4096)
+    power_series(expr::QExpr; order, at=nothing, max_terms=4096, simplify_expanded=false, facts=Relations())
 
 Expand a formal operator `cos`, `exp`, or `sin` through degree `order`
 of its full argument about zero. Retain ordered products without
 distributing over sums. The result is a truncation. The exact factorial
 weights use immutable integer arithmetic for orders 0 through 33.
 `max_terms` bounds the size of the retained factored terms.
+Use `simplify` or `order_operators` directly on the result to normal-order
+eligible polynomials with declared scalar commutators before distributing
+their products. Normal ordering can produce lower-degree corrections from
+retained powers. The cutoff still applies to the degree before ordering.
 
+Set `simplify_expanded=true` to simplify the generated series with
+`facts` before returning it or inserting it into a larger expression.
+`max_terms` still applies to the factored series before simplification.
 Pass `at=target` to replace all matching occurrences of a selected
-operator function. An absent target leaves the expression unchanged.
+operator function with the same series. An absent target leaves the
+expression unchanged.
 """
-function power_series(expr::CanonicalExpr; order, at=nothing, max_terms=4096)
+function power_series(expr::CanonicalExpr; order, at=nothing, max_terms=4096,
+                      simplify_expanded::Bool=false, facts::Relations=Relations())
     order isa Integer && !(order isa Bool) && 0 <= order <= 33 ||
         throw(ArgumentError("order must be an integer between 0 and 33"))
     max_terms isa Integer && !(max_terms isa Bool) && 0 < max_terms <= typemax(Int) ||
@@ -116,10 +125,9 @@ function power_series(expr::CanonicalExpr; order, at=nothing, max_terms=4096)
     target = at === nothing ? expr : at
     target isa CanonicalExpr && is_taylor_operator_function(target.method) ||
         throw(ArgumentError("power_series requires an operator cos, exp, or sin target"))
-    if at === nothing
-        return operator_series_expansion(target, Int(order), Int(max_terms))
-    end
-    matched = find_operator_series_target(expr, target, nothing)
+    matched = at === nothing ? target : find_operator_series_target(expr, target, nothing)
     matched === nothing && return expr
-    return substitute(expr, target => operator_series_expansion(matched, Int(order), Int(max_terms)))
+    series = operator_series_expansion(matched, Int(order), Int(max_terms))
+    simplify_expanded && (series = simplify(series, facts))
+    return at === nothing ? series : substitute(expr, target => series)
 end

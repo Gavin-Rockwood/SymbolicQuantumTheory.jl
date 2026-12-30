@@ -192,6 +192,9 @@ function procedure_syntax(node)
     node isa Expr || return node
     if node.head === :macrocall && length(node.args) >= 2
         return Expr(:macrocall, first(node.args), nothing, map(procedure_syntax, node.args[3:end])...)
+    elseif Meta.isexpr(node, :->, 2)
+        argument, body = map(procedure_syntax, node.args)
+        return Expr(:->, argument, Meta.isexpr(body, :block) ? body : Expr(:block, body))
     end
     return Expr(node.head, (procedure_syntax(a) for a in node.args if !(a isa LineNumberNode))...)
 end
@@ -208,8 +211,10 @@ procedure_tree(procedure::StoredProcedure) = deepcopy(procedure.tree)
     @procedure name(q1, q2) begin ... end
 
 Build a reusable calculation. `@step` passes the current expression as the
-first argument. Without algebra inputs, assignments and step arguments are
-evaluated once when the procedure is built. With algebra inputs, they are
+first argument. Use `@step H -> operation(H, argument(H))` to compute
+arguments from the expression at execution time. Without algebra inputs,
+assignments and ordinary step arguments are evaluated once when the procedure
+is built. With algebra inputs, they are
 evaluated once per call, using the supplied `QAlgebra` instances. Call
 `procedure(H, left, right)` to bind `q1` and `q2`. Use `(q1,)` for one
 anonymous input. The named form also binds the returned callable.

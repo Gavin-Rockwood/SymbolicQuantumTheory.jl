@@ -4,6 +4,7 @@ using Test
 using LinearAlgebra: kron
 using SparseArrays: issparse, sparse, spdiagm, spzeros
 using SymbolicQuantumTheory
+using SymbolicQuantumTheory: compile
 using SymbolicQuantumTheory.Symbolics: @variables
 import QuantumToolbox as QT
 
@@ -183,5 +184,72 @@ if Base.find_package("SciMLBase") !== nothing && Base.find_package("OrdinaryDiff
             @test unitary.data isa Matrix
             @test unitary.data ≈ exp(Matrix(expected)) atol=1e-9
         end
+    end
+end
+
+@testset "Numerical operators are ready for the QuantumToolbox solver" begin
+    @variables t gap drive calibration inactive
+    q = HilbertSpace(:numeric_qt; dimension=2)
+    X, Z = operator(:X, q), operator(:Z, q)
+    ψ = ket(:ψ, q)
+    x, z = QT.sigmax(), QT.sigmaz()
+    bindings = Dict(X => x, Z => z, ψ => QT.basis(2, 0))
+    H = 5 + gap * Z + (calibration + drive * cos(t)) * X
+    refs = Dict(gap => 3, calibration => 2, inactive => 42)
+    evolution = to_numeric(H, bindings, refs; time=t, scalar=1//2)
+    @test evolution isa QT.QuantumObjectEvolution
+    @test evolution(Dict(drive => 4), 0.25) ≈ (5QT.qeye(2) + 3z + (2 + 4cos(0.25)) * x) / 2
+    no_time = to_numeric(gap * Z + drive * X, bindings, refs; scalar=2)
+    @test no_time(Dict(drive => 4), 0.25) ≈ 2 * (3z + 4x)
+    timed = to_numeric(cos(t) * X, bindings; time=t)
+    @test timed(nothing, 0.25) ≈ cos(0.25) * x
+    fixed = to_numeric(gap * Z, bindings, refs; time=t, scalar=1//2)
+    @test QT.isoper(fixed)
+    @test fixed ≈ 1.5z
+end
+
+@testset "Fixed factors are packed into QuantumToolbox matrices" begin
+    @variables α β g
+    space = HilbertSpace(:numeric_qt_fixed_factors; dimension=2)
+    X, Z = operator(:X, space), operator(:Z, space)
+    x, z = QT.sigmax(), QT.sigmaz()
+    H = α * X + (β * g / 2) * Z
+    refs = Dict(α => 3, β => 5)
+    plan = compile(H, space, Dict(X => x, Z => z); parameters=refs, scalar=2π, storage=:sparse)
+    (; constant, terms) = compiled_terms(plan)
+    matrix, coefficient = only(terms)
+    @test constant.data ≈ 6π * x.data
+    @test matrix.data ≈ 5π * z.data
+    @test coefficient(Dict(g => 0.18), 0.4) == 0.18
+
+    bindings = Dict(X => sparse(x.data), Z => sparse(z.data))
+    evolution = to_numeric(H, bindings, refs; scalar=2π, storage=:sparse)
+    result = evolution(Dict(g => 0.18), 0.4)
+    @test issparse(result.data)
+    @test result.data ≈ 6π * x.data + 0.9π * z.data
+end
+
+@testset "Native numerical objects retain precision with exact coefficients" begin
+    @variables g t
+    q = HilbertSpace(:native_numeric_precision; dimension=2)
+    X, ψ = operator(:X, q), ket(:ψ, q)
+    rational = big(1)//big(7)
+    for T in (Float32, Float64, BigFloat)
+        matrix = sparse(Complex{T}[0 1; 1 0])
+        op = QT.QuantumObject(matrix; type=QT.Operator())
+        state = QT.QuantumObject(Complex{T}[1, 0]; type=QT.Ket())
+        bindings = Dict(X => op, ψ => state)
+        fixed = Dict(g => T(2))
+        fixed_op = to_numeric((sqrt(g) + rational) * X, bindings, fixed)
+        @test eltype(fixed_op.data) === Complex{T}
+        @test issparse(fixed_op.data)
+        fixed_ψ = to_numeric((sqrt(g) + rational) * ψ, bindings, fixed)
+        @test eltype(fixed_ψ.data) === Complex{T}
+        evolution = to_numeric((g + rational * cos(t)) * X, bindings; time=t)
+        sample = evolution(Dict(g => 2.0), 0.25)
+        @test eltype(sample.data) === Complex{T}
+        @test sample.data ≈ (T(2) + T(rational) * cos(T(0.25))) * matrix
+        waveform = evolution(Dict(g => (t::Float64) -> 2t), 0.25)
+        @test waveform.data ≈ (T(0.5) + T(rational) * cos(T(0.25))) * matrix
     end
 end

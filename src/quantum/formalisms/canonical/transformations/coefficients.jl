@@ -25,6 +25,19 @@ function ordered_weight_and_word(term, relations)
     return ordered_weight!(word, 1, term, relations), word
 end
 
+coefficient_identity_word(word) = all(quantum_identity_operand, word)
+
+function coefficient_sum_identity(expr, words, relations)
+    expr.method === (+) && any(coefficient_identity_word, words) || return nothing
+    return operator_sum_identity(expr, relations)
+end
+
+function coefficient_product(word, neutral)
+    neutral !== nothing && coefficient_identity_word(word) && return neutral
+    isempty(word) && return CanonicalExpr(1)
+    return quantum_rebuild(*, word)
+end
+
 function weighted_quantum_word(weight, word)
     isempty(word) && return CanonicalExpr(weight)
     value = quantum_rebuild(*, word)
@@ -58,6 +71,7 @@ Base.hash(word::OrderedQuantumWord, seed::UInt) =
 
 Collect scalar weights of repeated ordered words in a canonical quantum sum.
 Word factors and the first occurrence of each word retain their written order.
+Scalar constants and identity words share the identity on the sum's support.
 """
 function collect_coefficients(expr::CanonicalExpr, relations::Relations=Relations())
     expr.method === (+) || return expr
@@ -65,8 +79,17 @@ function collect_coefficients(expr::CanonicalExpr, relations::Relations=Relation
         words = Vector{CanonicalExpr}[]
         weights = ScalarValue[]
         positions = Dict{OrderedQuantumWord,Int}()
+        neutral = if canonical_arguments_any(identity_sum_term, expr.arguments)
+            operator_sum_identity(expr, relations)
+        end
+        normalized = false
         for term in expr.arguments
             weight, word = ordered_weight_and_word(term, relations)
+            if neutral !== nothing && coefficient_identity_word(word)
+                original = isempty(word) ? nothing : quantum_rebuild(*, word)
+                normalized |= !isequal(original, neutral)
+                word = CanonicalExpr[neutral]
+            end
             index = get!(positions, OrderedQuantumWord(word), length(words) + 1)
             if index > length(words)
                 push!(words, word)
@@ -76,7 +99,7 @@ function collect_coefficients(expr::CanonicalExpr, relations::Relations=Relation
             end
         end
         reduced_weights = map(weight -> reduce_exact_scalar(weight, relations), weights)
-        length(words) == length(expr.arguments) && isequal(weights, reduced_weights) && return nothing
+        !normalized && length(words) == length(expr.arguments) && isequal(weights, reduced_weights) && return nothing
         terms = CanonicalExpr[]
         zeros = CanonicalExpr[]
         for (weight, word) in zip(reduced_weights, words)
@@ -265,10 +288,11 @@ total that is exactly zero is dropped. Coefficients are not simplified, so a
 symbolic zero that needs rearranging is kept. Sums, integrals and operator
 functions that stay held are single terms.
 
-A scalar term belongs to the identity on the systems of the operator terms,
-including terms that cancel. Look it up as `a^0`, or as `a^0 * b^0` for two
-systems. It belongs to `1` when there is no such identity, as for a number on
-its own or beside an overlap. `max_terms` limits the expansion as in
+A scalar term or explicit identity belongs to the identity on the systems of
+all operator terms, including terms that cancel. For algebras `q` and `r`,
+look it up as `q.I` or the joint identity `q.I * r.I`. A scalar term belongs
+to `1` when there is no such identity, as for a number on its own or beside
+an overlap. `max_terms` limits the expansion as in
 [`expand`](@ref).
 
     coefficients(series::Tuple, relations=Relations(); max_terms=4096)
@@ -281,20 +305,13 @@ function coefficients(expr::CanonicalExpr, relations::Relations=Relations(); max
     # `expand` leaves some products factored, such as `(a + 1) * ψ`.
     expansion_term_count(expanded, max_terms)
     terms = expanded_quantum_terms(expanded, false, relations)
-    split = map(filter(!quantum_zero_syntax, terms)) do term
-        weight, word = ordered_weight_and_word(term, relations)
-        key = isempty(word) ? nothing : length(word) == 1 ? only(word) : quantum_rebuild(*, word)
-        return key, weight
-    end
-    neutral = nothing
-    if any(isnothing ∘ first, split)
-        others = Tuple(key for (key, _) in split if key !== nothing)
-        neutral = isempty(others) ? nothing : ordered_remainder_identity(others, relations)
-        neutral = something(neutral, CanonicalExpr(1))
+    split = [ordered_weight_and_word(term, relations) for term in terms if !quantum_zero_syntax(term)]
+    neutral = if length(terms) > 1 && any(pair -> coefficient_identity_word(last(pair)), split)
+        operator_sum_identity(ordered_sum(terms, expanded.algebra), relations)
     end
     result = OrderedDict{CanonicalExpr,ScalarValue}()
-    for (word, weight) in split
-        key = something(word, neutral)
+    for (weight, word) in split
+        key = coefficient_product(word, neutral)
         result[key] = haskey(result, key) ? add_quantum_scalars(result[key], weight, relations) : weight
     end
     return filter!(entry -> !is_additive_zero(last(entry)), result)

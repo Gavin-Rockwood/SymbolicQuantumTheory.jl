@@ -29,6 +29,9 @@ The [single-transmon notebook](../../examples/procedures.ipynb) runs the
 first recipe entirely in SQT. The later SW and optimization sections
 describe future uses. Changes to QuantumDevices (QD) are out of scope.
 
+The [procedure performance log](to_boson_performance.md) tracks timings
+and optimization candidates for the three-mode oscillator conversion.
+
 ## Write the calculation as a procedure
 
 For several modes, use [procedure control flow](procedure_control_flow.md)

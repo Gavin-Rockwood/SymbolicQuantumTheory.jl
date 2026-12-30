@@ -209,6 +209,19 @@ end
         @test occursin("power_series", repr(named))
     end
 
+    @testset "Simplifying a Taylor series within its procedure step" begin
+        @variables series_scale
+        facts = Relations(equations=(Equation(QExpr(series_scale), 2),))
+        target = sin(series_scale * b.a)
+        recipe = @procedure begin
+            @step power_series at=target order=1 simplify_expanded=true facts=facts
+        end
+        result, history = recipe(target + b.N)
+        @test result == 2 * b.a + b.N
+        @test only(history.steps).kwargs.simplify_expanded
+        @test only(history.steps).kwargs.facts == facts
+    end
+
     @testset "Only actual fresh scalar replacements define shorthand" begin
         name_frequency = @procedure begin
             @step substitute f => ω

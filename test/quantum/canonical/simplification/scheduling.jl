@@ -1,4 +1,50 @@
 function scheduling_cases()
+    @testset "Operator identities and scalar offsets across systems" begin
+        @algebra IdentityProbe begin
+            @operator A :hermitian
+            @operator B :hermitian
+        end
+        q, r = IdentityProbe(:identity_q), IdentityProbe(:identity_r)
+        iq, ir = operator(identitymap(q.space)), operator(identitymap(r.space))
+        joint = iq * ir
+        H = q.A + r.B
+        @variables c
+        @test domain(H + c) == codomain(H + c) == Set((q.space, r.space))
+        @test simplify(iq + ir) == 2joint
+        @test simplify(H + c) == H + c * joint
+        @test simplify(iq + H + ir) == 2joint + H
+        @test simplify(iq - ir) == simplify(0 * joint)
+        @test domain(simplify(iq - ir)) == domain(joint)
+        @test simplify(iq * ir * iq) == joint
+        @test simplify(q.A * ir * iq * q.B) == q.A * ir * q.B
+        @test simplify(QExpr(2) + 3) == 5
+        @test_throws DimensionMismatch domain(ket(:v, q.space) + 2)
+    end
+
+    @testset "Basis product normalization stays within a product revision" begin
+        @algebra BasisNormalizationRevision begin
+            @operator a
+            @order a' a
+            @commutators begin
+                [a, a'] => 1
+            end
+            @basis number(n ∈ ℕ₀) begin
+                @action a' => sqrt(n + 1) * number(n + 1)
+            end
+        end
+        q = BasisNormalizationRevision(:basis_normalization_revision)
+        input = q.a' * q.a
+        changed = 2 * q.a' * q.a
+        ctx = SQT.SimplificationContext(q, Relations(), Ref(100))
+        visit = SQT.SimplificationVisit(input, ctx)
+        @test SQT.scheduled_action(input, ctx, q, Ref(100), visit) === nothing
+        @test first(visit.basis_normalization) === input
+        @test last(visit.basis_normalization) == input
+        @test SQT.scheduled_coefficient(input, ctx, q, nothing, visit; distribute=true, spent=Ref(0)) === nothing
+        @test SQT.scheduled_coefficient(changed, ctx, q, nothing, visit; distribute=true, spent=Ref(0)) === nothing
+        @test simplify(changed) == changed
+    end
+
     @testset "Held functions leave adjacent rules eligible" begin
         @algebra HeldProbe begin
             @operator A

@@ -107,7 +107,7 @@ z = [ -1 0; 0 1 ]
 up = [0 0; 1 0]
 operators = Dict(q.Z => z, q.D => up, q.U => up')
 lab = propagator(sw, (a, b))
-gate = compile(lab, q, operators; free_parameters=(a, b, g, ω))
+gate = SymbolicQuantumTheory.compile(lab, q, operators; free_parameters=(a, b, g, ω))
 start, stop, strength, frequency = 0.2, 1.7, 0.04, 1.5
 predicted_gate = gate(start, stop, strength, frequency)
 round.(predicted_gate; digits=6)
@@ -128,10 +128,10 @@ function exact_gate(lo, hi, coupling, ν)
 end
 
 reference = exact_gate(start, stop, strength, frequency)
-effective = compile(sw.effective_hamiltonian, q, operators;
+effective = SymbolicQuantumTheory.compile(sw.effective_hamiltonian, q, operators;
                     free_parameters=(g, ω))
 bare = exp(-im * (stop-start) * effective(strength, frequency))
-W = compile(dressing(sw, t), q, operators; free_parameters=(t, g, ω))
+W = SymbolicQuantumTheory.compile(dressing(sw, t), q, operators; free_parameters=(t, g, ω))
 @assert predicted_gate ≈ W(stop, strength, frequency) * bare * W(start, strength, frequency)'
 bare_error = norm(bare - reference)
 dressed_error = norm(predicted_gate - reference)
@@ -172,7 +172,7 @@ coupling, while Magnus counts terms in the time evolution generator.
 lo, hi = 0.2, 0.35
 short_gate = magnus(resonant, (lo, hi); order=2)
 integrated = evaluate_integrals(short_gate)
-on_resonance = compile(integrated, q, operators; free_parameters=(g,))
+on_resonance = SymbolicQuantumTheory.compile(integrated, q, operators; free_parameters=(g,))
 resonant_error = norm(on_resonance(strength) - exact_gate(lo, hi, strength, 2))
 @assert resonant_error < 1e-4 # hide
 resonant_error

@@ -84,3 +84,78 @@ end
     @test coefficient(keep_only(mixed, reverse)) == 3
     @test coefficient(set_zero(mixed, reverse; exact=true)) == 2
 end
+
+@testset "Named wildcard captures and constraints" begin
+    @algebra CapturedAlphabet begin
+        @operator A B C
+    end
+    A, B, C = CapturedAlphabet.A, CapturedAlphabet.B, CapturedAlphabet.C
+    x, y, weight = wildcard(:x), wildcard(:y), wildcard(:weight)
+    same = cos(x * x)
+    expr = 2cos(A*A) - 3cos(A*B) + cos(B*B) + C
+    @test find(expr, same) == [cos(A*A), cos(B*B)]
+    @test terms(expr; proportional_to=same) == [2cos(A*A), cos(B*B)]
+    distinct = match_pattern(cos(x*y); constraints=(p -> p.x != p.y,))
+    @test keep_only(expr, distinct) == -(3cos(A*B))
+    @test set_zero(expr, distinct; exact=true) == 2cos(A*A) + cos(B*B) + C
+    @test isempty(find(expr, match_pattern(cos(x*y); constraints=(p -> false,))))
+    @test find(cos(2A) + cos(3B), match_pattern(cos(weight*x); constraints=(p -> p.weight === 2, p -> p.x == A))) ==
+          [cos(2A)]
+    @test find(cos(A*B), match_pattern(cos(x*(@...)); constraints=(p -> keys(p) == (:x,),))) ==
+          [cos(A*B)]
+    @test_throws ArgumentError find(expr, match_pattern(cos(x*y); constraints=(p -> p.x,)))
+end
+
+@testset "Constrained exponents within expressions" begin
+    @algebra PowerSelectionAlphabet begin
+        @operator A B C
+    end
+    q = PowerSelectionAlphabet
+    A, B, C = q.A, q.B, q.C
+    @variables θ
+    n, m, x = wildcard(:n), wildcard(:m), wildcard(:x)
+    unequal = match_pattern(A^n * B^m; constraints=(p -> p.n isa Integer && p.m isa Integer && p.n != p.m,))
+    balanced = A^n * B^n
+    symbolic = A^θ
+    mixed = 3A^2*B - 2B^2 + A*B + B*A + A*B*A + C + q.I + symbolic
+    selected = [3A^2*B, -(2B^2)]
+    @test terms(mixed; proportional_to=unequal) == selected
+    @test terms(mixed; proportional_to=balanced) == [A*B, q.I]
+    @test keep_only(mixed, unequal) == sum(selected)
+    @test set_zero(mixed, unequal; exact=true) == A*B + B*A + A*B*A + C + q.I + symbolic
+    @test isempty(terms(2q.I; proportional_to=unequal))
+    @test isempty(terms(A^θ; proportional_to=balanced))
+    @test isempty(terms(qidentity(PowerSelectionAlphabet(:other).A); proportional_to=balanced))
+
+    held = match_pattern(A^n; constraints=(p -> isequal(p.n, θ),))
+    @test terms(A^2 + A^θ; proportional_to=held) == [A^θ]
+    @test terms(A^θ; proportional_to=match_pattern(x^n; constraints=(p -> p.x == A && isequal(p.n, θ),))) ==
+          [A^θ]
+    bounded = match_pattern(A^n * B^m; constraints=(p -> p.n <= 2, p -> p.m == 0))
+    @test terms(A^3 + A^2 + B + q.I; proportional_to=bounded) == [A^2, q.I]
+    @test terms(cos(A^2*B) + cos(B*A^2); proportional_to=cos(unequal)) == [cos(A^2*B)]
+
+    external = match_pattern(A^n * cos(x); constraints=(p -> p.n == 2 && p.x == B,))
+    @test terms(A^2*cos(B) + cos(B)*A^2; proportional_to=external) == [A^2*cos(B)]
+    @test terms(A^2*B; proportional_to=match_pattern(A^n*x; constraints=(p -> p.n == 2 && p.x == B,))) ==
+          [A^2*B]
+    @test terms(A^2; proportional_to=match_pattern(A^n*x; constraints=(p -> p.n == 1 && p.x == A,))) ==
+          [A^2]
+    @test terms((A*B)^2*C; proportional_to=match_pattern((A*B)^n*x; constraints=(p -> p.n == 2 && p.x == C,))) ==
+          [(A*B)^2*C]
+    split_run = match_pattern(A^n*x*A^m; constraints=(p -> p.n == 0 && p.m == 1 && p.x == A,))
+    @test terms(A^2; proportional_to=split_run) == [A^2]
+    @test terms(A^2; proportional_to=match_pattern(A^n*A^m; constraints=(p -> p.n == p.m,))) == [A^2]
+    @test terms(cos(A^2); proportional_to=match_pattern(cos(A^n*x*A^m); constraints=(p -> p.n == 0 && p.m == 1,))) ==
+          [cos(A^2)]
+
+    @algebra OtherPowerSelection q.space begin
+        @operator A
+    end
+    @test isempty(terms(A^2; proportional_to=OtherPowerSelection.A^n))
+
+    r = PowerSelectionAlphabet(:spectator)
+    across = A^n * r.A^n
+    @test terms(A*r.A + r.A*A; proportional_to=across) == [A*r.A]
+    @test domain(set_zero(A + r.A^2, r.A^n; exact=true)) == Set((q.space, r.space))
+end

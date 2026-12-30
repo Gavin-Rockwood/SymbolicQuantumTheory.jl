@@ -10,7 +10,7 @@ function compiled_evaluation_case(dimension, terms)
     operators = [operator(Symbol(:evaluation_term_, n), space) for n in 1:terms]
     matrices = [[1 / (n + row + col) for row in 1:dimension, col in 1:dimension] for n in 1:terms]
     H = sum(sin(n * g) * op for (n, op) in enumerate(operators))
-    return compile(H, space, Dict(zip(operators, matrices)); scalar=2π, energy_shift=0.125)
+    return SymbolicQuantumTheory.compile(H, space, Dict(zip(operators, matrices)); scalar=2π, energy_shift=0.125)
 end
 
 function evaluate_batch(evaluate_case, values)

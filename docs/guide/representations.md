@@ -39,6 +39,49 @@ in_z = change_basis(in_x, Qubit.z, Qubit.x)
 in_z
 ```
 
+## Convert from numerical assignments
+
+Use `to_numeric` when you already have matrices or state vectors for the
+symbolic operators and kets in your model. You can reuse a single
+`assignments` dictionary across a Hamiltonian and a state. Supply
+`value_assignment` separately to fix scalar coefficients.
+
+```@example guide-representations
+Symbolics.@variables gap
+assignments = Dict(Qubit.X => [0 1; 1 0], Qubit.Z => [1 0; 0 -1],
+                   Qubit.z(0) => [1, 0])
+value_assignment = Dict(gap => 2)
+numeric_H = to_numeric(Qubit.X + gap * Qubit.Z, assignments, value_assignment)
+numeric_ψ = to_numeric(Qubit.z(0), assignments, value_assignment)
+@assert numeric_H == [2 1; 1 -2] && numeric_ψ == [1, 0] # hide
+(; numeric_H, numeric_ψ)
+```
+
+For kets, `states` can generate a numerical basis ket from its labels
+when there is no explicit assignment. Map each bound basis family to its
+own callable, or supply one callable when the same convention applies to
+every basis family in the state. The callable receives the labels as
+positional arguments and runs only for basis kets needed by the expression.
+
+```@example guide-representations
+z_state = n -> n == 0 ? [1, 0] : [0, 1]
+superposition = (Qubit.z(0) + Qubit.z(1)) / 2
+generated = to_numeric(superposition; states=Dict(Qubit.z => z_state))
+@assert generated == [1//2, 1//2] # hide
+generated
+```
+
+For composite expressions, set `spaces=(left, right)` to choose the tensor
+order. The rightmost system varies fastest. A full-support joint ket binding
+can establish this order for both the operator and ket conversion.
+
+With QuantumToolbox inputs, fixed expressions return an operator or ket.
+An operator with unfixed scalar coefficients multiplying fixed matrices
+returns a `QuantumToolbox.QobjEvo`.
+Pass `time=t` to let the solver supply the value of the symbolic time
+variable. Supply the other free values in the solver's parameter dictionary
+`p`, keyed by their Symbolics variables so each callback reads `p[var]`.
+
 ## Represent an operator
 
 `operator_matrix(A, target, source)` uses the same row and column convention, with `A` between the target bra and source ket. The two-argument form uses the same family on both sides. The result is an ordinary Julia matrix.
@@ -104,11 +147,16 @@ For an irregular selection, list complete labels instead. For example, `labels=[
 
 The [lattice hopping example](../examples/lattice-hopping.md#Follow-one-hop) uses the same tuple selection for occupation states in a many-body basis.
 
-## Reuse a numerical operator
+## Reuse a matrix compilation plan
+
+The advanced examples below use the internal matrix compilation engine,
+`SymbolicQuantumTheory.compile`, to inspect compiled terms or reuse one plan
+across numerical evaluations. Use `to_numeric` for direct conversion
+to a matrix, state vector or QuantumToolbox object.
 
 Suppose you have already chosen a basis and want to sweep the coupling
 $g$ in $H(g) = g X_1 Z_2$. The two small matrices stay fixed for the
-whole sweep. Give `compile` the system order and a dictionary mapping
+whole sweep. Give the compiler the system order and a dictionary mapping
 each local operator to its matrix. You can use matrices from
 `operator_matrix` or supply your own.
 
@@ -127,7 +175,7 @@ change the local matrices or the order of the systems.
 Symbolics.@variables g
 local_matrices = Dict(q1.X => operator_matrix(q1.X, q1.z),
                       q2.Z => operator_matrix(q2.Z, q2.z))
-coupling = compile(g * joint, (q1, q2), local_matrices; free_parameters=(g,))
+coupling = SymbolicQuantumTheory.compile(g * joint, (q1, q2), local_matrices; free_parameters=(g,))
 @assert coupling(2) == 2 * in_order # hide
 @assert coupling(Dict(g => -1)) == -in_order # hide
 coupling(2)
@@ -164,7 +212,7 @@ generally prevents this separation. Evaluate that plan directly.
 ```@example guide-representations
 Symbolics.@variables detuning
 pulse_matrices = merge(local_matrices, Dict(q1.Z => operator_matrix(q1.Z, q1.z)))
-pulse = compile(detuning * q1.Z + g * joint, (q1, q2), pulse_matrices;
+pulse = SymbolicQuantumTheory.compile(detuning * q1.Z + g * joint, (q1, q2), pulse_matrices;
                 parameters=Dict(detuning => 1 // 2), free_parameters=("g",))
 pulse_values = Dict("g" => t -> t^2)
 pulse_time = 1 // 2
@@ -190,7 +238,7 @@ matrix $2\pi X_1 Z_2$. Each call overwrites the destination with the
 constant matrix plus the driven contribution at the requested time.
 
 ```@example guide-representations
-angular_pulse = compile((detuning + g) * joint + detuning * q1.Z,
+angular_pulse = SymbolicQuantumTheory.compile((detuning + g) * joint + detuning * q1.Z,
                         (q1, q2), pulse_matrices; parameters=Dict(detuning => 1 // 2),
                         free_parameters=("g",), scalar=2π)
 angular_parts = compiled_terms(angular_pulse)
@@ -256,7 +304,7 @@ $\nu=2$ and $T=\pi/4$, the area is $\pi/8-1/4$.
 drive = integral(τ * cos(ν * τ) * Qubit.X, τ, (0, duration))
 integrated = evaluate_integrals(drive, nonzero)
 x = operator_matrix(Qubit.X, Qubit.z)
-area_matrix = compile(integrated, Qubit, Dict(Qubit.X => x);
+area_matrix = SymbolicQuantumTheory.compile(integrated, Qubit, Dict(Qubit.X => x);
                       free_parameters=(ν, duration))
 @assert area_matrix(2, π/4) ≈ (π/8 - 1/4) * x # hide
 area_matrix(2, π/4)
@@ -308,7 +356,7 @@ generator with `magnus(U; order=2, generator=true)` and use
 `evaluate_integrals` for polynomials and their products with finite
 harmonics. Gaussian envelopes stay inside held integrals. When some
 integrals remain, load the optional solver and pass
-`integrator=(; method=:adaptive)` to `compile`. The integration variable
+`integrator=(; method=:adaptive)` to the compiler. The integration variable
 stays inside the integral. The callable takes the free pulse parameters.
 
 Here is a complete example for a pulse that lasts 1.25 carrier cycles.
@@ -342,7 +390,7 @@ U = propagator(H, (a, b); time=t, hbar=1);
 options = (; method=:adaptive, abstol=1e-11, reltol=1e-9,
            maxsteps=100_000, maxstates=4096)
 
-gate = compile(exp(Ω2), PulseQubit, operators;
+gate = SymbolicQuantumTheory.compile(exp(Ω2), PulseQubit, operators;
     free_parameters=[A], storage=:dense, integrator=options);
 gate(0.15)
 ```
@@ -375,7 +423,7 @@ long pulses, even if the two moments are known to high precision.
 
 Three oscillators with ten levels each give a joint dimension of
 $10^3 = 1000$. Adding a two-level spectator doubles it, even when the
-Hamiltonian acts only on the oscillators. By default, `compile` accepts
+Hamiltonian acts only on the oscillators. By default, the compiler accepts
 the first layout and rejects the second before copying the bindings or
 building any joint matrices. To allow the larger layout deliberately,
 pass `max_dims=2000`.
@@ -429,7 +477,7 @@ the same fixed operators and pulse callbacks to `QT.QobjEvo`.
 import QuantumToolbox as QT
 
 bindings = Dict(q1.X => QT.sigmax(), q1.Z => QT.sigmaz(), q2.Z => QT.sigmaz())
-drive = compile(0.5 * q1.Z + g * joint, (q1, q2), bindings)
+drive = SymbolicQuantumTheory.compile(0.5 * q1.Z + g * joint, (q1, q2), bindings)
 envelope = Dict(g => t -> sin(t))
 sample = drive(envelope, 0.25)
 
@@ -460,8 +508,8 @@ To discover products programmatically, use
 
 ```@example guide-representations
 shift_product = Charge.S' * Charge.S
-projected_factors = compile(shift_product, Charge, Dict(Charge.S => T))
-projected_product = compile(shift_product, Charge,
+projected_factors = SymbolicQuantumTheory.compile(shift_product, Charge, Dict(Charge.S => T))
+projected_product = SymbolicQuantumTheory.compile(shift_product, Charge,
                             Dict(Charge.S => T, shift_product => whole_product))
 @assert projected_factors() == T' * T # hide
 @assert projected_product() == whole_product # hide

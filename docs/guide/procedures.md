@@ -210,6 +210,26 @@ _, short_log = short(H3)
 (length(log3.steps), length(short_log.steps))
 ```
 
+## Drop an energy offset
+
+An inline step uses `@step H -> …` to name the expression entering the step. Here `qidentity(H)` selects its identity. Expand and simplify first to expose the offset as an identity summand, then remove it before grouping terms. Version 2 YAML stores the argument name and body expression. Saved recipes recognize `qidentity` without an external binding. Supply any other named functions through `bindings` when reloading.
+
+```@example guide-procedures
+@procedure remove_offset begin
+    @step expand
+    @step simplify
+    @step H -> set_zero(H, qidentity(H); exact=true)
+end
+
+shifted_H = q1.N + q2.N + 3
+centered_H, _ = remove_offset(shifted_H)
+@assert centered_H == q1.N + q2.N # hide
+offset_path = joinpath(mktempdir(), "remove_offset.yaml")
+save_procedure(offset_path, remove_offset)
+@assert first(load_procedure(offset_path)(shifted_H)) == centered_H # hide
+centered_H
+```
+
 ## Replay a pulse calculation
 
 A pulse recipe can be reused even when the drive changes. Consider a
@@ -272,7 +292,7 @@ gate with the matrix exponential of this same generator.
 x = [0 1; 1 0]
 z = [1 0; 0 -1]
 operators = Dict(RampQubit.X => x, RampQubit.Z => z)
-gate = compile(exp(Ω), RampQubit, operators; free_parameters=[g, T])
+gate = SymbolicQuantumTheory.compile(exp(Ω), RampQubit, operators; free_parameters=[g, T])
 strength, duration = 0.4, 0.25
 expected = -im * (duration*z + strength*duration^2*x/2) +
     strength*duration^3 * (z*x - x*z)/12
@@ -283,7 +303,7 @@ gate(strength, duration)
 The YAML stores the recipe. Each session supplies its own operators,
 parameters and numerical solver. For a [smooth pulse](representations.md#Reuse-a-smooth-pulse-across-amplitudes),
 use `factor_integrals` to separate fixed operators from scalar
-integrals and pass the remaining integrals to `compile` with an
+integrals and pass the remaining integrals to `SymbolicQuantumTheory.compile` with an
 `integrator`. To return a gate directly, replace the Magnus step with
 `@step dyson order=2` or [`@step fer order=2`](fer.md) and skip the
 final `exp`. Dyson gives a truncated sum and Fer gives an ordered

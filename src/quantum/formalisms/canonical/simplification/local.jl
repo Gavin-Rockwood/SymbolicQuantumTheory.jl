@@ -78,7 +78,21 @@ function cancel_quantum_phases!(factors, relations)
     return factors
 end
 
-function quantum_product_coefficients(expr, relations; preserve_guards=false)
+function reduced_product_coefficient(coefficient, relations, scalar_normalizations)
+    if scalar_normalizations === nothing || !(coefficient isa Symbolics.Num)
+        return reduce_exact_scalar(coefficient, relations)
+    end
+    # Identity preserves symbolic metadata that structural equality can ignore.
+    normalized = get(scalar_normalizations, coefficient, nothing)
+    normalized === nothing || return normalized
+    normalized = reduce_exact_scalar(coefficient, relations)
+    if length(scalar_normalizations) < 512
+        scalar_normalizations[coefficient] = normalized
+    end
+    return normalized
+end
+
+function quantum_product_coefficients(expr, relations; preserve_guards=false, scalar_normalizations=nothing)
     coefficient = 1
     factors = CanonicalExpr[]
     phases = nothing
@@ -107,7 +121,7 @@ function quantum_product_coefficients(expr, relations; preserve_guards=false)
     if phases === nothing && length(factors) == length(expr.arguments) && all(term -> term.method !== (*), factors)
         return expr
     end
-    coefficient = reduce_exact_scalar(coefficient, relations)
+    coefficient = reduced_product_coefficient(coefficient, relations, scalar_normalizations)
     isempty(factors) && return CanonicalExpr(basis_literal(coefficient))
     isone(coefficient) || pushfirst!(factors, CanonicalExpr(basis_literal(coefficient)))
     return quantum_rebuild(*, factors)
@@ -122,15 +136,71 @@ function quantum_identity_operand(expr)
 end
 
 function quantum_identity_product(expr)
-    factors = filter(!quantum_identity_operand, expr.arguments)
-    length(factors) == length(expr.arguments) && return expr
-    if all(term -> term.method === identity && !(only(term.arguments) isa CanonicalLeaf), factors)
-        # Preserve the operator role of a product containing only identities
-        # and scalars, even when the system space equals the tensor unit.
-        operator = first(filter(quantum_identity_operand, expr.arguments))
-        factors = (factors..., operator)
+    arguments = expr.arguments
+    canonical_arguments_any(quantum_identity_operand, arguments) || return expr
+    occupied = Set{AbstractSpace}()
+    for term in arguments
+        quantum_identity_operand(term) || union!(occupied, canonical_expression_systems(term))
     end
+    factors = CanonicalExpr[]
+    for term in arguments
+        if quantum_identity_operand(term)
+            system = only(canonical_expression_systems(term))
+            system in occupied && continue
+            push!(occupied, system)
+        end
+        push!(factors, term)
+    end
+    length(factors) == length(arguments) && return expr
     return quantum_rebuild(*, factors)
+end
+
+function operator_sum_identity(expr, relations)
+    paths = sum_quantum_paths(expr.arguments)
+    isempty(paths) && return nothing
+    return quantum_path_identity(expr, paths, relations)
+end
+
+function identity_sum_term(term)
+    isempty(canonical_expression_systems(term)) && return scalar_weight_syntax(term)
+    quantum_identity_operand(term) && return true
+    term.method === (-) && return identity_sum_term(only(term.arguments))
+    return term.method === (*) && canonical_arguments_all(identity_sum_term, term.arguments)
+end
+
+function sum_needs_identity_promotion(expr)
+    count = length(canonical_expression_systems(expr))
+    iszero(count) && return false
+    seen = false
+    for term in expr.arguments
+        identity_sum_term(term) || continue
+        seen && return true
+        length(canonical_expression_systems(term)) < count && return true
+        seen = true
+    end
+    return false
+end
+
+function promote_sum_identities(expr, relations)
+    expr.method === (+) || return nothing
+    sum_needs_identity_promotion(expr) || return nothing
+    terms = CanonicalExpr[]
+    constants = ScalarValue[]
+    first_constant = 0
+    for term in expr.arguments
+        if identity_sum_term(term)
+            weight, _ = ordered_weight_and_word(term, relations)
+            iszero(first_constant) && (first_constant = length(terms) + 1)
+            push!(constants, weight)
+        else
+            push!(terms, term)
+        end
+    end
+    neutral = operator_sum_identity(expr, relations)
+    neutral === nothing && return nothing
+    weight = foldl((left, right) -> add_quantum_scalars(left, right, relations), constants)
+    insert!(terms, first_constant, weighted_quantum_word(weight, (neutral,)))
+    return ordered_sum(terms, expr.algebra)
 end
 
 function quantum_product_branch(expr, index, summand)
@@ -317,13 +387,14 @@ function quantum_scalar_value(expr::CanonicalExpr, relations)
 end
 
 function quantum_coefficient_at_node(expr, relations;
-                                     preserve_guards=false, distribute=true, collect_kets=true, spent=nothing)
+                                     preserve_guards=false, distribute=true, collect_kets=true, spent=nothing,
+                                     scalar_normalizations=nothing)
     if expr.method === (*)
         zero_product = quantum_zero_product(expr, relations)
         if zero_product !== nothing && checked_quantum_replacement(expr, zero_product, relations)
             return zero_product
         end
-        candidate = quantum_product_coefficients(expr, relations; preserve_guards)
+        candidate = quantum_product_coefficients(expr, relations; preserve_guards, scalar_normalizations)
         checked_quantum_replacement(expr, candidate, relations) && return candidate
         identity_product = quantum_identity_product(expr)
         checked_quantum_replacement(expr, identity_product, relations) && return identity_product
@@ -383,8 +454,8 @@ function scaled_declared_symbolic_operator(expr, algebra, relations, remaining)
     return retain_joint_scope(candidate, expr.algebra)
 end
 
-function formal_operator_product(expr, scope, relations)
-    reduced = normalize_declared_basis_product(expr, relations)
+function formal_operator_product(expr, scope, relations,
+                                 reduced=normalize_declared_basis_product(expr, relations))
     if reduced.method === (*)
         coefficient = known_quantum_coefficient(first(reduced.arguments), relations)
         if coefficient !== nothing && iszero(coefficient)

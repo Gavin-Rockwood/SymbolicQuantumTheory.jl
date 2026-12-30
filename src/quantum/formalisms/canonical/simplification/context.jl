@@ -70,6 +70,24 @@ Base.@kwdef mutable struct SimplificationCounters
     accepted_edits::Int = 0
     logical_cost::Int = 0
     cache_hits::Int = 0
+    polynomial_prefix_hits::Int = 0
+    polynomial_prefix_multiplications::Int = 0
+    affine_polynomial_terms::Int = 0
+    threaded_affine_entries::Int = 0
+    threaded_slot_entries::Int = 0
+    ordered_polynomial_materializations::Int = 0
+    ordered_polynomial_slot_handoffs::Int = 0
+    plain_ordering_rounds::Int = 0
+    plain_ordering_terms::Int = 0
+    sum_endpoint_reuses::Int = 0
+    sum_child_equality_reuses::Int = 0
+    sum_condition_reuses::Int = 0
+    ordered_sum_slot_edits::Int = 0
+    ordered_sum_slot_reuses::Int = 0
+    formal_proof_hits::Int = 0
+    formal_proof_misses::Int = 0
+    formal_condition_hits::Int = 0
+    formal_condition_misses::Int = 0
     branch_count::Int = 0
     peak_pending_branches::Int = 0
     contraction_exhaustions::Int = 0
@@ -82,17 +100,26 @@ struct SimplificationContext{S,R,B,V,C}
     values::V
     counters::C
     record_commits::Bool
+    # Only default-expansion reductions under this context's relations.
+    scalar_normalizations::IdDict{Symbolics.Num,Number}
+    symbolic_adjoint_proofs::Vector{Pair{CanonicalLeaf,Bool}}
 end
 
 function SimplificationContext(scope, relations, remaining; counters=nothing, values=new_basis_cache())
-    return SimplificationContext(scope, relations, remaining, values, counters, true)
+    return SimplificationContext(scope, relations, remaining, values, counters, true,
+                                 IdDict{Symbolics.Num,Number}(), Pair{CanonicalLeaf,Bool}[])
 end
 
 function nested_simplification_context(ctx::SimplificationContext;
                                        scope=ctx.scope, relations=ctx.relations, remaining=ctx.remaining)
     record_commits = ctx.record_commits && remaining === ctx.remaining
     values = scope === ctx.scope && relations === ctx.relations ? ctx.values : new_basis_cache()
-    return SimplificationContext(scope, relations, remaining, values, ctx.counters, record_commits)
+    scalar_normalizations = relations === ctx.relations ? ctx.scalar_normalizations :
+                            IdDict{Symbolics.Num,Number}()
+    symbolic_adjoint_proofs = scope === ctx.scope && relations === ctx.relations ?
+                              ctx.symbolic_adjoint_proofs : Pair{CanonicalLeaf,Bool}[]
+    return SimplificationContext(scope, relations, remaining, values, ctx.counters, record_commits,
+                                 scalar_normalizations, symbolic_adjoint_proofs)
 end
 
 function joint_simplification_cache(values, counters=nothing)

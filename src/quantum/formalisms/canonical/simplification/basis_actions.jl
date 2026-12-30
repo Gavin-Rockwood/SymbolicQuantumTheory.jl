@@ -54,11 +54,35 @@ function contains_symbolic_operator_adjoint(expr)
     return canonical_arguments_any(contains_symbolic_operator_adjoint, expr.arguments)
 end
 
-function normalize_declared_basis_product(expr, relations)
+function cached_adjoints_in_action(expr::CanonicalExpr, proof)
+    expr.method === identity && return false
+    expr.method === adjoint && cached_symbolic_adjoint(expr, proof) && return true
+    return canonical_arguments_any(child -> cached_adjoints_in_action(child, proof), expr.arguments)
+end
+
+cached_adjoints_in_action(expr, proof) = contains_symbolic_operator_adjoint(expr)
+
+# A weighted word can share this exact leaf proof with other words. The
+# coefficient and all rewrite conditions are checked by the caller.
+function cached_symbolic_adjoint(expr, proof)
+    operand = only(expr.arguments)
+    operand.method === identity || return symbolic_adjoint_word(expr)
+    leaf = only(operand.arguments)
+    leaf isa CanonicalLeaf || return symbolic_adjoint_word(expr)
+    for (known, result) in proof
+        known === leaf && return result
+    end
+    result = symbolic_adjoint_word(expr)
+    length(proof) < 16 && push!(proof, leaf => result)
+    return result
+end
+
+function normalize_declared_basis_product(expr, relations; scalar_normalizations=nothing)
     terms = map(expr.arguments) do factor
         return factor.method === (-) ? -1 * only(factor.arguments) : factor
     end
-    return quantum_product_coefficients(quantum_rebuild(*, terms), relations; preserve_guards=true)
+    return quantum_product_coefficients(quantum_rebuild(*, terms), relations;
+                                        preserve_guards=true, scalar_normalizations)
 end
 
 function declared_basis_sum_branch(operator, state, preferred, other, relations, values)
@@ -87,10 +111,9 @@ function zero_basis_action(expr, relations)
     return full_quantum_operator_domain(expr) && symbolic_basis_result_domain(expr, relations)
 end
 
-function symbolic_basis_sum_step(expr, preferred, other, relations, remaining, values)
+function symbolic_basis_sum_step(expr, preferred, other, relations, remaining, values, reordered)
     expr.method === identity && return nothing
     if expr.method === (*)
-        reordered = normalize_declared_basis_product(expr, relations)
         checked_symbolic_basis_replacement(expr, reordered, relations) && return reordered
         terms = expr.arguments
         for i in (length(terms)-1):-1:1

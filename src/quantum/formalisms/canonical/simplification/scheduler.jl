@@ -7,17 +7,22 @@ mutable struct SimplificationVisit{B}
     initial_budget::B
     initial_edits::Int
     history::Union{Nothing,Vector{Tuple{UInt,CanonicalExpr,Symbol}}}
+    sum_endpoints::Union{Nothing,NamedTuple{(:inputs,:outputs)}}
     changed::Bool
     ordered::Bool
+    plain_ordering_exhausted::Bool
+    ordered_sum_slots::Union{Nothing,Bool,Vector{Union{Nothing,CanonicalExpr}}}
     exponential_pair_changed::Bool
     contraction_exhausted::Bool
     contraction_processed::Bool
+    # Reuse only the exact product revision under this visit's relations.
+    basis_normalization::Union{Nothing,Tuple{CanonicalExpr,CanonicalExpr}}
 end
 
 function SimplificationVisit(expr, ctx; contraction_processed=false)
     edits = ctx.counters === nothing ? 0 : ctx.counters.accepted_edits
-    return SimplificationVisit(expr, 0, 0, ctx.remaining[], edits, nothing, false, false, false,
-                               false, contraction_processed)
+    return SimplificationVisit(expr, 0, 0, ctx.remaining[], edits, nothing, nothing, false, false, false, nothing,
+                               false, false, contraction_processed, nothing)
 end
 
 function restore_simplification_budget!(ctx, visit)
@@ -77,7 +82,94 @@ function simplification_path_check(before, after, ctx)
     return checked_quantum_replacement(before, after, relations)
 end
 
-function scheduled_algebra_rule(expr, ctx, select; rightmost=false)
+function collect_cached_formal_conditions(expr, relations, cache)
+    expr.method === identity && return domain_conditions(only(expr.arguments), relations)
+    conditions = Assumption[]
+    for child in expr.arguments
+        append!(conditions, cached_formal_conditions(child, relations, cache))
+    end
+    return unique_declarations(Tuple(conditions))
+end
+
+function cached_formal_conditions(expr, relations, cache)
+    return cache_formal_validation(cache, expr) do
+        collect_cached_formal_conditions(expr, relations, cache)
+    end
+end
+
+function same_rebuilt_sum_conditions(before, child, position, relations, cache)
+    original = cached_formal_conditions(before.arguments[position], relations, cache)
+    replacement = cached_formal_conditions(child, relations, cache)
+    if isequal(original, replacement)
+        counters = cache.counters
+        counters === nothing || (counters.sum_condition_reuses += 1)
+        return true
+    end
+
+    # Rebuilding a sum preserves each sibling's leaf conditions, even
+    # when a nested sum is flattened. Only a guard not shared by any
+    # unchanged sibling can alter the total pending declarations.
+    remaining = symdiff(declaration_set(original), declaration_set(replacement))
+    isempty(remaining) && return true
+    for index in 1:length(before.arguments)
+        index == position && continue
+        for condition in cached_formal_conditions(before.arguments[index], relations, cache)
+            delete!(remaining, condition)
+        end
+        isempty(remaining) && return true
+    end
+    return false
+end
+
+function unchanged_rebuilt_sum(before, after, position, counters=nothing)
+    before === after && return true
+    after.method === (+) && length(before.arguments) == length(after.arguments) ||
+        return isequal(before, after)
+    original, replacement = before.arguments[position], after.arguments[position]
+    isequal(canonical_expression_systems(original), canonical_expression_systems(replacement)) ||
+        return isequal(before, after)
+    for index in 1:length(before.arguments)
+        index == position && continue
+        before.arguments[index] === after.arguments[index] || return isequal(before, after)
+    end
+    # The changed child occupies the same slot in every system word (or
+    # in the scalar list). All other slots compare equal without regrouping.
+    counters === nothing || (counters.sum_child_equality_reuses += 1)
+    return isequal(original, replacement)
+end
+
+# Cache only descendants of rebuilt sum nodes. Their reusable evidence is
+# scoped to this traversal's fixed relations and guarded formal syntax.
+function check_rebuilt_sum_path(before, after, child, ctx, cache, parent)
+    (; scope, relations, counters) = ctx
+    if formal_operator_evidence(before, scope, relations; proof_cache=cache.proofs)
+        endpoints = parent.sum_endpoints
+        if endpoints === nothing
+            endpoints = quantum_endpoint_data(before)
+            parent.sum_endpoints = endpoints
+        end
+        if operator_endomorphism_endpoints(endpoints)
+            unchanged_rebuilt_sum(before, after, parent.child, counters) && return false
+            old_child = before.arguments[parent.child]
+            if same_joint_endpoints(old_child, child)
+                # The old sum was validated as an endomorphism. Such sums
+                # union compatible local boundaries, so an equal child
+                # footprint preserves the union even if a sum is flattened.
+                counters === nothing || (counters.sum_endpoint_reuses += 1)
+            else
+                # Scalar promotion and overlapping siblings can preserve the
+                # parent footprint even when the rewritten child changes it.
+                same_joint_endpoint_data(endpoints, quantum_endpoint_data(after)) || return false
+            end
+            return prove_formal_expansion_word(after, scope, relations, true, nothing, cache.proofs) &&
+                   same_rebuilt_sum_conditions(before, child, parent.child, relations, cache.conditions)
+        end
+    end
+    parent.sum_endpoints = nothing
+    return checked_quantum_replacement(before, after, relations)
+end
+
+function scheduled_algebra_rule(expr, ctx, select; rightmost=false, action=false, operators_only=nothing)
     (; scope, relations, values) = ctx
     bindings = quantum_bindings(scope)
     formal = nothing
@@ -89,12 +181,25 @@ function scheduled_algebra_rule(expr, ctx, select; rightmost=false)
                         checked_quantum_replacement(before, after, rels)
     end
     systems = canonical_expression_systems(expr)
-    dual = rightmost && !contains_symbolic_operator_adjoint(expr)
+    dual = nothing
     for algebra in bindings
         if !isempty(systems) && algebra.space !== nothing && !(algebra.space in systems)
             continue
         end
         rules = select(prepared_quantum_rules(algebra))
+        isempty(rules) && continue
+        if action && any(state_basis_action_rule, rules)
+            if operators_only === nothing
+                operators_only = expr.method !== (*) || flat_operator_action_word(expr)
+            end
+            if operators_only
+                all(state_basis_action_rule, rules) && continue
+                rules = filter(!state_basis_action_rule, rules)
+            end
+        end
+        if dual === nothing
+            dual = rightmost && expr.method === (*) && !cached_adjoints_in_action(expr, ctx.symbolic_adjoint_proofs)
+        end
         result = quantum_rule_at_node(expr, rules, relations; rightmost, basis_cache=values, check, dual)
         result === nothing || return result
     end
@@ -108,25 +213,53 @@ function atomic_ket_application(expr)
     return canonical_role(operator.space) isa OperatorRole && canonical_role(state.space) isa KetRole
 end
 
-function scheduled_action(expr, ctx, algebra, scratch; distribute=true)
-    (; relations, values) = ctx
-    if algebra !== nothing && has_symbolic_basis_actions(algebra) && contains_symbolic_operator_adjoint(expr)
-        rules = filter(prepared_quantum_rules(algebra).actions) do rule
-            rule isa BoundParametricBasisAction || (rule isa BasisActionRule && rule.operator !== nothing)
+state_basis_action_rule(rule) =
+    rule isa Union{BasisActionRule,BasisOverlapRule,SpectralOverlapRule,BoundParametricBasisAction}
+
+function operator_action_factor(factor)
+    while factor.method in ((-), adjoint)
+        factor = only(factor.arguments)
+    end
+    factor.method === identity || return false
+    value = only(factor.arguments)
+    return value isa Number || (value isa CanonicalLeaf && canonical_role(value) isa OperatorRole)
+end
+
+flat_operator_action_word(expr) = expr.method === (*) ?
+    canonical_arguments_all(operator_action_factor, expr.arguments) : operator_action_factor(expr)
+
+function scheduled_action(expr, ctx, algebra, scratch, visit; distribute=true)
+    (; relations, values, scalar_normalizations) = ctx
+    operators_only = nothing
+    if algebra !== nothing && has_symbolic_basis_actions(algebra) && cached_adjoints_in_action(expr, ctx.symbolic_adjoint_proofs)
+        operators_only = flat_operator_action_word(expr)
+        preferred, other = (), ()
+        if !operators_only
+            rules = filter(prepared_quantum_rules(algebra).actions) do rule
+                rule isa BoundParametricBasisAction || (rule isa BasisActionRule && rule.operator !== nothing)
+            end
+            preferred = filter(symbolic_basis_action, rules)
+            other = filter(!symbolic_basis_action, rules)
+            for family in (preferred, other)
+                result = quantum_rule_at_node(expr, family, relations; rightmost=true, basis_cache=values,
+                                              check=checked_symbolic_basis_replacement)
+                result === nothing || return result
+            end
         end
-        preferred = filter(symbolic_basis_action, rules)
-        other = filter(!symbolic_basis_action, rules)
-        for family in (preferred, other)
-            result = quantum_rule_at_node(expr, family, relations; rightmost=true, basis_cache=values,
-                                          check=checked_symbolic_basis_replacement)
-            result === nothing || return result
-        end
-        if distribute
-            result = symbolic_basis_sum_step(expr, preferred, other, relations, scratch, values)
+        if distribute && expr.method === (*)
+            reordered = normalize_declared_basis_product(expr, relations; scalar_normalizations)
+            visit.basis_normalization = (expr, reordered)
+            result = if operators_only
+                # A flat operator word has no basis states or sum factors,
+                # but the original checked coefficient change still applies.
+                checked_symbolic_basis_replacement(expr, reordered, relations) ? reordered : nothing
+            else
+                symbolic_basis_sum_step(expr, preferred, other, relations, scratch, values, reordered)
+            end
             result === nothing || return result
         end
     end
-    result = scheduled_algebra_rule(expr, ctx, rules -> rules.actions; rightmost=true)
+    result = scheduled_algebra_rule(expr, ctx, rules -> rules.actions; rightmost=true, action=true, operators_only)
     if result !== nothing && requires_joint_path(expr)
         # Reducing a word on a single system also replaces that word on
         # the joint path.
@@ -169,15 +302,21 @@ function scheduled_contraction(expr, ctx, scratch, visit)
     return result
 end
 
-function scheduled_coefficient(expr, ctx, algebra, cache; distribute, spent)
-    (; scope, relations) = ctx
+function scheduled_coefficient(expr, ctx, algebra, cache, visit; distribute, spent)
+    (; scope, relations, scalar_normalizations) = ctx
     if algebra !== nothing && !isempty(algebra.identities)
         candidate = quantum_identity_at_node(expr, algebra)
         candidate === nothing || return candidate
     end
     if formal_operator_endomorphism(expr, scope, relations)
         candidate = if expr.method === (*)
-            formal_operator_product(expr, scope, relations)
+            prior = visit.basis_normalization
+            if prior !== nothing && first(prior) === expr
+                formal_operator_product(expr, scope, relations, last(prior))
+            else
+                reordered = normalize_declared_basis_product(expr, relations; scalar_normalizations)
+                formal_operator_product(expr, scope, relations, reordered)
+            end
         elseif expr.method === (+)
             terms = filter(!quantum_zero_syntax, expr.arguments)
             isempty(terms) ? expr : ordered_sum(terms, scope)
@@ -205,7 +344,9 @@ function scheduled_coefficient(expr, ctx, algebra, cache; distribute, spent)
         candidate === nothing || return candidate
     end
     preserve_guards = expr.method === (*) && contains_operator_function(expr)
-    return quantum_coefficient_at_node(expr, relations; preserve_guards, distribute, collect_kets=!joint, spent)
+    return quantum_coefficient_at_node(expr, relations;
+                                       preserve_guards, distribute, collect_kets=!joint, spent,
+                                       scalar_normalizations)
 end
 
 function simplification_before_children(expr, ctx, cache, visit)
@@ -243,7 +384,7 @@ function simplification_before_children(expr, ctx, cache, visit)
         change === nothing || return change
     end
     change = propose_simplification(ctx, expr, :action; check=nothing) do scratch
-        scheduled_action(expr, ctx, algebra, scratch; distribute=!visit.contraction_exhausted)
+        scheduled_action(expr, ctx, algebra, scratch, visit; distribute=!visit.contraction_exhausted)
     end
     change === nothing || return change
     if contains_operator_function(expr)
@@ -285,21 +426,27 @@ function ordering_branch_capacity(visits, max_terms=4096)
     return available
 end
 
-function simplification_after_children(expr, ctx, cache, visits)
+function simplification_after_children(expr, ctx, cache, visits, prefixes)
     (; scope, relations) = ctx
     algebra = simplification_algebra(expr, scope)
     visit = last(visits)
+    if expr.method === (+)
+        result = promote_sum_identities(expr, relations)
+        change = simplification_proposal(ctx, expr, :operator_identity, result;
+                                         cost=0, check=simplification_path_check)
+        change === nothing || return change
+    end
     spent = Ref(0)
-    result = scheduled_coefficient(expr, ctx, algebra, cache;
+    result = scheduled_coefficient(expr, ctx, algebra, cache, visit;
                                    distribute=!visit.contraction_exhausted, spent)
     change = simplification_proposal(ctx, expr, :coefficient, result; cost=spent[] + 1)
     change === nothing || return change
     result = scheduled_algebra_rule(expr, ctx, rules -> rules.products)
     change = simplification_proposal(ctx, expr, :product, result)
     change === nothing || return change
-    change = propose_simplification(ctx, expr, :ordering;
+    change = propose_simplification(ctx, expr, :ordering; cost=0,
                                     check=nothing) do scratch
-        bound_ordering_step(expr, scope, relations, scratch; max_terms=ordering_branch_capacity(visits))
+        bound_ordering_step(expr, scope, relations, scratch; max_terms=ordering_branch_capacity(visits), prefixes)
     end
     change === nothing || return change
     if expr.method === (+) &&
@@ -362,8 +509,10 @@ end
 function reduce_expression(expr, ctx)
     (; scope, relations, values, counters) = ctx
     visits = [SimplificationVisit(expr, ctx)]
+    prefixes = OrderedPolynomialPrefixes(counters)
     cache = nothing
     disjoint_scope = nothing
+    path_cache = nothing
     while !isempty(visits)
         visit = last(visits)
         current = visit.expression
@@ -380,6 +529,39 @@ function reduce_expression(expr, ctx)
                 terminal = disjoint_scope
             end
             change = terminal ? nothing : simplification_before_children(current, ctx, cache, visit)
+            polynomial_slots = nothing
+            if !terminal && change === nothing && !visit.ordered && current.method === (+)
+                slot_context = standalone_ordering_sum(visits) ? nothing : ctx
+                slots_out = slot_context === nothing ? nothing :
+                            Ref{Union{Nothing,Vector{Union{Nothing,CanonicalExpr}}}}(nothing)
+                change = propose_simplification(ctx, current, :ordering; cost=0,
+                                                check=nothing) do scratch
+                    early_polynomial_ordering(current, scope, relations, scratch,
+                                              ordering_branch_capacity(visits), counters;
+                                              slot_context, slots_out)
+                end
+                if change !== nothing && slots_out !== nothing
+                    polynomial_slots = slots_out[]
+                end
+            end
+            if !terminal && change === nothing && !visit.plain_ordering_exhausted &&
+               current.method === (+) && standalone_ordering_sum(visits)
+                change = propose_simplification(ctx, current, :ordering; cost=0,
+                                                check=nothing) do scratch
+                    plain_ordering_round(current, scope, relations, scratch,
+                                         ordering_branch_capacity(visits), counters)
+                end
+                visit.plain_ordering_exhausted = change === nothing
+            end
+            if !terminal && change === nothing && length(visits) == 1 &&
+               current.method === (+) && visit.ordered_sum_slots === nothing
+                staged = prepare_ordered_sum_slots(current, ctx)
+                visit.ordered_sum_slots = staged === nothing ? false : staged.slots
+                if staged !== nothing
+                    change = staged.change
+                    counters === nothing || (counters.ordered_sum_slot_edits += staged.edits)
+                end
+            end
             if change !== nothing
                 if change.replacement isa Number && length(visits) == 1
                     commit_simplification!(ctx, change)
@@ -389,9 +571,13 @@ function reduce_expression(expr, ctx)
                 remember_simplification_edit!(visits, current, candidate, change.rule)
                 commit_simplification!(ctx, change)
                 visit.expression = candidate
+                visit.sum_endpoints = nothing
+                change.rule === :ordered_sum_slots || (visit.ordered_sum_slots = polynomial_slots)
+                visit.plain_ordering_exhausted = false
                 visit.contraction_exhausted = false
                 visit.contraction_processed = change.rule === :contraction
                 visit.changed = true
+                visit.ordered |= change.rule === :ordering
                 visit.exponential_pair_changed |= change.rule === :operator_function &&
                                                   contains_exponential_pair(current)
                 visit.stable_children = 0
@@ -401,6 +587,12 @@ function reduce_expression(expr, ctx)
         end
         if !held && visit.child <= length(current.arguments)
             child = current.arguments[visit.child]
+            slots = visit.ordered_sum_slots
+            if slots isa Vector && visit.child <= length(slots) && slots[visit.child] === child
+                counters === nothing || (counters.ordered_sum_slot_reuses += 1)
+                visit.child += 1
+                continue
+            end
             if child isa CanonicalExpr
                 push!(visits, SimplificationVisit(child, ctx;
                                                  contraction_processed=visit.contraction_processed))
@@ -409,12 +601,15 @@ function reduce_expression(expr, ctx)
             visit.child += 1
             continue
         end
-        change = terminal ? nothing : simplification_after_children(current, ctx, cache, visits)
+        change = terminal ? nothing : simplification_after_children(current, ctx, cache, visits, prefixes)
         if change !== nothing
             candidate = retain_joint_scope(change.replacement, current.algebra)
             remember_simplification_edit!(visits, current, candidate, change.rule)
             commit_simplification!(ctx, change)
             visit.expression = candidate
+            visit.sum_endpoints = nothing
+            visit.ordered_sum_slots = nothing
+            visit.plain_ordering_exhausted = false
             visit.contraction_exhausted = false
             visit.contraction_processed = false
             visit.changed = true
@@ -430,7 +625,17 @@ function reduce_expression(expr, ctx)
             original = parent.expression
             rebuilt = retain_joint_scope(rebuild_ordering_correction(original, current, parent.child, visit.ordered),
                                          original.algebra)
-            if simplification_path_check(original, rebuilt, ctx)
+            acceptable = if original.method === (+) && scope !== nothing
+                if path_cache === nothing
+                    proofs = (; entries=Dict{JointReductionKey,Tuple{Bool,Bool}}(), counters)
+                    conditions = (; entries=Dict{JointReductionKey,Tuple}(), counters)
+                    path_cache = (; proofs, conditions)
+                end
+                check_rebuilt_sum_path(original, rebuilt, current, ctx, path_cache, parent)
+            else
+                simplification_path_check(original, rebuilt, ctx)
+            end
+            if acceptable
                 requires_joint_path(original) && spend_joint_step!(ctx.remaining)
                 if requires_joint_path(original) && ctx.record_commits && counters !== nothing
                     counters.logical_cost += 1
@@ -451,10 +656,18 @@ function reduce_expression(expr, ctx)
                 parent.child = 0
                 continue
             end
+            visit.initial_budget == ctx.remaining[] || clear_polynomial_prefixes!(prefixes)
             restore_simplification_budget!(ctx, visit)
         end
         parent.child += 1
     end
+end
+
+function standalone_ordering_sum(visits)
+    for i in 1:length(visits)-1
+        visits[i].expression.method === (*) && return false
+    end
+    return true
 end
 
 function simplify_quantum_scheduled(expr, scope, relations, max_steps; local_algebra=scope, counters=nothing)

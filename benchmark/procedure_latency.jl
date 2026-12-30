@@ -103,5 +103,6 @@ else
     record("repeat", @timed to_boson(H))
     record("plain", @timed repr(MIME"text/plain"(), hb))
     record("latex", @timed repr(MIME"text/latex"(), hb))
-    @assert length(terms(hb)) == 18
+    # The three local constant terms combine into one identity on the joint system.
+    @assert length(terms(hb)) == 16
 end

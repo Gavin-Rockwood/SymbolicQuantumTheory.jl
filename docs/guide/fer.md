@@ -56,7 +56,7 @@ x = [0 1; 1 0]
 y = [0 -im; im 0]
 z = [1 0; 0 -1]
 operators = Dict(RampSpin.X => x, RampSpin.Y => y)
-gate = compile(gate2, RampSpin, operators; free_parameters=(g,))
+gate = SymbolicQuantumTheory.compile(gate2, RampSpin, operators; free_parameters=(g,))
 
 strength = 0.4
 area = exp(-im * strength * (x + y/2))

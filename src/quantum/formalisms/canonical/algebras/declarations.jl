@@ -20,7 +20,7 @@ end
 
 const CANONICAL_ALGEBRA_GROUPS = (:operators, :families, :operator_families, :derived)
 const CANONICAL_ALGEBRA_RESERVED_NAMES =
-    (:space, :products, :actions, :commutators, :adjoints, :traces, :identities, :order, :core,
+    (:space, :I, :products, :actions, :commutators, :adjoints, :traces, :identities, :order, :core,
      CANONICAL_ALGEBRA_GROUPS..., QALGEBRA_PRIVATE_FIELDS...)
 
 quantum_factory_scalar(::Type{CanonicalQuantumMechanics}, value) =
@@ -32,6 +32,8 @@ function renamed_quantum_special_space(::Type{CanonicalQuantumMechanics}, space,
 end
 
 function validate_quantum_members(::Type{CanonicalQuantumMechanics}, members)
+    (haskey(members, :I) || any(group -> haskey(group, :I), members)) &&
+        throw(ArgumentError("quantum algebra member I conflicts with an algebra property"))
     all(expression -> expression isa CanonicalExpr,
         (values(members.operators)..., values(members.derived)...)) ||
         throw(ArgumentError("an algebra namespace requires unbound quantum expressions"))
@@ -56,6 +58,7 @@ On an algebra returned by `@algebra`, access each declared member by name or
 through the grouped named tuples `.operators`, `.operator_families`, `.families`,
 and `.derived`. Operator families bind their result to the local algebra.
 These properties bind their members to the local algebra when accessed.
+An algebra with a space also provides `.I`, the identity operator on that space.
 Call a declaration as `algebra(:name)` or `algebra(space)` to rebuild it
 for another system. Keywords can override scalar coefficients captured by
 the declaration.
@@ -101,6 +104,11 @@ end
 
 @inline function Base.getproperty(value::QAlgebra{CanonicalQuantumMechanics}, name::Symbol)
     name === :space && return getfield(value, :space)
+    if name === :I
+        space = getfield(value, :space)
+        space === nothing && throw(ArgumentError("an algebra without a space has no local identity"))
+        return bind_algebra(operator(identitymap(space)), value)
+    end
     name === :order && return map(entry -> bind_algebra(entry, value), getfield(value, :_rules).order)
     if name in (:products, :actions, :commutators, :adjoints, :traces, :identities)
         return getfield(getfield(value, :_rules), name)::Tuple
@@ -112,4 +120,9 @@ end
     end
     # The heterogeneous declaration table is runtime data. Keep its values out of caller inference.
     return Base.inferencebarrier(quantum_member_property)(value, name)
+end
+
+function Base.propertynames(value::QAlgebra{CanonicalQuantumMechanics}, private::Bool=false)
+    names = invoke(propertynames, Tuple{QAlgebra,Bool}, value, private)
+    return getfield(value, :space) === nothing ? names : (names..., :I)
 end

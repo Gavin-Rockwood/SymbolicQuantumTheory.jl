@@ -87,6 +87,17 @@ end
     chosen = power_series(target; order=2)
     @test power_series(expr; order=2, at=target) == chosen * B + sin(B) * chosen
     @test power_series(expr; order=2, at=exp(B)) === expr
+    @test power_series(expr; order=2, at=exp(B), simplify_expanded=true) === expr
+
+    @variables series_scale
+    facts = Relations(equations=(Equation(QExpr(series_scale), 2),))
+    scaled_target = sin(series_scale * A)
+    @test power_series(scaled_target; order=1, facts) == series_scale * A
+    @test power_series(scaled_target; order=1, simplify_expanded=true, facts) == 2 * A
+    combined = scaled_target * B + sin(B) * scaled_target
+    @test power_series(combined; order=1, at=scaled_target, simplify_expanded=true, facts) ==
+          2 * A * B + sin(B) * (2 * A)
+    @test_throws "max_terms" power_series(scaled_target; order=1, max_terms=1, simplify_expanded=true, facts)
     @test_throws ArgumentError power_series(expr; order=2)
     @test_throws ArgumentError power_series(expr; order=2, at=A)
     @test_throws ArgumentError power_series(cos(A); order=-1)

@@ -75,6 +75,25 @@ import Symbolics
     @test domain(n2 + n1) == codomain(n2 + n1) == both_systems
     @test isequal(op_sum, n2 + n1)
     @test hash(op_sum) == hash(n2 + n1)
+    n3 = JointCharge(:joint_q3).N
+    mixed = joined + s1 + n3 + 2 + 3
+    interleaved = n3 + joined + 2 + s1 + 3
+    @test isequal(mixed, interleaved)
+    @test hash(mixed) == hash(interleaved)
+    @test Dict(mixed => :found)[interleaved] === :found
+    @test !isequal(mixed, n3 + s1 + 2 + joined + 3)
+    @test !isequal(mixed, n3 + joined + 3 + s1 + 2)
+    raw = generate_map(n1)
+    raw_identity = identitymap(domain(raw))
+    for equivalent in (QExpr(raw), QExpr(raw_identity ∘ raw ∘ raw_identity))
+        @test isequal(n1, equivalent)
+        @test hash(n1) == hash(equivalent)
+        @test Dict(n1^3 => :named)[equivalent^3] === :named
+    end
+    id_chain = QExpr(raw_identity ∘ raw_identity)
+    @test isequal(q1.I, id_chain)
+    @test hash(q1.I) == hash(id_chain)
+    @test Dict(q1.I => :unit)[id_chain] === :unit
     @test quantum_role(op_sum) === :operator
     @test simplify(op_sum * ψ) == 5 * ψ
     @test simplify((n1 + 10 * n2) * ψ) == 32 * ψ

@@ -87,7 +87,7 @@ For a solved frame `sw`, `dressing(sw, t)` maps effective states back
 to the lab at time `t`. Call `propagator(sw, (a, b))` to enter that
 frame at `a`, evolve there and return to the lab at `b`. With a static
 effective Hamiltonian this gives a product of operator exponentials
-ready for `compile`.
+ready for `SymbolicQuantumTheory.compile`.
 
 If a retained transition still varies in time, the middle propagator
 stays held. Use `magnus(sw, (a, b); order=2)` or

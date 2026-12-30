@@ -139,7 +139,7 @@ the exact gate.
 drift_pulse = propagator(D, (a, b); time=t)
 drift_picture = interaction_picture(drift_pulse, D; origin=0)
 n = [0 0; 0 1]
-plan = compile(magnus(drift_picture; order=0), DrivenTransition, Dict(DrivenTransition.N => n))
+plan = SymbolicQuantumTheory.compile(magnus(drift_picture; order=0), DrivenTransition, Dict(DrivenTransition.N => n))
 @assert plan() ≈ exp(-im * (b - a) * ω * n)
 ```
 

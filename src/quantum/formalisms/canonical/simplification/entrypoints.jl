@@ -4,6 +4,12 @@
 Apply local quantum rules and declared ordering exchanges. Recognize
 commutators before rewriting their pieces, and evaluate ket actions before
 applying competing product rules. Reduced scalar paths return values.
+Factored local polynomials with declared order and proved scalar commutators
+can combine ordered monomials during multiplication or use a finite
+coefficient formula for exact affine powers. The declared order determines
+the order of the monomials. In a standalone sum, eligible words can
+exchange once per round and combine matching terms before the next round.
+Competing operator rewrite rules retain priority.
 """
 function simplify(expr::CanonicalExpr, algebra::QAlgebra{CanonicalQuantumMechanics},
                   relations::Relations=Relations(); max_steps=1000)

@@ -30,12 +30,97 @@ Base.@nospecializeinfer function expression_metadata(::Type{CanonicalQuantumMech
     return systems
 end
 
-# Grouping independent systems for comparison can be expensive. Reordering
-# canonical sums or products preserves their arity, even across systems.
+belongs_to_canonical_group(term, ::Nothing) =
+    !(term isa CanonicalExpr) || isempty(canonical_expression_systems(term))
+
+belongs_to_canonical_group(term, system) =
+    term isa CanonicalExpr && system in canonical_expression_systems(term)
+
+Base.@nospecializeinfer function next_canonical_group_term(@nospecialize(arguments::Tuple), index, system)
+    count = length(arguments)
+    while index <= count
+        belongs_to_canonical_group(getfield(arguments, index), system) && break
+        index += 1
+    end
+    return index
+end
+
+Base.@nospecializeinfer function same_canonical_group(@nospecialize(left::Tuple),
+                                                     @nospecialize(right::Tuple), system)
+    i = j = 1
+    while true
+        i = next_canonical_group_term(left, i, system)
+        j = next_canonical_group_term(right, j, system)
+        if i > length(left) || j > length(right)
+            return i > length(left) && j > length(right)
+        end
+        lhs, rhs = getfield(left, i), getfield(right, j)
+        lhs === rhs || isequal(lhs, rhs) || return false
+        i += 1
+        j += 1
+    end
+end
+
 function Base.isequal(left::CanonicalExpr, right::CanonicalExpr)
     left === right && return true
-    return left.method === right.method && length(left.arguments) == length(right.arguments) &&
-           isequal(quantum_argument_identity(left), quantum_argument_identity(right))
+    left.method === right.method && length(left.arguments) == length(right.arguments) || return false
+    if left.method in ((+), (*))
+        left_systems = canonical_expression_systems(left)
+        right_systems = canonical_expression_systems(right)
+        if length(left_systems) > 1 || length(right_systems) > 1
+            length(left_systems) == length(right_systems) || return false
+            for system in left_systems
+                any(isequal(system), right_systems) || return false
+                same_canonical_group(left.arguments, right.arguments, system) || return false
+            end
+            return same_canonical_group(left.arguments, right.arguments, nothing)
+        end
+    end
+    return isequal(left.arguments, right.arguments)
+end
+
+canonical_hash_space_name(space) = nothing
+function canonical_hash_space_name(space::Space)
+    while space.method === Space && space.underlying isa Space
+        space = space.underlying
+    end
+    if space.method === identity && length(space.arguments) == 1 && only(space.arguments) isa Symbol
+        return only(space.arguments)
+    end
+    return nothing
+end
+
+function canonical_hash_leaf(leaf::CanonicalLeaf, seed::UInt)
+    if leaf isa Map && leaf.method === (∘)
+        ordered = composition_factors(leaf)
+        if isempty(ordered)
+            return hash(identitymap, hash(canonical_hash_space_name(domain(leaf)), seed))
+        elseif length(ordered) == 1
+            return canonical_hash_leaf(only(ordered), seed)
+        end
+        return hash((∘, length(ordered)), seed)
+    elseif leaf.method === identitymap
+        return hash(identitymap, hash(canonical_hash_space_name(domain(leaf)), seed))
+    end
+    # Distinguish common named leaves without hashing declarations or
+    # nested operands. Unrecognized payloads deliberately share a bucket.
+    seed = hash(leaf.method, seed)
+    seed = hash(canonical_hash_space_name(domain(leaf)), seed)
+    seed = hash(canonical_hash_space_name(codomain(leaf)), seed)
+    if leaf.method === identity && length(leaf.arguments) == 1
+        label = only(leaf.arguments)
+        if label isa Union{Symbol,BasisKetLabel,OperatorFamilyLabel}
+            return hash(label, seed)
+        end
+    end
+    return seed
+end
+
+function Base.hash(expr::CanonicalExpr, seed::UInt)
+    if expr.method === identity && only(expr.arguments) isa CanonicalLeaf
+        return canonical_hash_leaf(only(expr.arguments), hash((QExpr, CanonicalQuantumMechanics, identity), seed))
+    end
+    return hash((QExpr, CanonicalQuantumMechanics, expr.method, quantum_argument_identity(expr)), seed)
 end
 
 function quantum_argument_identity(expr::CanonicalExpr)

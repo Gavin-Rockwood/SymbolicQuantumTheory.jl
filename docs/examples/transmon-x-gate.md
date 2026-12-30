@@ -30,7 +30,7 @@ function charge_model(cutoff)
     number = spdiagm(0 => Float64.(-cutoff:cutoff))
     shift = spdiagm(-1 => ones(2cutoff))
     H = 4EC * model.N^2 - (EJ / 2) * (model.S + model.S') + drive * model.N
-    plan = compile(H, model, Dict(model.N => number, model.S => shift);
+    plan = SymbolicQuantumTheory.compile(H, model, Dict(model.N => number, model.S => shift);
                    parameters=Dict(EC => EC_rad, EJ => EJ_rad), free_parameters=(drive,), storage=:sparse)
     H0 = plan(0)
     logical = logical_charge(H0, number)
@@ -204,7 +204,7 @@ For this pulse, six projected eigenstates give an RMS error of $5.1\times10^{-8}
 
 **Next pulse.** Increase the envelope amplitude by 1% with the device, carrier and model held fixed. Each method reuses its calibration and prepared operators. Floquet–Magnus also reuses its one-period coefficients, which are polynomials in the envelope amplitude.
 
-These are medians of three warm runs on an Apple M4 with Julia 1.13.2, QuantumToolbox 0.52.0 and one BLAS thread. The first-gate timer includes SQT numerical plan construction wherever the method calls `compile`. It excludes package loading, the initial Julia JIT compilation, reusable algebra declarations and plotting.
+These are medians of three warm runs on an Apple M4 with Julia 1.13.2, QuantumToolbox 0.52.0 and one BLAS thread. The first-gate timer includes SQT numerical plan construction wherever the method calls `SymbolicQuantumTheory.compile`. It excludes package loading, the initial Julia JIT compilation, reusable algebra declarations and plotting.
 
 
 For the analytic SW rows, the notebook also measures the cost when the pulse is already specified. Fourth order took **12.3 ms** to build the operators and evolve a gate from the device parameters and a known pulse, with no charge eigensolve. The reusable fourth-order formula took **9.85 ms** to derive. The main comparison assumes the formulas are available and includes the common pulse calibration.
@@ -362,7 +362,7 @@ notebook's four-level model and projected matrices.
 
 ```julia
 step = commutator_free(pulse; order=4)
-plan = compile(step, model, bindings;
+plan = SymbolicQuantumTheory.compile(step, model, bindings;
                free_parameters=(left, right, height), storage=:dense)
 steps = max(1, ceil(Int, 10 * T * abs(ω) / (2π)))
 gate(value) = propagate(plan, (0.0, T), value; steps)[1:2, 1:2]

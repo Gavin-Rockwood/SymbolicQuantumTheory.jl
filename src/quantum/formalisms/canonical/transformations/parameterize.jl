@@ -32,9 +32,11 @@ function coefficient_table(expr, relations, max_terms)
     weights = Dict{CanonicalExpr,ScalarValue}()
     products = CanonicalExpr[]
     summands = ordering_summands(ordered)
-    for term in summands
-        weight, factors = ordered_weight_and_word(term, relations)
-        product = isempty(factors) ? CanonicalExpr(1) : quantum_rebuild(*, factors)
+    split = [ordered_weight_and_word(term, relations) for term in summands]
+    supported_sum = expanded.method === (+) ? expanded : ordered
+    neutral = coefficient_sum_identity(supported_sum, (word for (_, word) in split), relations)
+    for (weight, word) in split
+        product = coefficient_product(word, neutral)
         push!(products, product)
         weights[product] = add_quantum_scalars(get(weights, product, 0), weight, relations)
     end
@@ -63,7 +65,9 @@ end
 
 Sum the coefficients of a complete operator product in `H` after distribution
 and declared ordering. Independent systems can appear in either order. A
-missing product has coefficient zero. A prefactor on `product` is divided out.
+scalar constant or an explicit identity contributes to the identity on the
+full support of `H`. A missing product has coefficient zero. A prefactor on
+`product` is divided out.
 """
 function coefficient(H::CanonicalExpr, product::CanonicalExpr;
                      relations::Relations=Relations(), max_terms::Integer=4096)

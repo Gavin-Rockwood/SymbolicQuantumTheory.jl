@@ -1,5 +1,6 @@
 using Test
 using SymbolicQuantumTheory
+using SymbolicQuantumTheory: compile
 
 include("core/spaces.jl")
 include("core/structures.jl")
@@ -44,6 +45,8 @@ include("quantum/canonical/basis_change.jl")
 include("quantum/canonical/operator_matrices.jl")
 include("quantum/canonical/operator_inspection.jl")
 include("quantum/canonical/compilation.jl")
+include("quantum/canonical/to_numeric.jl")
+include("quantum/canonical/numeric_kets.jl")
 include("quantum/canonical/schrieffer_wolff.jl")
 include("quantum/algorithms/perturbation.jl")
 include("quantum/canonical/perturbation_scalars.jl")
