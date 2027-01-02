@@ -507,6 +507,23 @@ Keep unverified symbolic conditions visible. Inferring fusion data
 from an angle or solving arbitrary consistency equations is outside
 this delivery.
 
+### F2f verification
+
+[`FusionSector`](../../src/quantum/formalisms/canonical/many_body/fusion.jl)
+represents three identical charges at a fixed total charge. It checks the
+complete path lists and retains their order separately in both bases. A path
+`(c, μ, ν)` records the intermediate charge and the two fusion-vertex labels.
+Use `sector.F` to convert coordinates and `sector.B[1]` or `sector.B[2]` to
+apply an exchange. The [sector tests](../../test/quantum/canonical/fusion_states.jl)
+compare the Fibonacci exchanges and inverse moves against independent matrices.
+Rephasing the recoupling matrix checks the direction of the coordinate change.
+An independent multiplicity fixture checks that a nondiagonal exchange block
+acts on `μ` while preserving `ν`, even when the two path orders differ.
+
+The numerical checks cover dimensions, paths, unitarity, and the braid
+relation in the selected sector. Unlike charges, larger fusion trees, and
+general pentagon and hexagon consistency remain future work.
+
 ## Lattice geometry comes later
 
 Three kinds of information often use the same integers in a notebook.

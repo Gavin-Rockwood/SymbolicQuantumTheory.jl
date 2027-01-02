@@ -333,9 +333,15 @@ function enumerated_numeric_ket(expr, states, labels, spaces, kets, operators, v
                                  max_terms, storage, scalar, prepare_parameters)
 end
 
+struct UnresolvedNumericalKetLabel <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::UnresolvedNumericalKetLabel) = print(io, error.message)
+
 function prepared_numeric_ket_term(term)
     isempty(free_indices(term)) ||
-        throw(ArgumentError("a reusable ket evaluator requires fixed basis labels"))
+        throw(UnresolvedNumericalKetLabel("a reusable ket evaluator requires fixed basis labels"))
     return term
 end
 

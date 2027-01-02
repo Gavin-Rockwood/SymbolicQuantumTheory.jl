@@ -112,8 +112,9 @@ end
     plan = SymbolicQuantumTheory.prepare_numeric_operator(exp(im * g * X), (q,), Dict(X => matrix))
     @test plan((0.4,)) ≈ exp(0.4im * matrix)
 
-    initial, evaluate = to_numeric(H, Dict(X => matrix), Dict(h => 2f0, g => 3f0);
-                                   scalar=2, energy_shift=1, return_evaluator=true)
+    evaluate = prepare_numeric(H, Dict(X => matrix), Dict(h => 2f0, g => 3f0);
+                               scalar=2, energy_shift=1)
+    initial = evaluate()
     @test initial isa Matrix{Float32}
     @test initial ≈ 2f0 * ((sqrt(3f0) + 1f0/7f0) * matrix + I)
     updated = evaluate(Dict(:g => BigFloat(4)))

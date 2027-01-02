@@ -139,22 +139,27 @@ overridden
 
 ### Reuse a numerical evaluator
 
-Set `return_evaluator=true` to receive `(value, evaluator)`. The
-`NumericalEvaluator` reuses the chosen layout and numerical bindings.
+For a single conversion, `to_numeric` prepares and evaluates the
+expression with the supplied values. Use `prepare_numeric` to create a
+callable `NumericalEvaluator` for repeated evaluation. The evaluator
+reuses the chosen layout and numerical bindings.
 It prepares shared scalar subexpressions once and evaluates them in
 shared slots for each parameter point before assembling the matrix or
 vector. A ket generator runs during preparation for potentially active
 local basis kets, whose numerical vectors are reused on later calls.
 
-Call `evaluator()` to use the original `value_assignment`. To vary a
+You can prepare the evaluator before choosing scalar values. Pass an
+optional `value_assignment` to set defaults, then call `evaluator()` to
+evaluate at those defaults. To vary a
 parameter, pass a dictionary keyed by its Symbolics variable or
 unambiguous full name as a symbol or string. Each call starts from the
 original defaults, and unrelated keys are ignored. Use `missing` to clear
 a default when the representation supports an unresolved value.
 
 ```@example guide-representations
-reference_state, evaluate_state = to_numeric(spin_readout, Dict(), value_assignment;
-    states=families, labels=ket_labels, return_evaluator=true)
+evaluate_state = prepare_numeric(spin_readout, Dict(), value_assignment;
+                                 states=families, labels=ket_labels)
+reference_state = evaluate_state()
 
 current_state = evaluate_state(Dict(:gap => 0.75f0))
 @assert evaluate_state() == reference_state == [1, 0, 0, 2] # hide
@@ -162,13 +167,14 @@ current_state = evaluate_state(Dict(:gap => 0.75f0))
 current_state
 ```
 
-The same option prepares an operator from its assigned matrices.
+The same function prepares an operator from its assigned matrices. Here
+the parameter values are supplied on the first call.
 
 ```@example guide-representations
-reference_H, evaluate_H = to_numeric(Qubit.X + gap * Qubit.Z, assignments,
-                                     value_assignment; return_evaluator=true)
+evaluate_H = prepare_numeric(Qubit.X + gap * Qubit.Z, assignments)
+reference_H = evaluate_H(value_assignment)
 updated_H = evaluate_H(Dict(gap => -1))
-@assert evaluate_H() == reference_H == numeric_H # hide
+@assert reference_H == numeric_H # hide
 @assert updated_H == [-1 1; 1 1] # hide
 updated_H
 ```

@@ -59,7 +59,7 @@ numeric_operator_evolution(plan, time) =
 """
     NumericalEvaluator
 
-A reusable numerical conversion created by `to_numeric(...; return_evaluator=true)`.
+A reusable numerical conversion created by [`prepare_numeric`](@ref).
 Call it with no arguments to use the original scalar values, or with a
 dictionary overriding selected parameters by Symbolics variable or full name.
 Unrelated variables and names are ignored. An override applies only to that
@@ -120,16 +120,27 @@ function (evaluator::NumericalEvaluator)(overrides::AbstractDict)
     return evaluator.backend(Tuple(values))
 end
 
-function numeric_evaluator_result(backend, parameters, fixed)
-    evaluator = NumericalEvaluator(backend, parameters, fixed)
-    return evaluator(), evaluator
+function prepare_numeric_backend(build, legacy, parameters, fixed, one_shot; use_legacy=false)
+    use_legacy && return legacy
+    backend = try
+        build()
+    catch error
+        error isa Union{UnsupportedNumericalScalar,UnresolvedNumericalKetLabel} || rethrow()
+        one_shot && return legacy
+        throw(ArgumentError(error.message))
+    end
+    if one_shot
+        defaults = map(parameter -> get(fixed, parameter, missing), parameters)
+        return () -> backend(defaults)
+    end
+    return NumericalEvaluator(backend, parameters, fixed)
 end
 
 """
     to_numeric(expr, assignments=Dict(), value_assignment=Dict();
                time=nothing, spaces=nothing, states=nothing, labels=nothing,
                scalar=1, energy_shift=0, herm_check=0, max_terms=4096,
-               storage=:auto, max_dims=1000, integrator=nothing, return_evaluator=false)
+               storage=:auto, max_dims=1000, integrator=nothing)
 
 Convert a canonical operator or ket using a dictionary mapping symbolic
 operators to numerical matrices or kets to numerical vectors. The dictionary
@@ -158,22 +169,40 @@ accepts only raw vectors assigned to whole joint kets, in the selected order.
 unambiguous full name. With QuantumToolbox loaded, remaining operator
 variables produce a `QobjEvo` whose parameters are indexed by their Symbolics
 variables. Set `time` to the variable receiving solver time. A fixed operator
-or ket returns its numerical value directly. Use `return_evaluator=true`
-to also return a callable that reuses the prepared conversion with scalar
-overrides.
+or ket returns its numerical value directly. Use [`prepare_numeric`](@ref)
+to reuse the conversion with different scalar values.
 
 The first system varies slowest. Specify `spaces` to choose the tensor order.
 By default a full-support joint ket assignment establishes the order if
 available, otherwise systems follow their first occurrence in `expr`.
 """
 function to_numeric(expr::CanonicalExpr, assignments::AbstractDict=Dict(),
-                    value_assignment::AbstractDict=Dict(); time=nothing, spaces=nothing,
-                    states=nothing, labels=nothing,
-                    scalar=1, energy_shift=0, herm_check=0, max_terms=4096,
-                    storage=:auto, max_dims=1000, integrator=nothing, return_evaluator::Bool=false)
+                    value_assignment::AbstractDict=Dict(); kwargs...)
+    return prepare_numeric(expr, assignments, value_assignment, Val(:one_shot); kwargs...)()
+end
+
+"""
+    prepare_numeric(expr, assignments=Dict(), value_assignment=Dict(); kwargs...)
+
+Prepare a reusable numerical conversion with the same assignment and layout
+options as [`to_numeric`](@ref). The result is a [`NumericalEvaluator`](@ref).
+Supply values with an initial dictionary or later by calling the evaluator
+with a dictionary of overrides. Ket preparation requires fixed basis labels
+but can leave scalar amplitudes unassigned until evaluation.
+"""
+function prepare_numeric(expr::CanonicalExpr, assignments::AbstractDict=Dict(),
+                         value_assignment::AbstractDict=Dict(); kwargs...)
+    return prepare_numeric(expr, assignments, value_assignment, Val(:reusable); kwargs...)
+end
+
+function prepare_numeric(expr, assignments, value_assignment, ::Val{Mode};
+                         time=nothing, spaces=nothing, states=nothing, labels=nothing,
+                         scalar=1, energy_shift=0, herm_check=0, max_terms=4096,
+                         storage=:auto, max_dims=1000, integrator=nothing) where {Mode}
+    one_shot = Mode === :one_shot
     relations = Relations()
     role = quantum_role(expr, relations)
-    role in (:operator, :ket) || throw(ArgumentError("to_numeric requires a canonical operator or ket"))
+    role in (:operator, :ket) || throw(ArgumentError("numerical conversion requires a canonical operator or ket"))
     states === nothing || role === :ket || throw(ArgumentError("states generators require a ket expression"))
     labels === nothing || role === :ket || throw(ArgumentError("labels require a ket expression"))
     time === nothing || compilation_parameter(time) ||
@@ -187,42 +216,47 @@ function to_numeric(expr::CanonicalExpr, assignments::AbstractDict=Dict(),
         checked_compilation_scalar(scalar)
         variables = collect_free_indices!(Set{Symbolics.Num}(), expr, true)
         fixed = numeric_references(value_assignment, variables)
-        parameters = return_evaluator ?
-                     Tuple(sort!(collect(variables); by=compilation_parameter_name)) : nothing
+        parameters = Tuple(sort!(collect(variables); by=compilation_parameter_name))
         if labels !== nothing
             layout = spaces === nothing ? nothing : systems
-            if !return_evaluator
-                return enumerated_numeric_ket(expr, states, labels, layout, kets, operators, fixed;
-                                              max_terms, max_dims, storage, scalar)
+            legacy = () -> enumerated_numeric_ket(expr, states, labels, layout, kets, operators, fixed;
+                                                  max_terms, max_dims, storage, scalar)
+            return prepare_numeric_backend(legacy, parameters, fixed, one_shot) do
+                enumerated_numeric_ket(expr, states, labels, layout, kets, operators, fixed;
+                                       max_terms, max_dims, storage, scalar, prepare_parameters=parameters)
             end
-            backend = enumerated_numeric_ket(expr, states, labels, layout, kets, operators, fixed;
-                                             max_terms, max_dims, storage, scalar, prepare_parameters=parameters)
-            return numeric_evaluator_result(backend, parameters, fixed)
         end
         filter!(pair -> all(system -> system in systems, canonical_expression_systems(first(pair))), kets)
         filter!(pair -> only(canonical_expression_systems(first(pair))) in systems, operators)
-        if !return_evaluator
-            return numeric_ket(expr, systems, kets, operators, fixed; max_terms, max_dims, storage, states, scalar)
+        legacy = () -> numeric_ket(expr, systems, kets, operators, fixed;
+                                   max_terms, max_dims, storage, states, scalar)
+        # One-shot callbacks only visit basis terms active at this value.
+        return prepare_numeric_backend(legacy, parameters, fixed, one_shot;
+                                       use_legacy=one_shot && states !== nothing) do
+            numeric_ket(expr, systems, kets, operators, fixed;
+                        max_terms, max_dims, storage, states, scalar, prepare_parameters=parameters)
         end
-        backend = numeric_ket(expr, systems, kets, operators, fixed; max_terms, max_dims, storage,
-                              states, scalar, prepare_parameters=parameters)
-        return numeric_evaluator_result(backend, parameters, fixed)
     end
 
     filter!(pair -> only(canonical_expression_systems(first(pair))) in systems, operators)
-    variables = contains_held_binding(expr) ? collect_free_indices!(Set{Symbolics.Num}(), expr, true) :
+    held = contains_held_binding(expr)
+    variables = held ? collect_free_indices!(Set{Symbolics.Num}(), expr, true) :
                 compilation_variables!(Set{Symbolics.Num}(), expr)
     fixed = numeric_references(value_assignment, variables)
     time === nothing || !haskey(fixed, time) ||
         throw(ArgumentError("the solver time cannot also have a fixed numerical value"))
-    if return_evaluator
-        parameters = Tuple(sort!(collect(variables); by=compilation_parameter_name))
-        backend = prepare_numeric_operator(expr, systems, operators; parameters, time, scalar, energy_shift,
-                                           herm_check, max_terms, storage, max_dims, integrator)
-        return numeric_evaluator_result(backend, backend.parameters, fixed)
+    parameters = Tuple(sort!(collect(variables); by=compilation_parameter_name))
+    legacy = function ()
+        plan = compile(expr, systems, operators; parameters=fixed, scalar, energy_shift, herm_check,
+                       max_terms, storage, max_dims, integrator, preserve_precision=true)
+        isempty(plan.parameters) && return plan()
+        return numeric_operator_evolution(plan, any(isequal(time), plan.parameters) ? time : nothing)
     end
-    plan = compile(expr, systems, operators; parameters=fixed, scalar, energy_shift, herm_check,
-                   max_terms, storage, max_dims, integrator, preserve_precision=true)
-    isempty(plan.parameters) && return plan()
-    return numeric_operator_evolution(plan, any(isequal(time), plan.parameters) ? time : nothing)
+    # A fixed interval may collapse before lowering, and live operators
+    # already have a one-shot path that builds their callbacks directly.
+    use_legacy = one_shot && (held || any(parameter -> !haskey(fixed, parameter), parameters))
+    return prepare_numeric_backend(legacy, parameters, fixed, one_shot; use_legacy) do
+        prepare_numeric_operator(expr, systems, operators; parameters, time, scalar, energy_shift,
+                                 herm_check, max_terms, storage, max_dims, integrator)
+    end
 end

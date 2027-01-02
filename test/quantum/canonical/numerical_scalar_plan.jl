@@ -21,7 +21,7 @@ using Symbolics: @variables
     end
     @test_throws ArgumentError sqt.evaluate_numerical_scalars(plan, (missing, 1, missing))
     @test_throws ArgumentError sqt.lower_numerical_scalar!(sqt.NumericalScalarBuilder((x,)), y)
-    @test_throws ArgumentError sqt.lower_numerical_scalar!(builder, log(x))
+    @test_throws sqt.UnsupportedNumericalScalar sqt.lower_numerical_scalar!(builder, log(x))
     exact = sqt.NumericalScalarBuilder((x, y))
     slot = sqt.lower_numerical_scalar!(exact, (x + y)^2)
     varied = sqt.lower_numerical_scalar!(exact, x^y)
@@ -43,8 +43,8 @@ end
     @test !isequal(x, y)
     a = ReplayNameFixture.A
     matrix = [0 1; 1 0]
-    result, evaluate = to_numeric((x + 2y)*a, Dict(a => matrix), Dict(x => 3, y => 2);
-                                  return_evaluator=true)
+    evaluate = prepare_numeric((x + 2y)*a, Dict(a => matrix), Dict(x => 3, y => 2))
+    result = evaluate()
     @test result == 7matrix
     @test evaluate(Dict(y => 1)) == 5matrix
     @test_throws ArgumentError evaluate(Dict(:same_name => 1))

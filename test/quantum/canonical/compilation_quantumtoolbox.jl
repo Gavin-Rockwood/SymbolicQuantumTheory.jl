@@ -270,8 +270,13 @@ end
     @test evo(Dict(g => 2f0), 0.5f0).data ≈ 7f0 * matrix
     @test_throws ArgumentError plan((3f0, 2f0, 0.5f0))
 
-    initial, evaluate = to_numeric(H, bindings, Dict(h => 3f0); time=t, scalar=2f0,
-                                   energy_shift=1, return_evaluator=true)
+    evaluate = prepare_numeric(H, bindings, Dict(h => 3f0); time=t, scalar=2f0, energy_shift=1)
+    initial = evaluate()
     @test initial(Dict(g => 2f0), 0.5f0).data ≈ 7f0 * matrix
     @test evaluate(Dict(:h => 5f0, g => 2f0))(0.5f0).data ≈ 9f0 * matrix
+
+    # A fixed zero can make a nonlinear expression constant before QT lowering.
+    constant = to_numeric(exp(g*h*X), bindings, Dict(g => 0f0))
+    @test constant isa QT.QobjEvo
+    @test constant(Dict(h => 1f0), 0.5f0).data == [1 0; 0 1]
 end

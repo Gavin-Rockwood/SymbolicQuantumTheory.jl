@@ -26,6 +26,8 @@ using Symbolics: @variables
     @test isequal(zero_plan.keys, (A,))
     @test zero_plan(2) == zeros(2, 2)
     @test isempty(compiled_terms(zero_plan).terms)
+    variable_width = integral(A * sin(t) * X, t, (0, duration))
+    @test iszero(to_numeric(variable_width, operators, Dict(A => 2, duration => 0); integrator=options))
 
     if Base.get_extension(SymbolicQuantumTheory, :SymbolicQuantumTheoryTsit5Ext) === nothing
         error = try
@@ -181,8 +183,8 @@ if Base.get_extension(SymbolicQuantumTheory, :SymbolicQuantumTheoryTsit5Ext) !==
         X = operator(:X, q)
         matrix = Float64[0 1; 1 0]
         H = integral(sin(g*t), t, (0, 1)) * X
-        initial, evaluate = to_numeric(H, Dict(X => matrix), Dict(g => 1.0);
-                                       integrator=(;), return_evaluator=true)
+        evaluate = prepare_numeric(H, Dict(X => matrix), Dict(g => 1.0); integrator=(;))
+        initial = evaluate()
         @test initial ≈ (1 - cos(1.0)) * matrix
         @test evaluate(Dict(g => 1.5)) ≈ ((1 - cos(1.5)) / 1.5) * matrix
         @test evaluate() ≈ initial

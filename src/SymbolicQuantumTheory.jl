@@ -27,7 +27,7 @@ export DenseIn, dense_domain, expand_adjoint, simplify_operator
 export Isometry, Coisometry, SelfAdjoint, Idempotent, Unitary, OrthogonalProjection, Positive
 export is_unitary, is_hermitian
 export QuantumFormalism, CanonicalQuantumMechanics, QExpr, equation
-export FermionModes, BosonModes, multiparticle, BraidOperators
+export FermionModes, BosonModes, multiparticle, BraidOperators, FusionSector
 export sector, occupation_labels, particle_number, particle_change
 export QAlgebra, HilbertSpace, observable, commutator, HalfIntegers, ℤ, ℕ₀, ℂ
 export expand, factor_left, factor_right, anticommutator, power_series, set_zero, keep_only
@@ -48,7 +48,7 @@ export Kets, Bras, Operators, ket, bra, operator, basis_vector, Normalized
 export StateFamily, EigenFamily, eigenket, eigenvalue, with_family
 export with_overlaps, basis_change, change_basis, overlap_matrix
 export operator_matrix, Spec, tr, ptrace, density, density_conditions
-export to_numeric, NumericalEvaluator, compiled_terms, evaluate!
+export to_numeric, prepare_numeric, NumericalEvaluator, compiled_terms, evaluate!
 export purity, entropy, spectral_function
 export interpret, generate_map, quantum_role, ket_vector
 export diagram, tikz, structure_diagram, mermaid

@@ -1,3 +1,9 @@
+struct UnsupportedNumericalScalar <: Exception
+    message::String
+end
+
+Base.showerror(io::IO, error::UnsupportedNumericalScalar) = print(io, error.message)
+
 # Each instruction reads only earlier slots in its caller-owned workspace.
 struct NumericalScalarInstruction
     operation::Function
@@ -41,7 +47,7 @@ function lower_numerical_scalar_node!(builder, value)
         return push_numerical_scalar!(builder, NumericalScalarInstruction(complex, (left, right), nothing, 0))
     end
     raw isa SymbolicUtils.BasicSymbolic ||
-        throw(ArgumentError("unsupported numerical scalar value $(repr(value))"))
+        throw(UnsupportedNumericalScalar("unsupported numerical scalar value $(repr(value))"))
     return get!(builder.calls, raw) do
         if SymbolicUtils.issym(raw)
             parameter = get(builder.parameters, Symbolics.wrap(raw), 0)
@@ -50,10 +56,10 @@ function lower_numerical_scalar_node!(builder, value)
             return push_numerical_scalar!(builder, NumericalScalarInstruction(identity, (), nothing, parameter))
         end
         SymbolicUtils.iscall(raw) ||
-            throw(ArgumentError("unsupported numerical scalar value $(repr(value))"))
+            throw(UnsupportedNumericalScalar("unsupported numerical scalar value $(repr(value))"))
         operation = SymbolicUtils.operation(raw)
         compilation_scalar_operation(operation) ||
-            throw(ArgumentError("unsupported numerical scalar operation $(repr(operation))"))
+            throw(UnsupportedNumericalScalar("unsupported numerical scalar operation $(repr(operation))"))
         operands = SymbolicUtils.arguments(raw)
         if operation === (^) && length(operands) == 2 && scalar_raw(operands[2]) isa Integer
             base = lower_numerical_scalar_node!(builder, operands[1])
