@@ -71,7 +71,7 @@ these in small, independently tested changes.
   Update tests that currently equate a bare tuple to a family member.
 - [x] **A2. Two bases.** Permit multiple `@basis` declarations. Match
   actions and overlaps by family as well as by operator and system.
-  In the [Bell notebook](../../examples/joint_measurement.ipynb) name the
+  In the [Bell notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/joint_measurement.ipynb) name the
   computational basis `z`.
   Show `ket(0, Qubit; basis=:z) == Qubit.z(0)` and use `q1` and `q2`
   for the actual joint state. This example rename does not reserve `z`
@@ -81,11 +81,11 @@ these in small, independently tested changes.
   Allow a family to describe a composite Hamiltonian. Test degeneracy,
   unknown overlaps and dependent labels with general angular momentum.
 
-The [two-basis notebook](../../examples/multiple_bases.ipynb) shows a
+The [two-basis notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/multiple_bases.ipynb) shows a
 generic ket, two distinct states labelled zero, one operator acting
 differently on each, and an unknown cross overlap. It checks the same
 action with `generate_map` and `.core`.
-The [eigenfamilies notebook](../../examples/eigenfamilies.ipynb)
+The [eigenfamilies notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/eigenfamilies.ipynb)
 compares two eigenstates with the same energy to a pair with different
 energies, then fixes one overlap in a local calculation.
 
@@ -106,9 +106,9 @@ energies, then fixes one overlap in a local calculation.
   after each multiplication changes the top state. Select states with
   `labels` or separate `rows` and `cols`. Return an ordinary Julia matrix.
 
-The [basis change notebook](../../examples/basis_change.ipynb) checks a
-complex basis change and a round trip. The [operator matrices notebook](../../examples/operator_matrices.ipynb)
-uses ordered tensor factors. The [charge cutoff notebook](../../examples/charge_cutoff.ipynb)
+The [basis change notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/basis_change.ipynb) checks a
+complex basis change and a round trip. The [operator matrices notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_matrices.ipynb)
+uses ordered tensor factors. The [charge cutoff notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/charge_cutoff.ipynb)
 checks the zero-offset charge model from the [V1 example](../../V1/examples/transmon_from_scratch.ipynb)
 against a tridiagonal matrix. The numerical ground-state residual
 measures accuracy within the five-state model. It cannot estimate
@@ -141,7 +141,7 @@ the error from omitting higher charges.
 
 ### Analytic recipes
 
-- [x] [Reusable procedures](../../examples/procedures.ipynb) return an
+- [x] [Reusable procedures](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/procedures.ipynb) return an
   effective Hamiltonian and an independent replacement history on each call.
   Pass algebra instances after the Hamiltonian to reuse the same steps
   with different input systems. Retrieve locally created oscillators
@@ -149,7 +149,7 @@ the error from omitting higher charges.
   The [coupler recipe](analytic_recipes.md) names all nine oscillator
   parameters with `parameterize` and restores their circuit expressions.
 - [x] [Save a procedure](analytic_recipes.md#save-the-recipe-for-another-julia-session)
-  as an inspectable expression tree or [readable YAML](../../examples/transmon_procedure.yaml).
+  as an inspectable expression tree or [readable YAML](../../test/fixtures/procedures/transmon_procedure.yaml).
   Load it with explicit bindings in a fresh Julia session. Check the
   declaration before calling any registered functions.
 - [x] Add [procedure control flow](procedure_control_flow.md) for local
@@ -179,7 +179,7 @@ the error from omitting higher charges.
   projector. Hold infinite sums formally until convergence and any
   exchanges of limits are justified.
 
-The [ordered algebra notebook](../../examples/ordered_algebra.ipynb)
+The [ordered algebra notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/ordered_algebra.ipynb)
 expands $(A+B)^2$ into four ordered terms, factors $AB+AC$ on the left
 and compares both routes with matrices. The [examples in the README](../../README.md#ordered-algebra)
 also demonstrate a single directed rewrite and a local substitution.
@@ -231,7 +231,7 @@ uses its own order for adjacent operators on the same system. Use
 declared orders. Pass a tuple to `order_operators` for a different order
 on a single call.
 
-The [charge example](../../examples/operator_ordering.ipynb) checks
+The [charge example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_ordering.ipynb) checks
 $N^2S=SN^2+2SN+S$ using the full products before choosing matrix labels.
 With `trace=true`, `.steps` records each matched `pair`, the `rule`,
 its `premises` and the intermediate `result`. Inspect `.expression` for
@@ -241,7 +241,7 @@ The default limits are 1,000 exchanges and 4,096 terms.
 
 ### Indexed sums and resolutions
 
-The [identity resolution notebook](../../examples/identity_resolution.ipynb)
+The [identity resolution notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/identity_resolution.ipynb)
 inserts `resolution(z)` between two qubit operators and checks the result
 by comparing matrices. With `trace=true` the result records the expression,
 family, ordered labels and the evidence for interpreting the sum.
@@ -305,10 +305,10 @@ documents the shared label selection and table helpers available for finite trac
   outcome when its probability is zero and guard division when unknown.
   Reproduce the existing two-outcome projective measurement.
 
-**Notebooks.** [Traces and density operators](../../examples/finite_trace.ipynb)
-covers D1. [Reducing a Bell pair](../../examples/bell_reduction.ipynb)
+**Notebooks.** [Traces and density operators](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/finite_trace.ipynb)
+covers D1. [Reducing a Bell pair](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/bell_reduction.ipynb)
 checks both marginals against $I/2$, verifies trace one and compares a local
-expectation with its reduced value. [Mixed-state statistics](../../examples/mixed_state_statistics.ipynb)
+expectation with its reduced value. [Mixed-state statistics](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/mixed_state_statistics.ipynb)
 checks global purity one, marginal purity $1/2$ and marginal entropy
 one bit. The planned `qubit_channel.ipynb`
 will demonstrate dephasing and two instruments with
@@ -409,18 +409,18 @@ can already be used independently.
 
 **Notebooks.** `qubit_evolution.ipynb` uses $H=\hbar\omega X/2$ and
 checks $P(1)=\sin^2(\omega t/2)$ from the initial `z(0)`.
-[Changing Hamiltonian frames](../../examples/hamiltonian_frames.ipynb)
+[Changing Hamiltonian frames](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/hamiltonian_frames.ipynb)
 evaluates a rotating frame at a specified time.
-[Generator frames](../../examples/generator_frames.ipynb) compares
+[Generator frames](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/generator_frames.ipynb) compares
 the Hamiltonian and observable in a time-dependent rotation.
-[Algebraic exchange](../../examples/algebraic_exchange.ipynb) removes
-a detuned exchange using oscillator commutators. [Retained exchange](../../examples/retained_exchange.ipynb)
+[Algebraic exchange](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebraic_exchange.ipynb) removes
+a detuned exchange using oscillator commutators. [Retained exchange](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/retained_exchange.ipynb)
 keeps the same transition by conserving total occupation.
-[Dispersive coupling of two qubits](../../examples/dispersive_pair.ipynb)
+[Dispersive coupling of two qubits](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/dispersive_pair.ipynb)
 checks the effective Hamiltonian and a transformed observable against
-direct conjugation. [Rotating frame and RWA](../../examples/rotating_frame_rwa.ipynb)
-shows the counter-rotating terms. [Driven SW](../../examples/driven_sw.ipynb)
-checks exact resonance and [Kerr shifts](../../examples/dispersive_kerr.ipynb)
+direct conjugation. [Rotating frame and RWA](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/rotating_frame_rwa.ipynb)
+shows the counter-rotating terms. [Driven SW](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/driven_sw.ipynb)
+checks exact resonance and [Kerr shifts](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/dispersive_kerr.ipynb)
 checks virtual levels beyond the requested occupations.
 
 ## F. Many-body systems
@@ -464,14 +464,14 @@ both hopping directions over the undirected pairs in `bonds(L)`.
 - [x] **F2a. [Indexed algebras](many_body.md#general-indexed-operators).**
   The [indexed relation tests](../../test/quantum/canonical/indexed_relations.jl)
   cover local spin commutators, conditional replacements and the braid
-  relation on three strands. The [spin example](../../examples/indexed_spins.ipynb)
+  relation on three strands. The [spin example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/indexed_spins.ipynb)
   resolves a symbolic delta with a local equation.
 - [x] **F2b. [Index domains](many_body.md#index-domains-and-held-sums).**
-  The [hopping sum](../../examples/indexed_sums.ipynb) binds site and spin
+  The [hopping sum](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/indexed_sums.ipynb) binds site and spin
   separately. A symbolic size can be specialized before expansion.
   A named unspecified set stays formal.
 - [x] **F2c. [Occupation models](many_body.md#multiparticle-wrapper).**
-  The [shared constructor](../../examples/multiparticle.ipynb) separates
+  The [shared constructor](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/multiparticle.ipynb) separates
   exchange between sites from the occupation ladder at a site. The
   [local commutator](../../test/quantum/canonical/mode_exchange.jl)
   includes the top-occupation projector at a finite cap.
@@ -497,9 +497,9 @@ both hopping directions over the undirected pairs in `bonds(L)`.
   action. Leave unsupported states unevaluated. Extend to full Fock space
   after the Hilbert direct sum and domain work in G.
 
-[Two fermion modes](../../examples/two_fermion_modes.ipynb) compares
+[Two fermion modes](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/two_fermion_modes.ipynb) compares
 creation orders and the matrices for all pairs and nearest neighbors.
-[Boson hopping](../../examples/boson_hopping.ipynb) follows one hop
+[Boson hopping](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/boson_hopping.ipynb) follows one hop
 on a three-site chain. The [teaching sequence](many_body.md#teaching-sequence)
 continues with projection, Abelian exchange and Fibonacci braids using
 the current API. The [V1 occupation examples](../../V1/examples/occupation_and_multimode.ipynb)

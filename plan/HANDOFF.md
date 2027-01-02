@@ -4,41 +4,41 @@
 
 **Current research.** [Live sequence predictions for QuantumDevices](quantum/qd_sequences.md)
 is the proposed first application of [analytical dynamics](quantum/qd_dynamics.md).
-The [first notebook](../examples/held_dynamics.ipynb) checks gate ordering
-and nested time integrals. The [propagator notebook](../examples/propagators.ipynb)
+The [first notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/held_dynamics.ipynb) checks gate ordering
+and nested time integrals. The [propagator notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/propagators.ipynb)
 checks Dyson and Magnus [expansions](quantum/held_dynamics.md#expansions).
-The [pulse example](../examples/pulse_coefficients.ipynb) separates
+The [pulse example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/pulse_coefficients.ipynb) separates
 fixed operators from scalar pulse integrals and evaluates polynomial
-envelopes. The [compiler example](../examples/compile_operators.ipynb)
+envelopes. The [compiler example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/compile_operators.ipynb)
 uses ordered systems and local matrices to build a reusable numerical
 operator in SQT. A1–A3 now compile ordered scalar integrals for
-[smooth pulses](../examples/compiled_pulse_integrals.ipynb).
-A4 adds [interaction-picture dynamics](../examples/interaction_picture_iq.ipynb)
+[smooth pulses](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/compiled_pulse_integrals.ipynb).
+A4 adds [interaction-picture dynamics](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/interaction_picture_iq.ipynb)
 and a graded Magnus recurrence with shared scalar histories.
 A5 adds [saved pulse recipes](../docs/guide/procedures.md#replay-a-pulse-calculation)
-and a [measured batch of 100 gates](../examples/transmon_x_gate.ipynb).
+and a [measured batch of 100 gates](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/transmon_x_gate.ipynb).
 Use the comparison with the same projected model to check the expansion.
 Use the full charge reference when selecting the model.
-B1 integrates [polynomial harmonics](../examples/polynomial_harmonics.ipynb)
+B1 integrates [polynomial harmonics](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/polynomial_harmonics.ipynb)
 over arbitrary endpoints. It handles zero and cancelling frequencies
 and leaves unresolved frequencies held.
 B2 adds [Floquet–Magnus and micromotion](../docs/guide/floquet.md)
-through four Magnus terms. The [circular drive](../examples/floquet_magnus.ipynb)
+through four Magnus terms. The [circular drive](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/floquet_magnus.ipynb)
 checks both endpoint phases and accumulated error across 100 cycles.
 B3 adds [van Vleck](../docs/guide/van-vleck.md) through second order
-in inverse frequency. Its [notebook](../examples/van_vleck.ipynb)
+in inverse frequency. Its [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/van_vleck.ipynb)
 compares reconstructed gates in both gauges at the same endpoints.
 B4 uses [driven Schrieffer–Wolff](../docs/examples/driven.md#predict-the-gate-in-the-lab-frame)
-for lab-frame gates. The [notebook](../examples/driven_sw_gate.ipynb)
+for lab-frame gates. The [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/driven_sw_gate.ipynb)
 checks both endpoint transformations through fourth order.
 C1 adds the [Fer expansion](../docs/guide/fer.md) for a single held interval.
-The [notebook](../examples/fer.ipynb) checks the product order and gate
+The [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/fer.ipynb) checks the product order and gate
 error as the pulse amplitude changes.
 C2 adds [commutator-free propagation](../docs/guide/commutator-free.md).
-The [notebook](../examples/commutator_free.ipynb) reuses the compiled
+The [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/commutator_free.ipynb) reuses the compiled
 step on progressively finer grids and checks both orders against an exact gate.
 C3 adds [fixed and adaptive gate subdivision](../docs/guide/commutator-free.md#Let-the-grid-refine-itself).
-The [phase-jump example](../examples/gate_subdivision.ipynb) preserves
+The [phase-jump example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/gate_subdivision.ipynb) preserves
 the switching time and compares both methods with the exact gate.
 The [pulse workflow comparison](../docs/examples/transmon-x-gate.md#which-pulse-workflow-should-i-reuse)
 times nine methods across 100 amplitude updates. Four-level CF4 and
@@ -56,12 +56,12 @@ generator. Keep representation-specific laws local and prepare quantum
 rules at declaration time. Revisit the core design before implementation.
 
 **Next many-body work.** [F2e, braid words](quantum/many_body.md#abstract-braid-relations)
-uses the indexed operator machinery. The [notebook](../examples/braid_words.ipynb)
+uses the indexed operator machinery. The [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/braid_words.ipynb)
 shows which exchanges commute. [F2f](quantum/many_body.md#a-representation-on-fusion-states)
 will give those operators an action on a fusion basis. Lattice geometry
 stays in F2g.
 
-**Occupation sectors.** The [sector notebook](../examples/occupation_sectors.ipynb)
+**Occupation sectors.** The [sector notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/occupation_sectors.ipynb)
 and [cutoff example](../docs/examples/occupation-sectors.md) use
 `operator_matrix(A, target, source)`. A sector selects coordinates on
 its parent system. Keep paths through intermediate totals when taking
@@ -71,14 +71,14 @@ the block of a product. A local cap changes the ladder actions.
 are complete. Both public overloads use one scheduler. Traces share
 the factored traversal. Keep the [projection](../benchmark/simplifier_scaling.jl)
 and [trace](../benchmark/trace_scaling.jl) benchmarks. When changing
-member lookup or construction, replay [perturbation](../examples/perturbation.ipynb)
+member lookup or construction, replay [perturbation](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/perturbation.ipynb)
 and the [coupled device](../demos/two_qubit_one_coupler_v2.ipynb)
 in fresh processes. A warm benchmark can miss excessive Julia inference
 on the first call.
 
 **Dressed states and energies.** The [E5 implementation plan](quantum/perturbation_implementation.md)
 covers symbolic eigenstates, held spectral sums and degenerate perturbation
-theory. Start with the [two-mode example](../examples/perturbation.ipynb).
+theory. Start with the [two-mode example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/perturbation.ipynb).
 The [review](quantum/perturbation_review.md) includes small
 counterexamples for sector discovery and branch accuracy.
 
@@ -95,7 +95,7 @@ See the [rewriting guide](../docs/guide/rewriting.md#group-terms-with-a-shared-c
 
 **Joint actions.** The [QExpr update](quantum/joint_action_simplification.md)
 fixes order-dependent Fock actions on independent systems. See the
-[permutation example](../examples/algebra_simplification.ipynb) and
+[permutation example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb) and
 [Fock benchmark](../benchmark/joint_fock.jl). The
 [coupler transition](quantum/joint_action_simplification.md#matrix-elements-with-symbolic-coefficients)
 now uses the declared actions directly. Scalar, ket, bra and operator
@@ -117,36 +117,36 @@ and [state families](quantum/state_families.md). Gavin chose
 `ket(:ψ, H)` for a general ket on a Hilbert space. With an algebra
 instance as the second argument, `ket(0, Qubit; basis=:z)` and
 `ket((0,), Qubit; basis=:z)` both delegate to `Qubit.z(0)`.
-The [Bell declaration](../examples/joint_measurement.ipynb) calls this
-basis `z`. The [two-basis notebook](../examples/multiple_bases.ipynb)
+The [Bell declaration](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/joint_measurement.ipynb) calls this
+basis `z`. The [two-basis notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/multiple_bases.ipynb)
 also uses `x`. A bare tuple on a space denotes a general indexed ket.
 
-**State families.** The [eigenfamilies notebook](../examples/eigenfamilies.ipynb)
+**State families.** The [eigenfamilies notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/eigenfamilies.ipynb)
 uses `@hermitian` and `@eigenfamily` to demonstrate degeneracy.
 `@family` supports labelled states with no implicit norm.
 `@normalized` or `@orthonormal` supplies additional evidence.
 Use `EigenFamily` to declare a spectrum for an existing composite
 operator.
 
-**Basis changes.** The [basis change notebook](../examples/basis_change.ipynb)
+**Basis changes.** The [basis change notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/basis_change.ipynb)
 uses target rows and source columns. `with_overlaps` returns a new
 algebra instance. `overlap_matrix` preserves unknown entries, while
 `basis_change` and `change_basis` require a verified full transform.
 
-**Operator matrices.** [Ordered bases](../examples/operator_matrices.ipynb)
+**Operator matrices.** [Ordered bases](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_matrices.ipynb)
 set the output rows and input columns. For an infinite family, supply
 finite labels, as in `operator_matrix(Charge.S, Charge.charge; labels=-2:2)`.
 Use a tuple of ranges for independent axes and a vector of tuples for
-specific combinations. The [charge cutoff](../examples/charge_cutoff.ipynb)
+specific combinations. The [charge cutoff](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/charge_cutoff.ipynb)
 shows why the full product must act before the cutoff.
 
-**Explicit transformations.** The [ordered algebra notebook](../examples/ordered_algebra.ipynb)
+**Explicit transformations.** The [ordered algebra notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/ordered_algebra.ipynb)
 checks products and factorizations against exact matrices. Use `expand`,
 `collect_coefficients`, `factor_left` and `factor_right` to choose each
 operation. Use `substitute` with a scoped equation or `rewrite_once` with
 a directed rule. Keep the returned relations for the next step.
 
-**Operator functions.** The [operator functions notebook](../examples/operator_functions.ipynb)
+**Operator functions.** The [operator functions notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_functions.ipynb)
 uses `cos`, `sin` and `exp` on a canonical operator. Use `simplify` to apply
 one to a declared eigenstate. To approximate a Hamiltonian with one cosine,
 select it with `target = only(find(H, cos(@...)))` and call
@@ -155,7 +155,7 @@ select it with `target = only(find(H, cos(@...)))` and call
 `terms(H; proportional_to=cos(@...))`. Use `set_zero(H, target)` to remove
 the selected cosine entirely.
 
-**Exact conjugation.** The [commutator closure notebook](../examples/commutator_closure.ipynb)
+**Exact conjugation.** The [commutator closure notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/commutator_closure.ipynb)
 uses `commutator_closure(S, A)` to inspect the operator list and the
 matrix for repeated commutation. Column $j$ describes the image of
 operator $j$. Check `status` before using the matrix. The shared
@@ -200,19 +200,19 @@ transition, use `facts = Relations(positive=(EC1, EJ1))` and pass
 `facts` to `expectation(ψ, H, facts)` or `simplify(gap, facts)`.
 The one-argument method for a bare `Num` belongs to Symbolics. See the
 [scalar design](core/exact_scalars.md) and
-[coherent state example](../examples/coherent_states.ipynb).
+[coherent state example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/coherent_states.ipynb).
 With positive bases, exact fractional powers and real symbolic exponents
 can combine in products and quotients. The [operator functions
-example](../examples/operator_functions.ipynb) shows the same rule
+example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_functions.ipynb) shows the same rule
 for `1//4` and `2//3`. Operator powers keep their existing semantics.
 
 **Ordering.** In a canonical `@algebra`, declare `[a, a'] => 1` in
 `@commutators` and add `@order a' a` to put creation operators first
 during `simplify`. Use `simplify(expand(H))` for a factored polynomial.
-The [ordering example](../examples/operator_ordering.ipynb) also uses
+The [ordering example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_ordering.ipynb) also uses
 `order_operators(expr, (S, N); trace=true)` for an explicit order.
 
-**Indexed sums.** The [identity resolution example](../examples/identity_resolution.ipynb)
+**Indexed sums.** The [identity resolution example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/identity_resolution.ipynb)
 uses `resolution(z; trace=true)` to inspect the basis and labels.
 `sum(expr, index, domain)` binds a Symbolics variable and holds the sum.
 `expand` materializes finite sums. `free_indices` identifies unbound labels
@@ -221,7 +221,7 @@ the Kronecker delta of two labels.
 Infinite sums stay formal. An explicit finite selection of an orthonormal
 family gives a projector.
 
-**Traces and density operators.** See the [trace notebook](../examples/finite_trace.ipynb)
+**Traces and density operators.** See the [trace notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/finite_trace.ipynb)
 and [design notes](quantum/traces.md). Declare a scalar value with `@trace Z = 0`
 inside `@algebra`. Otherwise `tr(A)` returns a symbolic diagonal sum. `simplify`
 applies algebraic identities and `expand` materializes finite sums.
@@ -230,7 +230,7 @@ ket. `density(ρ)` checks an operator for positivity and unit trace.
 Inspect `density_conditions(ρ)` before adding justified assumptions and
 equations to the local relations.
 
-**Subsystems.** In [the Bell example](../examples/bell_reduction.ipynb),
+**Subsystems.** In [the Bell example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/bell_reduction.ipynb),
 `ptrace(ρ, b)` traces out the second qubit. Use a tuple to trace out several
 systems. The exposed endpoints determine the support of each reduction.
 An implicit identity on a traced system contributes its dimension.
@@ -270,12 +270,12 @@ tracks the trace revision and subsystem work.
 
 **Algebra-driven simplification.** Each `QAlgebra` now prepares its
 [local rules](quantum/algebra_simplification.md) at construction. The
-[short notebook](../examples/algebra_simplification.ipynb) uses a single
+[short notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb) uses a single
 declaration in two instances and checks a ket action against `.core`.
 Run `julia --project=. benchmark/joint_measurement.jl` to compare
 construction, local actions, joint actions and scalar contractions.
 
-**Joint measurements.** The [Bell state notebook](../examples/joint_measurement.ipynb)
+**Joint measurements.** The [Bell state notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/joint_measurement.ipynb)
 shows how to measure one of two independent qubits. The
 [short wrappers](quantum/hilbert_space_roadmap.md#short-wrappers)
 use ordinary `QExpr` products for single and joint states. For example,
@@ -304,16 +304,16 @@ An `@algebra` declaration binds only its name in the caller. Access a
 member as `Charge.N` or destructure explicitly in a local scope.
 Declarations are [reusable by default](quantum/algebras_and_families.md#reusing-the-same-declaration).
 For two transmons, start with `q1 = Charge(:q1)` and `q2 = Charge(:q2)`.
-These are independent realizations. The [two-transmon notebook](../examples/tensor_actions.ipynb)
+These are independent realizations. The [two-transmon notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/tensor_actions.ipynb)
 uses their existing maps, vectors and local rules to compute a coupling
 entirely in core. Labelled factors keep their assignments in any insertion
-order. The [quantum version](../examples/two_transmons.ipynb) uses
+order. The [quantum version](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/two_transmons.ipynb) uses
 `*` for all products, including `q1.charge(2) * q2.charge(3)`. The
 [endpoints](core/constructions/tensor_products.md#5-symbolic-endpoints)
 of the ket or bra must cover every system of the operator. Multiplying
 `q1.N * q2.charge(3)` raises `DimensionMismatch`. This check works without lifting maps
 or completing Hilbert spaces. A many-body algebra can remain one system.
-Use [`generate_map`](../examples/generate_map.ipynb) to construct a
+Use [`generate_map`](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/generate_map.ipynb) to construct a
 single core map explicitly. Joint spaces use the physical spaces as
 factor keys. The [tensor unit convention](core/constructions/tensor_products.md#7-generating-one-map)
 accounts for the scalar ends of kets and bras.
@@ -325,14 +325,14 @@ and the equivalent in-block `@formalism CanonicalQuantumMechanics`.
 Keep the canonical default in package assembly and the vocabulary in
 the selected parser. Rules over existing objects retain inference
 when no selector is supplied.
-The [spin-½ example](../examples/spin_half.ipynb) shows the quantum
-rules and the core map action. The [angular momentum example](../examples/angular_momentum.ipynb)
+The [spin-½ example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/spin_half.ipynb) shows the quantum
+rules and the core map action. The [angular momentum example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/angular_momentum.ipynb)
 keeps both labels free in `jm(j, m)`. One set of operators acts on
 states with different $j$ in the same space. Its `@basis` declaration
 uses [parameterized rules](core/algebra/map_algebras.md#rules-with-parameters)
 to evaluate `@eigen` and `@action` at the labels of the input ket.
-Use the [oscillator](../examples/harmonic_oscillator.ipynb) to check
-the formal adjoint pair at the vacuum. The [charge shift](../examples/charge_shift.ipynb)
+Use the [oscillator](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/harmonic_oscillator.ipynb) to check
+the formal adjoint pair at the vacuum. The [charge shift](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/charge_shift.ipynb)
 uses an explicit unitarity assumption, an integer translation, and a
 derived operator with an exact matrix element. The [domain notes](quantum/algebras_and_families.md#the-domain-of-the-charge-operator)
 explain the additional data required to work beyond the finite span.

@@ -41,7 +41,7 @@ Add the derivative term **once** to the total Hamiltonian.
 For a sign check, take $W(t)=\exp(-i\omega t Z/2)$.
 At $t=0$, the derivative term is $-\hbar\omega Z/2$. A bare
 Hamiltonian $\hbar\omega_0 Z/2$ becomes $\hbar(\omega_0-\omega)Z/2$.
-The [frame notebook](../../examples/hamiltonian_frames.ipynb) also
+The [frame notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/hamiltonian_frames.ipynb) also
 uses a nontrivial unitary at the evaluation time to test conjugation.
 
 ## Rotating frame and rotating-wave approximation
@@ -62,7 +62,7 @@ complex phases with affine arguments.
 
 For $[N,T]=T$, let $F=\omega_d N$ and
 $H/\hbar=\omega_0 N+\Omega\cos(\omega_d t)(T+T^\dagger)$. The
-[example](../../examples/rotating_frame_rwa.ipynb) computes
+[example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/rotating_frame_rwa.ipynb) computes
 
 $$
 H_{\rm rot}/\hbar=(\omega_0-\omega_d)N+
@@ -210,7 +210,7 @@ Both support static orders one through four.
 
 ### Driven SW
 
-With `time=t`, [driven SW](../../examples/driven_sw.ipynb) uses the
+With `time=t`, [driven SW](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/driven_sw.ipynb) uses the
 same [harmonics](../../src/quantum/formalisms/canonical/transformations/harmonics.jl)
 as the exact rotation. For $[H_0,T]=\Delta T$, the generator equation
 $[H_0,S_n]-i\hbar\dot S_n=R_{n,\mathrm{off}}$ gives the divisor
@@ -226,7 +226,7 @@ For a static single-mode Hamiltonian, pass
 [occupation solver](../../src/quantum/formalisms/canonical/transformations/occupation_sw.jl)
 follows nonzero actions of $V$ up to the requested degree from each
 starting level. The gap of $n\to m$ is $E_m-E_n$.
-The [Kerr example](../../examples/dispersive_kerr.ipynb) uses
+The [Kerr example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/dispersive_kerr.ipynb) uses
 $E_n=\omega n+Kn(n-1)/2$ and $V=a+a^\dagger$. The coefficient of
 $g^2$ in the energy of a nondegenerate level is
 

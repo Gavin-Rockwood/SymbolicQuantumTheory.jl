@@ -78,7 +78,7 @@ already simplified coefficients.
 All 4,597 assertions passed on Julia 1.13.2 before and after cleanup.
 The package ambiguity check was empty. All 18 combinations of the demo
 occupations and ket orders agreed with the independent occupation formula.
-The [notebook](../../examples/algebra_simplification.ipynb) ran in a fresh
+The [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb) ran in a fresh
 kernel. The reproduction below describes the original failure.
 
 The [Fock benchmark](../../benchmark/joint_fock.jl) measures a prebuilt
@@ -353,4 +353,4 @@ Investigate repeatable regressions independently of first-call compilation.
   [Bell reduction](../../benchmark/bell_reduction.jl) benchmarks. Compare
   warm timings and allocations with a baseline from the same environment.
   Rerun the demo calculation in a fresh process and add a short permutation
-  example to the [simplification notebook](../../examples/algebra_simplification.ipynb).
+  example to the [simplification notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb).

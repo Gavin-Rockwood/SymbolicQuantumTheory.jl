@@ -1,7 +1,7 @@
 # Symbolic integrals, products and evolution
 
-The [first notebook](../../examples/held_dynamics.ipynb) demonstrates
-ordered products and nested integrals. The [qubit notebook](../../examples/propagators.ipynb)
+The [first notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/held_dynamics.ipynb) demonstrates
+ordered products and nested integrals. The [qubit notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/propagators.ipynb)
 uses symbolic propagation and two approximations to study how reversing
 two pulses changes a gate. These are the first steps toward
 [live gate sequences](qd_sequences.md).
@@ -98,7 +98,7 @@ Magnus exponential at every positive order.
 For a single held interval, [`fer(U; order=2)`](../../docs/guide/fer.md)
 returns $\exp(D_1)\exp(\Omega_2)$. At higher degrees Fer integrates the
 evolution remaining after each rotation. Degree four can require three
-factors. The [notebook](../../examples/fer.ipynb) checks the order of
+factors. The [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/fer.ipynb) checks the order of
 multiplication and compares gate errors against direct evolution.
 
 For [commutator-free propagation](../../docs/guide/commutator-free.md),
@@ -106,7 +106,7 @@ use `commutator_free(U; order=2)` for exponential midpoint or
 `commutator_free(U; order=4)` for the two-exponential step. Here the
 order measures global convergence as the grid spacing decreases.
 Both sample the generator at absolute times and leave no time integrals.
-The [notebook](../../examples/commutator_free.ipynb) compiles a single
+The [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/commutator_free.ipynb) compiles a single
 step with free endpoints and composes the steps with later times on the left.
 
 To [subdivide a pulse](../../docs/guide/commutator-free.md#Keep-the-drive-phase-continuous),
@@ -131,13 +131,13 @@ with scalar envelopes uses the [graded Magnus recurrence](../../src/quantum/algo
 The scalar solver reuses histories in products of inner integrals.
 Use `algorithm=:ordered` for the permutation formula, which also handles
 opaque time-dependent operators. Its factorial cost limits the default
-budget to fifth order. The [I/Q example](../../examples/interaction_picture_iq.ipynb)
+budget to fifth order. The [I/Q example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/interaction_picture_iq.ipynb)
 uses `interaction_picture` to remove a static reference and restore both
 lab-frame endpoint phases. Check convergence before using a truncation in a fit.
 
 ## Separate the pulse shape from the operators
 
-The [pulse notebook](../../examples/pulse_coefficients.ipynb) derives
+The [pulse notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/pulse_coefficients.ipynb) derives
 one symbolic generator and compiles it for a small sweep. Call
 `factor_integrals(expr)` to inspect the scalar integrals. Call
 `evaluate_integrals(expr)` to factor and integrate polynomial envelopes
@@ -189,7 +189,7 @@ substitute several values without repeating the derivation.
 
 ## Compile the evaluated operator
 
-The [compilation example](../../examples/compile_operators.ipynb)
+The [compilation example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/compile_operators.ipynb)
 shows how to specify the Hilbert-space order and the matrices for
 the local operators. For a pulse, first evaluate the integrals in the
 chosen truncation. Then compile the generator or its exponential.
@@ -208,7 +208,7 @@ The [matrix compiler](../../src/quantum/formalisms/canonical/compilation/compile
 can integrate scalar coefficients of fixed operators when the caller
 explicitly enables the [adaptive solver](../../ext/SymbolicQuantumTheoryTsit5Ext.jl).
 Dyson, Magnus and Fer share this path. Ordinary symbolic evaluation remains
-exact and leaves unsupported integrals held. The [smooth pulse notebook](../../examples/compiled_pulse_integrals.ipynb)
+exact and leaves unsupported integrals held. The [smooth pulse notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/compiled_pulse_integrals.ipynb)
 checks the following example and times an amplitude sweep.
 
 ### First example and acceptance test
@@ -270,7 +270,7 @@ Use $f(t)=t$ to recover the positive $(b-a)^3/12$ coefficient above.
    Test that increasing the basis with fixed scalar words leaves the
    number of integrated states unchanged. Measure assembly and exponential
    costs separately since both still depend on matrix size.
-5. **Validate the complete workflow.** In the [transmon example](../../examples/transmon_x_gate.ipynb)
+5. **Validate the complete workflow.** In the [transmon example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/transmon_x_gate.ipynb)
    compare with direct `sesolve` for the same Hamiltonian and smooth
    pulse, including fractional carrier cycles and nonzero start phases.
    Vary solver tolerance, expansion order and interval subdivision
@@ -288,7 +288,7 @@ local integration variable. The [round-trip tests](../../test/quantum/procedure_
 cover free endpoints, parameter history and the exact binding list in
 older files. Compile with local matrices and solver options after loading.
 
-The [polynomial harmonics example](../../examples/polynomial_harmonics.ipynb)
+The [polynomial harmonics example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/polynomial_harmonics.ipynb)
 shows how to supply frequency facts. Zero and cancelling frequencies
 use polynomial moments. Unresolved frequencies stay held. When the
 recurrence risks losing precision, use the original integral with an

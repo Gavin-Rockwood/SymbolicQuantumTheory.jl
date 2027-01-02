@@ -1,8 +1,8 @@
 # Basis-independent traces and subsystem reductions
 
-See [traces and density operators](../../examples/finite_trace.ipynb)
-and [reducing a Bell pair](../../examples/bell_reduction.ipynb) for the
-quantum API. See [formal map traces](../../examples/core_trace.ipynb)
+See [traces and density operators](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/finite_trace.ipynb)
+and [reducing a Bell pair](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/bell_reduction.ipynb) for the
+quantum API. See [formal map traces](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/core_trace.ipynb)
 for calculations on linear maps without a quantum formalism.
 
 ## Core and quantum dispatch
@@ -131,7 +131,7 @@ $$
 
 For a known label outside the domain this sum vanishes. If membership
 is undecided, preserve the sum. A scoped `Assumption(j, IndexMembership(D))`
-can supply membership. See [the example](../../examples/identity_resolution.ipynb).
+can supply membership. See [the example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/identity_resolution.ipynb).
 
 ## One scalar trace evaluator
 
@@ -319,7 +319,7 @@ one call over their union.
    notebook kernels and documentation build. Recheck the existing joint
    measurement benchmark and verify trace declarations skip enumeration.
    Run `julia --project=. benchmark/bell_reduction.jl` to time the
-   [Bell reduction notebook](../../examples/bell_reduction.ipynb) cell.
+   [Bell reduction notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/bell_reduction.ipynb) cell.
    The [benchmark](../../benchmark/bell_reduction.jl) reports compilation,
    warm allocations and separate timings for expansion, construction
    of the symbolic trace and simplification.

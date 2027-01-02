@@ -227,7 +227,7 @@ No extra declaration is needed for the oscillator example.
    eigenrelation. If the family fails to span the coupling, identify
    the uncovered word. Never fit a gap from sampled eigenstates.
 
-The [algebraic exchange example](../../examples/algebraic_exchange.ipynb)
+The [algebraic exchange example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebraic_exchange.ipynb)
 checks the resulting frame. Ordinary `simplify` resolves local brackets.
 The SW and generator calculations also keep commutator operands
 as a pair internally until the product rules expose those brackets.
@@ -360,9 +360,9 @@ cover forbidden ladder actions and resonances at successive degrees.
 
 | Step | Deliverable | Required checks |
 | --- | --- | --- |
-| 1 | Consolidate [exact frames](../../examples/hamiltonian_frames.ipynb) and conventions. | For $U=e^{i\omega t Z/2}$ obtain $\hbar(\omega_0-\omega)Z/2$ from $\hbar\omega_0 Z/2$. Check a noncommuting pair of successive frames, the inverse change, and a drive transformed separately. |
+| 1 | Consolidate [exact frames](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/hamiltonian_frames.ipynb) and conventions. | For $U=e^{i\omega t Z/2}$ obtain $\hbar(\omega_0-\omega)Z/2$ from $\hbar\omega_0 Z/2$. Check a noncommuting pair of successive frames, the inverse change, and a drive transformed separately. |
 | 2 | Add ordered coefficients and the shared frame expansion. | Compare every degree through three against directly multiplying the Taylor series for $U$, $H$ and $U^\dagger$. Include $S_2\ne0$, $[S_1,\dot S_1]\ne0$, a zero generator and exhausted budgets. |
-| 3 | Migrate [finite SW](../../examples/dispersive_pair.ipynb) and observables to the same calculation. | Preserve all existing first- and second-order tests, symbolic nonzero facts, numerical replay and a resonance first appearing at second order. Independently conjugate small matrices without projecting away residuals. |
+| 3 | Migrate [finite SW](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/dispersive_pair.ipynb) and observables to the same calculation. | Preserve all existing first- and second-order tests, symbolic nonzero facts, numerical replay and a resonance first appearing at second order. Independently conjugate small matrices without projecting away residuals. |
 | 4a | Derive both two-mode commutators from the prepared algebra. | Resolve local pairs before distribution. Reverse the order of disjoint factors. Check an unrelated algebra instance and an unknown commutator. |
 | 4b | Solve the two-mode example in `algebraic_exchange.ipynb` through degree two. | Require the three formulas above with no basis. Test missing denominator evidence and exact degeneracy. Compare with exact fixed-total-number sectors, including vacuum and one excitation. |
 | 5 | Add retained charges and higher orders in `retained_exchange.ipynb`. | Preserve exchange while removing pair creation. Test a newly generated resonance. Compare orders one through four with a solvable two-level model and verify lower orders are unchanged. |

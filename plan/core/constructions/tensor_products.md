@@ -4,16 +4,16 @@
 [the charge algebra](../../quantum/algebras_and_families.md#reusing-the-same-declaration)
 to calculate $N_1N_2|2,3\rangle=6|2,3\rangle$. The same construction
 works for vector spaces and local map algebras. Sections 1–3 describe
-the [algebraic implementation](../../../examples/tensor_actions.ipynb).
-Sections 5–6 describe [symbolic quantum products](../../../examples/two_transmons.ipynb).
-Section 7 covers [map generation](../../../examples/generate_map.ipynb).
+the [algebraic implementation](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/tensor_actions.ipynb).
+Sections 5–6 describe [symbolic quantum products](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/two_transmons.ipynb).
+Section 7 covers [map generation](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/generate_map.ipynb).
 Hilbert completion in section 4 remains separate future work.
 
 ## First calculation with the existing quantum interface
 
 Use the public accessors to get ordinary maps, vectors and local rules.
 Everything after that conversion belongs to core.
-In the [notebook output](../../../examples/tensor_actions.ipynb),
+In the [notebook output](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/tensor_actions.ipynb),
 `(2,)(1)` is the ket with label 2 evaluated at the scalar 1.
 It represents the vector $|2\rangle$.
 
@@ -251,7 +251,7 @@ those systems were supplied is immaterial.
 
 ## 6. Quantum interface check
 
-The [two-transmon example](../../../examples/two_transmons.ipynb)
+The [two-transmon example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/two_transmons.ipynb)
 uses the charge declaration from section 1. These checks use the
 same local rules as the explicit tensor calculation.
 

@@ -10,7 +10,7 @@ for simplification and exposes the interpreted `Algebra` through `.core`.
 
 ### How the macro chooses the algebra
 
-The [charge example](../../examples/charge_shift.ipynb) declares operators
+The [charge example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/charge_shift.ipynb) declares operators
 and a basis. These three spellings select the same canonical parser.
 
 | Header | Section in the block |
@@ -79,7 +79,7 @@ check independent canonical instances and locally bound names.
 ### Local rules for existing operators
 
 Take spin $1/2$ in units with $\hbar=1$. Declare the actions at the
-two endpoints explicitly. The [spin notebook](../../examples/spin_half.ipynb)
+two endpoints explicitly. The [spin notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/spin_half.ipynb)
 shows the calculation.
 
 ```julia
@@ -176,7 +176,7 @@ for the other possible corrections.
 
 ## Indexed families
 
-The [two-basis example](../../examples/multiple_bases.ipynb) uses
+The [two-basis example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/multiple_bases.ipynb) uses
 `ket(0, Qubit; basis=:z)` as another spelling of `Qubit.z(0)`.
 See [state families and changes of basis](state_families.md) for
 the constructor, identity rules and spectral declarations.
@@ -193,7 +193,7 @@ has a predecessor for each label.
 
 ### Harmonic oscillator
 
-In the [oscillator notebook](../../examples/harmonic_oscillator.ipynb)
+In the [oscillator notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/harmonic_oscillator.ipynb)
 the number label runs over $0,1,2,\ldots$. On the finite span of these
 states the annihilation and creation operators are formal adjoints.
 Use `@adjoints` to give the creation operator a separate name, or
@@ -218,7 +218,7 @@ The difference is $|n\rangle$, including at the vacuum.
 
 ### Displacements and coherent states
 
-The [coherent state notebook](../../examples/coherent_states.ipynb) uses
+The [coherent state notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/coherent_states.ipynb) uses
 the same Hilbert space for Fock states and coherent states. The declaration
 `@operator D(α) :unitary` makes `Boson.D` callable. Each call carries
 its scalar arguments, so `Boson.D(α)` and `Boson.D(β)` are distinguishable
@@ -266,7 +266,7 @@ declared properties, while `simplify` uses the family rules directly.
 
 ### Charge translations
 
-The [charge notebook](../../examples/charge_shift.ipynb) revisits
+The [charge notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/charge_shift.ipynb) revisits
 the shift in the [V1 transmon example](../../V1/examples/transmon_families.jl).
 Declare the forward action and the unitarity assumption explicitly.
 
@@ -342,7 +342,7 @@ and leaves the original symbolic coefficient intact. Subsequent calls
 on that realization inherit its coefficients.
 
 The [symbolic product](formalisms.md#independent-systems) keeps each
-transmon's own maps and rules. The [core example](../../examples/tensor_actions.ipynb)
+transmon's own maps and rules. The [core example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/tensor_actions.ipynb)
 checks the same calculation by embedding $S_1$ as $S_1\otimes I_2$.
 For the state with charges 2 and 3, the operator $N_1+10N_2$ gives
 the coefficient 32. Writing the second transmon first leaves that
@@ -374,7 +374,7 @@ The constructor declares the law. It does not solve a spectral problem.
 A family of common eigenvectors gives no general commutation theorem
 outside their span. Labels such as $|E,r\rangle$ can distinguish states
 in the same eigenspace without fixing the angle between them. See
-[the eigenfamilies example](../../examples/eigenfamilies.ipynb).
+[the eigenfamilies example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/eigenfamilies.ipynb).
 
 Inside `@algebra`, use `@eigen` for a scalar coefficient multiplying
 the current state and `@action` for the entire output state. The
@@ -505,7 +505,7 @@ T^\dagger T=I_{H_M}-|M\rangle\langle M|,\qquad
 TT^\dagger=I_{H_M}-|-M\rangle\langle-M|.
 $$
 
-The [charge cutoff notebook](../../examples/charge_cutoff.ipynb) compares
+The [charge cutoff notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/charge_cutoff.ipynb) compares
 `operator_matrix(S' * S, charge; labels=-M:M)` with `T' * T` for
 `T = operator_matrix(S, charge; labels=-M:M)`.
 Applying $S$ and then $S^\dagger$ to $v_M$ before
@@ -518,7 +518,7 @@ changes $[N,T]=T$ at the top label.
 
 ## Angular momentum with dependent labels
 
-The [working notebook](../../examples/angular_momentum.ipynb) defines
+The [working notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/angular_momentum.ipynb) defines
 a single family `jm(j, m)` in one space shared by every allowed $j$.
 The ladder formulas apply on the finite linear span of the labeled
 states. No cutoff on $j$ is needed. This declaration generalizes the

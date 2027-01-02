@@ -18,7 +18,7 @@ end
 
 @testset "Structured YAML multimode replay" begin
     fixture = ProcedureModeFixture
-    path = joinpath(@__DIR__, "..", "..", "examples", "multimode_procedure.yaml")
+    path = joinpath(@__DIR__, "..", "fixtures", "procedures", "multimode_procedure.yaml")
     tree = procedure_tree(path)
     @test procedure_bindings(path) == [:Ts, :Bs, :nzpfs, :ϕzpfs, :collect_terms, :facts]
     for count in 1:3, collect_terms in (false, true)

@@ -4,8 +4,8 @@
 one algebra with indexed operator families. A multiparticle constructor
 supplies a particular set of rules and an occupation representation.
 Fusion states provide a second example with different labels and
-actions. Both use the same expression and rule machinery. Introduce
-[new geometry later](#lattice-geometry-comes-later).
+actions. Both use the same expression and rule machinery.
+[Lattice geometry](#lattice-geometry) supplies spatial data to model builders.
 
 The existing `BosonModes`, `FermionModes`, `Lattice` and explicit
 matrix selections remain available. F2a introduced indexed relations,
@@ -117,7 +117,7 @@ The first test beyond adjacent swaps is the three-strand braid below.
 
 ### F2a verification
 
-The [local spin notebook](../../examples/indexed_spins.ipynb) covers
+The [local spin notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/indexed_spins.ipynb) covers
 equal, distinct and unknown labels, a scoped equation, and a directed
 rule requiring consecutive labels. The [indexed tests](../../test/quantum/canonical/indexed_relations.jl)
 also check both orientations of a braid, instance isolation, typed
@@ -137,7 +137,7 @@ zero conflicts and the VitePress build completed.
 
 ### Index domains and held sums
 
-The [site and spin example](../../examples/indexed_sums.ipynb) declares
+The [site and spin example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/indexed_sums.ipynb) declares
 `@operator c(i ∈ 1:L, σ ∈ (-1, 1))`. The summation variables can have
 different names from these arguments. In `sum(c(i,σ)' * c(j,σ), (i,σ))`
 the first argument supplies the site range and the second supplies both
@@ -160,7 +160,7 @@ is needed. See the [mode tests](../../test/quantum/canonical/many_body.jl).
 
 ### F2b verification
 
-Run the [indexed sum notebook](../../examples/indexed_sums.ipynb) in a
+Run the [indexed sum notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/indexed_sums.ipynb) in a
 fresh Julia session with default optimization. In Julia 1.13.2 the first
 adjoint triggered prolonged inference through the declaration lookup.
 Both automatic and lazy adjoints now use a [shared lookup](../../src/quantum/expressions/qexpr.jl)
@@ -252,7 +252,7 @@ is fermionic.
 
 ### F2c verification
 
-The [short notebook](../../examples/multiparticle.ipynb) checks
+The [short notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/multiparticle.ipynb) checks
 opposite phases for creation and annihilation. The [exchange article](../../docs/examples/anyon-exchange.md)
 builds a second representation by multiplying the bosonic ladder by
 a diagonal phase matrix. Its rows and columns provide an independent
@@ -413,7 +413,7 @@ number operator has diagonal $(2,1,0)$.
 On Julia 1.13.2, all 7,028 tests passed. All 38 symbolic runtime
 probes reported zero formal map calls. The fresh Symbolics imports
 passed in both orders and the ambiguity check found no conflicts.
-The [notebook](../../examples/occupation_sectors.ipynb) ran at default
+The [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/occupation_sectors.ipynb) ran at default
 optimization and the VitePress build passed.
 
 ## Non-Abelian exchange
@@ -468,7 +468,7 @@ also make the abstract group and its actions available independently.
 
 All 7,155 tests passed on Julia 1.13.2. The 40 symbolic runtime
 probes reported zero formal map calls. Both Symbolics import orders
-passed with no method ambiguities. The [short notebook](../../examples/braid_words.ipynb)
+passed with no method ambiguities. The [short notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/braid_words.ipynb)
 ran in a fresh session at default optimization and the documentation
 build passed.
 
@@ -520,11 +520,28 @@ Rephasing the recoupling matrix checks the direction of the coordinate change.
 An independent multiplicity fixture checks that a nondiagonal exchange block
 acts on `μ` while preserving `ν`, even when the two path orders differ.
 
-The numerical checks cover dimensions, paths, unitarity, and the braid
-relation in the selected sector. Unlike charges, larger fusion trees, and
-general pentagon and hexagon consistency remain future work.
+[`FusionTreeSector`](../../src/quantum/formalisms/canonical/many_body/fusion_trees.jl)
+extends the fixed-total construction to all five binary trees for four
+identical charges. Recoupling uses local F blocks and preserves the charge
+and multiplicity labels of spectator vertices. The constructor checks the
+pentagon, adjacent braid relations, and distant commutation in that sector.
+The [four-anyon tests](../../test/quantum/canonical/four_anyon_fusion.jl)
+compare all five Fibonacci bases and independently check multiplicity labels.
 
-## Lattice geometry comes later
+[`OrderedFusionSector`](../../src/quantum/formalisms/canonical/many_body/ordered_fusion.jl)
+represents three external charges in their distinct orderings at fixed total
+charge. Each ordering has its own space and recoupling matrix.
+`fusion_exchange(model, order, i)` maps the supplied order to its adjacent
+swap. Positive exchanges use oriented R blocks. Inverse exchanges use the
+adjoint of the positive map in the opposite direction. The constructor
+compares the braid routes between the same ordered endpoints. The
+[ordered-sector tests](../../test/quantum/canonical/ordered_fusion.jl) cover
+both directions, cross-space products, and pair multiplicity.
+
+Larger ordered fusion trees and category-wide pentagon and hexagon
+verification remain future work.
+
+## Lattice geometry
 
 Three kinds of information often use the same integers in a notebook.
 Keep their roles separate.
@@ -532,8 +549,8 @@ Keep their roles separate.
 | Information | Owner | Example |
 | --- | --- | --- |
 | Index domain and any chosen total order | Algebra or representation | A mode can have a spin label. An ordered chain fixes the sign of an exchange phase. |
-| Connectivity | Existing [lattice](../../src/core/constructions/lattices.jl) and Hamiltonian | Change a chain into a ring by adding a bond. Keep the same ladder actions. |
-| Embedding, lengths, directions and spatial paths | Later geometry work | Evaluate a hopping amplitude from bond length or distinguish two paths around an obstacle. |
+| Connectivity | Existing [lattice](../../src/core/lattices/connectivity.jl) and Hamiltonian | Change a chain into a ring by adding a bond. Keep the same ladder actions. |
+| Embedding, lengths, directions and periodic images | [Lattice geometry](../../src/core/lattices/geometry.jl) | Evaluate a hopping amplitude from the displacement of an oriented link. |
 
 Keep `sites`, `bonds`, the existing grid and periodic constructors,
 and explicit edge lists working throughout. Their sorted edge pairs
@@ -542,12 +559,55 @@ orientation. The order of the strands in a braid also differs from
 the numbering of lattice sites. Closing a chain into a ring does not
 determine the phase across the closing bond.
 
-After the algebra examples work, let a geometry supply coordinates,
-primitive vectors, distances, oriented paths and boundary identifications
-to a model builder. Start by placing the same graph at two spacings.
-Its algebra and adjacency must compare unchanged. A distance-dependent
-Hamiltonian may change. A later conversion of spatial trajectories
-to braid words will need path and orientation data supplied explicitly.
+[`hopping_hamiltonian`](../../src/quantum/formalisms/canonical/many_body/hopping.jl)
+uses each oriented link and its adjoint on the existing mode algebra.
+The [hopping tests](../../test/quantum/canonical/lattice_hopping.jl) place the
+same graph at two spacings and check the change in hopping strengths,
+along with distinct periodic image contributions.
+[`LatticePath`](../../src/core/lattices/paths.jl) keeps oriented link
+identities and periodic winding. Tests check that site rephasing preserves
+the closed hopping product and its normalized flux phase.
+
+[`LatticeComplex`](../../src/core/lattices/complexes.jl) attaches explicit
+plaquettes with closed, zero-winding boundaries. `boundary_matrix` gives
+the sparse signed vertex–edge and edge–face incidence matrices in stored
+link order. The [periodic toric-code fixture](../../test/quantum/canonical/lattice_complex.jl)
+checks boundary cancellation, two encoded qubits, and the vertex and
+plaquette syndromes of single-link Pauli errors. Its Pauli matrices use a
+common explicit edge order because symbolic simplification preserves the
+written order of factors on different spaces.
+
+[`bond_current`](../../src/quantum/formalisms/canonical/many_body/hopping.jl)
+gives the oriented particle current of a single link. In the
+[current tests](../../test/quantum/canonical/bond_current.jl), the signed
+sum into each vertex equals the number-operator time derivative for both
+bosons and fermions. Parallel images carry separate currents, and a
+self-image link contributes zero to the site's net inflow.
+
+[`peierls_probe`](../../src/quantum/formalisms/canonical/many_body/hopping.jl)
+uses the projected displacement of each physical image link to build the
+zero-probe Hamiltonian, total current, and diamagnetic term. The
+[probe tests](../../test/quantum/canonical/peierls_probe.jl) check the two
+derivatives against finite phase shifts and include seams, reversed
+declarations, and periodic self-links.
+
+[`longitudinal_conductivity`](../../src/quantum/formalisms/canonical/many_body/conductivity.jl)
+uses these matrices in a finite sector with a unique ground state.
+It evaluates zero-temperature response over a frequency grid from one
+eigensystem and returns the ground-state energy curvature. The
+[response tests](../../test/quantum/canonical/conductivity.jl) check zero
+static curvature on an open bond and compare the periodic-ring result to
+independent ground-energy finite differences.
+
+[`CSSCode`](../../src/quantum/qec/css.jl) accepts binary check matrices or
+builds them from the lattice boundaries modulo two. It checks their
+orthogonality and exposes the logical-qubit count and error syndromes.
+The [CSS tests](../../test/quantum/qec/css.jl) cover the binary interface,
+and the periodic toric-code fixture checks it against Pauli matrices in
+the common edge order.
+
+General response models, error decoding, and the conversion of spatial
+trajectories to braid words remain separate work.
 
 ## Package boundaries
 
@@ -607,7 +667,7 @@ The current articles are independent checks when new APIs arrive.
 | [Braid words](../../docs/examples/braid-words.md) | Which crossings can you swap, and when must you exchange a triple instead? |
 | [Fibonacci braids](../../docs/examples/fibonacci-braids.md) | How can two generators obey the braid relation while failing to commute? |
 
-The [sector notebook](../../examples/occupation_sectors.ipynb) compares
+The [sector notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/occupation_sectors.ipynb) compares
 the whole hop with a product of rectangular blocks through the vacuum.
 With F2f show how an abstract braid word acts on each fusion channel.
 Keep new syntax in this plan until its executable examples pass.

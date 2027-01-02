@@ -1,7 +1,7 @@
 # Notebook diagram layout
 
 The original full-depth display stacked nine centered lines under a single
-arrow. The [structure notebook](../../../examples/diagram_structure.ipynb)
+arrow. The [structure notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/diagram_structure.ipynb)
 should let the reader distinguish the map type, its spaces and their
 operations at a glance.
 

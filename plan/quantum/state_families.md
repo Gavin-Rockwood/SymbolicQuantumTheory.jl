@@ -1,9 +1,9 @@
 # State families and changes of basis
 
-[Two bases of one qubit](../../examples/multiple_bases.ipynb) introduces
-named basis kets. [Eigenfamilies and degeneracy](../../examples/eigenfamilies.ipynb)
+[Two bases of one qubit](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/multiple_bases.ipynb) introduces
+named basis kets. [Eigenfamilies and degeneracy](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/eigenfamilies.ipynb)
 shows how to declare states without assuming a complete basis.
-[Changing basis](../../examples/basis_change.ipynb) uses a complex
+[Changing basis](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/basis_change.ipynb) uses a complex
 overlap table for [finite coordinate conversion](#finite-change-of-basis).
 
 ## Decision — general kets and basis kets
@@ -198,7 +198,7 @@ For example `q1.x(0)` and `q1.z(0)` both have output space `q1.space`.
 In notebook output the subscript on $|0\rangle_{\mathrm{q1}}^{(\mathrm{z})}$
 identifies the named system. The parenthesized superscript identifies
 the basis. Omit it when the basis is unambiguous. Keep the system
-label even when a [partial trace](../../examples/bell_reduction.ipynb)
+label even when a [partial trace](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/bell_reduction.ipynb)
 leaves only one system.
 
 **Migration.** Existing calls to `charge(0)` and `jm(j,m)` keep their
@@ -329,7 +329,7 @@ Each side needs either a complete, finitely enumerable basis or an
 explicit finite selection from a declared orthonormal family. State
 constructors check each selected label. For dependent indices such as
 `jm(j, m)`, use specific pairs when a Cartesian product would include
-invalid states. For [independent systems](../../examples/operator_matrices.ipynb)
+invalid states. For [independent systems](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_matrices.ipynb)
 the tuple of families gives the system order at export time. Reversing
 the order permutes coordinates and leaves the symbolic operator unchanged.
 

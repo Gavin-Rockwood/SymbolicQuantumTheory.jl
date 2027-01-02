@@ -169,7 +169,7 @@ configurations at one fixed time. No bundle structure is needed.
 
 ## Checking a pairing in Julia
 
-The [pullback notebook](../../../examples/pullbacks.ipynb) checks the
+The [pullback notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/pullbacks.ipynb) checks the
 diagonal and parabola at $(2,4)$, then works with abstract maps.
 For `P = pullback(f, g)` and `joint = pullback_pair(P, a, b)`,
 `domain_conditions(joint)` reports any pending compatibility requirement.

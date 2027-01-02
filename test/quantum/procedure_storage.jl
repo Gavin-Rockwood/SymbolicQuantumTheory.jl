@@ -263,7 +263,7 @@ end
 end
 
 @testset "Load the transmon notebook recipe with fresh bindings" begin
-    path = joinpath(@__DIR__, "..", "..", "examples", "transmon_procedure.yaml")
+    path = joinpath(@__DIR__, "..", "fixtures", "procedures", "transmon_procedure.yaml")
     @variables EC EJ ω α
     facts = Relations(positive=(EC, EJ))
     @test_throws ArgumentError load_procedure(path; bindings=(; EC, EJ, ω, α, facts))

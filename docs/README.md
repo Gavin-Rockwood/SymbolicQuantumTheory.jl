@@ -20,7 +20,7 @@ The script checks convergence and the location of each zero. When changing the m
 
 ## Reproduce the transmon gate comparison
 
-The [Gaussian X gate notebook](../examples/transmon_x_gate.ipynb) contains the complete calculation and all plotting code for the [article](examples/transmon-x-gate.md). Run it from the top to reproduce the QuantumToolbox simulations, the Schrieffer–Wolff and Floquet–Magnus expansions and the timings. The site build uses the saved figures so that the build machine does not determine the published timings.
+The [original Gaussian X gate benchmark](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/transmon_x_gate.ipynb) contains the complete calculation and all plotting code for the [article](examples/transmon-x-gate.md). Use the linked revision of the package and run the benchmark from the top to reproduce the QuantumToolbox simulations, the Schrieffer–Wolff and Floquet–Magnus expansions and the timings. The site build uses the saved figures so that the build machine does not determine the published timings.
 
 To refresh the figures in `docs/examples/assets/`, save the gate and convergence plots as `transmon-gates.svg` and `transmon-convergence.svg`. Use `transmon-workflow.svg` for the timing overview and `transmon-workflow-grid.svg` for the full table. The two time comparisons use `transmon-workflow-tradeoff.svg` for charge-reference error and `transmon-workflow-infidelity.svg` for ideal-X infidelity. Update the software versions, machine and measured examples alongside the figures.
 

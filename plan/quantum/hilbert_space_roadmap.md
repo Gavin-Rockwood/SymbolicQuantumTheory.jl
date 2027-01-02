@@ -119,16 +119,16 @@ norm less than one. Normalizing it here would lose the probability.
 Keep phase-related kets structurally distinct so that relative phases
 survive superposition.
 
-The [symbolic measurement notebook](../../examples/symbolic_measurements.ipynb)
+The [symbolic measurement notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/symbolic_measurements.ipynb)
 uses `measurement(ψ, U, P)` to inspect the chain and its two outcomes.
-The [qubit notebook](../../examples/qubit_measurement.ipynb) projects
+The [qubit notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/qubit_measurement.ipynb) projects
 $\tfrac35 e_1 + \tfrac45 e_2$ onto $e_1$. The retained amplitude is
 $3/5$, so the probability is $9/25$ and the complement is $16/25$.
 
 ## Joint quantum measurements
 
 The single-system checks extend to joint `QExpr`s. Use the `Transmon`
-declaration from the [two-transmon example](../../examples/two_transmons.ipynb)
+declaration from the [two-transmon example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/two_transmons.ipynb)
 to calculate a tensor inner product.
 
 ~~~julia
@@ -210,7 +210,7 @@ calculations require no joint state map, new tensor operation or
 
 ### Bell state acceptance example
 
-The [Bell state notebook](../../examples/joint_measurement.ipynb) uses
+The [Bell state notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/joint_measurement.ipynb) uses
 two qubits with $Z|0\rangle=|0\rangle$ and $Z|1\rangle=-|1\rangle$.
 Take $\Psi=(|0,0\rangle+|1,1\rangle)/\sqrt{2}$. For exact arithmetic
 the common coefficient `1//2 + (1//2)*im` gives the same state up to

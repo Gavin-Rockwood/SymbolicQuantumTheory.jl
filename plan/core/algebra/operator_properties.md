@@ -94,7 +94,7 @@ For the shift $S$ above, declaring only `Isometry()` leaves the reverse
 cancellation unavailable. For $I/2$ on a nonzero space, self-adjointness
 alone cannot justify the projection rewrite.
 
-The [operator identities notebook](../../../examples/operator_identities.ipynb)
+The [operator identities notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_identities.ipynb)
 compares the two cancellations and uses a local equation to replace
 a product of unitaries. Pass the relations returned by `substitute` to
 `satisfies` to check the replacement under the same assumptions.

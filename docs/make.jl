@@ -222,7 +222,13 @@ function build_site(source)
         stage_page(source, name)
     end
     for relative in LEGACY_DOWNLOADS
-        isfile(joinpath(REPO, relative)) && stage_reference(source, relative)
+        if endswith(relative, ".ipynb")
+            snapshot = joinpath(DOCS, "reference", relative)
+            isfile(snapshot) || error("Missing legacy notebook snapshot: $snapshot")
+            copy_reference(snapshot, joinpath(source, "reference", relative))
+        elseif isfile(joinpath(REPO, relative))
+            stage_reference(source, relative)
+        end
     end
 
     copy_v1(source)

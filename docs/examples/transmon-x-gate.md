@@ -2,7 +2,7 @@
 
 Calibrate a logical X pulse from the lowest transition of a transmon, then apply it unchanged in the charge basis, in reduced energy bases and in oscillator models. Compare the projected gates to see how the basis cutoff, static Hamiltonian and drive approximation affect the result.
 
-Times are in nanoseconds and Hamiltonians are divided by $\hbar$, so $1\,\mathrm{GHz}$ corresponds to $2\pi$ rad/ns. These Julia excerpts come from the [self-contained notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/main/examples/transmon_x_gate.ipynb), which contains the full models, solver calls, sweeps and figures.
+Times are in nanoseconds and Hamiltonians are divided by $\hbar$, so $1\,\mathrm{GHz}$ corresponds to $2\pi$ rad/ns. These Julia excerpts come from the [original benchmark notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/transmon_x_gate.ipynb), which contains the full models, solver calls, sweeps and figures. For a shorter comparison, run the [current X-gate study](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/main/examples/transmon_x_gate.ipynb).
 
 For this example $E_C/(2\pi)=0.25$ GHz and $E_J/(2\pi)=15$ GHz in angular-frequency units. The charge calculation gives a $5.21416$ GHz transition, an anharmonicity of $-282.94$ MHz and $n_{01}\approx1.1415$. These set the carrier and the scale of the shared pulse.
 

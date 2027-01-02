@@ -66,7 +66,7 @@ and continuity require their own declarations.
 
 ### Reusing a rule block
 
-The [section example](../../../examples/algebra_actions.ipynb) uses
+The [section example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_actions.ipynb) uses
 maps with different endpoints. To use the same laws on a second
 pair of spaces, call the algebra with replacements for the inputs
 used in the declaration.
@@ -119,7 +119,7 @@ several rules apply. The evaluator detects repeated expressions and
 limits the number of rewrites with `max_steps`. These safeguards do
 not prove that two different choices of rules yield the same answer.
 
-See the [notebook](../../../examples/algebra_actions.ipynb) for a
+See the [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_actions.ipynb) for a
 concrete evaluation and two spin examples.
 
 ## Rules with parameters

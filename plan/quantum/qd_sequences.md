@@ -8,7 +8,7 @@ and defer leakage. The following is a design proposal.
 
 The [symbolic dynamics plan](held_dynamics.md) covers ordered products,
 propagators and Dyson and Magnus expansions. The
-[pulse example](../../examples/pulse_coefficients.ipynb) obtains a
+[pulse example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/pulse_coefficients.ipynb) obtains a
 symbolic generator matrix for reuse across trial controls.
 The [SQT implementation plan](time_evolution_implementation.md) extends
 that example to smooth pulses and sets the gate benchmark for this application.
@@ -63,7 +63,7 @@ a time-domain simulation for every pulse occurrence.
 
 ### From a symbolic model to a callable matrix
 
-Use the [standalone compiler](../../examples/compile_operators.ipynb)
+Use the [standalone compiler](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/compile_operators.ipynb)
 for the part of QD's model builder that turns a symbolic expression
 into a numerical matrix. QD supplies the physical basis, truncations
 and parameter values. SQT embeds the supplied operators in tensor

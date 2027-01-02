@@ -5,13 +5,13 @@ describes how complete products are reduced before composite domain
 checks when a formal adjoint has a declared basis action.
 
 Each `QAlgebra` instance prepares local rules for `simplify`. The
-[short notebook](../../examples/algebra_simplification.ipynb) applies one
+[short notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb) applies one
 declaration with two different coefficients and checks the result using
 `generate_map` and the core algebra.
 
 ## First example
 
-Use the [Bell notebook](../../examples/joint_measurement.ipynb) declaration.
+Use the [Bell notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/joint_measurement.ipynb) declaration.
 
 ~~~julia
 q1, q2 = Qubit(:q1), Qubit(:q2)
@@ -46,7 +46,7 @@ known on the Fock basis while the full-space adjoint lacks boundedness
 evidence. In that case the action stays in the quantum algebra. The
 same applies to `@eigen N => n` when `N = a' * a`.
 
-For example, take `DerivedBoson` from the [oscillator notebook](../../examples/harmonic_oscillator.ipynb)
+For example, take `DerivedBoson` from the [oscillator notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/harmonic_oscillator.ipynb)
 with an explicit raising action for `a'`. A polynomial made from sums
 and products of these operators can be simplified before choosing any
 state or cutoff.

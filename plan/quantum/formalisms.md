@@ -448,7 +448,7 @@ joint vector when `ψ` is a ket on both transmons. Generating
 the map leaves each local operator symbolic. Use `simplify` on the
 quantum expression or pass local rules when evaluating the core operator.
 
-The [quantum products notebook](../../examples/canonical_roles.ipynb)
+The [quantum products notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/canonical_roles.ipynb)
 compares both groupings of $\psi\phi^\dagger\chi$ and checks the roles
 of an overlap and an outer product on $\mathbb C$.
 

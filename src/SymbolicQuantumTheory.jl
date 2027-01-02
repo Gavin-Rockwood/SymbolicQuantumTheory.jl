@@ -12,6 +12,9 @@ export ×, ProductSpace, productspace, productpoint, projection, pairing, simpli
 export tensor, ⊗, indexed_tensor, tensor_factors, tensor_map, tensor_unit_map, embed, tensor_rules
 export pullback, pullback_pair, pullback_point, concrete_map, concrete_point, EqualTo
 export Lattice, sites, bonds
+export LatticeGeometry, LatticeLink, links, displacement, bond_length
+export LatticePath, link_index, compose_paths, winding
+export LatticeComplex, plaquettes, boundary_matrix
 export GroupStructure, VectorSpaceStructure, FieldStructure, AlgebraStructure, HomSpace
 export RealField, ComplexField, VectorSpace, scalar_field, Linear, islinear, Hom, End
 export addition, scalar_multiplication, multiplication, additive_inverse, AbelianGroup
@@ -28,6 +31,11 @@ export Isometry, Coisometry, SelfAdjoint, Idempotent, Unitary, OrthogonalProject
 export is_unitary, is_hermitian
 export QuantumFormalism, CanonicalQuantumMechanics, QExpr, equation
 export FermionModes, BosonModes, multiparticle, BraidOperators, FusionSector
+export hopping_hamiltonian, bond_current, peierls_probe
+export longitudinal_conductivity
+export hopping_loop_product, hopping_flux_phase
+export CSSCode, logical_qubits, syndrome
+export FusionTreeSector, fusion_recoupling, OrderedFusionSector, fusion_exchange
 export sector, occupation_labels, particle_number, particle_change
 export QAlgebra, HilbertSpace, observable, commutator, HalfIntegers, ℤ, ℕ₀, ℂ
 export expand, factor_left, factor_right, anticommutator, power_series, set_zero, keep_only
@@ -62,6 +70,7 @@ include("quantum/algebras/algebras.jl")
 include("quantum/algebras/display.jl")
 include("quantum/algorithms/algorithms.jl")
 include("quantum/formalisms/canonical/canonical.jl")
+include("quantum/qec/css.jl")
 include("quantum/procedures/procedures.jl")
 
 # Keep the package's default declaration vocabulary at the assembly boundary.

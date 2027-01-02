@@ -65,7 +65,7 @@ several files. The links identify useful starting points.
 | [Use symbolic scalars](../src/core/symbolic/scalars.jl) | `guarded_divide`, `ScalarQuotient`, `Nonzero`, `symbolic_rewrite_once` |
 | Approximate [closed scalar values](../src/core/symbolic/numerical.jl) or [quantum coefficients](../src/quantum/formalisms/canonical/transformations/numerical.jl) | `numerical` |
 | [Build Cartesian products](../src/core/constructions/products.jl) | `×`, `ProductSpace`, `productspace`, `productpoint`, `projection`, `pairing`, `simplify_projection` |
-| [Describe a lattice](../src/core/constructions/lattices.jl) | `Lattice`, `sites`, `bonds` |
+| [Describe a lattice](../src/core/lattices/connectivity.jl) | `Lattice`, `sites`, `bonds` |
 | [Construct pullbacks](../src/core/constructions/pullbacks.jl) | `pullback`, `pullback_pair`, `pullback_point`, `concrete_map`, `concrete_point`, `EqualTo` |
 | [Build tensor spaces](../src/core/constructions/tensors.jl) and [maps](../src/core/algebra/tensor_maps.jl) | `tensor`, `⊗`, `indexed_tensor`, `tensor_factors`, `tensor_map`, `tensor_unit_map`, `embed`, `tensor_rules` |
 | [Declare algebraic structures](../src/core/algebra/structures.jl) and [linear maps](../src/core/algebra/hom.jl) | `GroupStructure`, `VectorSpaceStructure`, `FieldStructure`, `AlgebraStructure`, `HomSpace`, `RealField`, `ComplexField`, `VectorSpace`, `scalar_field`, `Linear`, `islinear`, `Hom`, `End`, `AbelianGroup` |

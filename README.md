@@ -38,27 +38,27 @@ one algebra. Its operators, derived expressions, and families are
 available as fields, such as `Charge.S`, `Charge.jump`, and
 `Charge.charge(2)`. Call a declaration with a name or Hilbert space to
 instantiate its rules and members on a new space. The
-[simplification notebook](examples/algebra_simplification.ipynb) shows
+[simplification article](docs/guide/systems.md) shows
 how a declared operator acts on a ket, inside an overlap and on a joint
 state. Each instance prepares its own rules. Labels and assumptions
 specific to a calculation are checked when the rules apply.
-The [two-transmon notebook](examples/two_transmons.ipynb) uses `*`
+The [two-transmon article](docs/examples/two-transmons.md) uses `*`
 for both local composition and independent quantum factors. A ket or
 bra must cover every system its operator acts on. A local operator can
 act on a joint state. Multiplying `(q1.N + q2.N) * q1.charge(0)` raises
 `DimensionMismatch` immediately because the state omits `q2`. The
-[core tensor notebook](examples/tensor_actions.ipynb) works through
-the same example with explicit maps. Use `V ⊗ W` for a positional
+[core tensor article](docs/core/tensors.md) works through
+a local action with explicit maps. Use `V ⊗ W` for a positional
 tensor space or `indexed_tensor(:left => V, :right => W)` to identify
 factors by label. Reordering labelled inputs preserves their assignments.
-The [map generation notebook](examples/generate_map.ipynb) connects
+The [map generation article](docs/guide/systems.md) connects
 the two calculations. Call `generate_map(q1.N + q2.N)` to construct
 one operator on the joint space. Each term leaves the other system
 unchanged. For a joint ket `ψ`, `generate_map(ψ)` is a map from the
 complex numbers and `ket_vector(ψ)` is its value at one.
 
 For a symbolic calculation, work directly with the ket. The
-[joint measurement notebook](examples/joint_measurement.ipynb) measures
+[joint measurement notebook](examples/bell_correlations.ipynb) measures
 one qubit of a Bell pair and checks the correlation between the two.
 
 | Call | Product simplified |
@@ -109,12 +109,11 @@ plane = Space(:X; properties=(dimension,))
 SymbolicQuantumTheory extends and re-exports `Symbolics.simplify`.
 With both packages loaded, call `simplify(expr)` and
 [`substitute(expr, replacements)`](#direct-substitution) directly for
-symbolic scalars and quantum expressions. The [Kerr notebook](examples/dispersive_kerr.ipynb)
-uses both in the same calculation.
+symbolic scalars and quantum expressions. See the [Kerr calculation](docs/examples/kerr.md) for an application.
 
 ## Selecting an algebra formalism
 
-The [integer charge notebook](examples/charge_shift.ipynb) selects
+This charge algebra selects
 canonical mechanics inside the declaration.
 
 ~~~julia
@@ -139,8 +138,8 @@ scope. Omit both selectors to use the canonical default for quantum
 declarations. Blocks containing only rules over existing objects still
 infer the algebra from those objects when no selector is given.
 
-The [angular momentum](examples/angular_momentum.ipynb) and
-[harmonic oscillator](examples/harmonic_oscillator.ipynb) notebooks
+The [angular momentum notebook](examples/angular_momentum.ipynb) and
+[harmonic oscillator article](docs/examples/oscillator.md)
 demonstrate indexed actions and formal adjoints.
 For a bosonic mode, use `@derived N = a' * a` with `@eigen N => n`
 and declare the raising action directly with `@action a' => …`.
@@ -167,7 +166,7 @@ Both views leave rule callbacks unevaluated.
 Write each property after the operator name. Use `:hermitian` for a
 self-adjoint operator and `:unitary` for a unitary one.
 For example, the Pauli operators in the
-[Hamiltonian frames notebook](examples/hamiltonian_frames.ipynb)
+[Hamiltonian frames article](docs/guide/frames.md)
 are their own adjoints and inverses.
 
 ~~~julia
@@ -240,7 +239,6 @@ q1 = Charge(:q1)
 adjoint(ψ; auto=false)     # keep the dagger on the whole expression
 ~~~
 
-The [charge notebook](examples/charge_shift.ipynb) shows both displays.
 The flag applies to one call. Declared adjoint pairs still apply with
 `auto=false`, and `simplify` can propagate the held adjoint later.
 For operators with restricted domains, `ψ'` keeps the outer dagger when
@@ -249,7 +247,7 @@ reversing a product could change its domain.
 ## General kets and basis states
 
 Use a Hilbert space for a general ket and an algebra instance to select
-a declared basis. The [two-basis example](examples/multiple_bases.ipynb)
+a declared basis. The [two-basis example](docs/guide/representations.md)
 uses the same operator in two different bases on one qubit.
 
 ~~~julia
@@ -295,7 +293,7 @@ known.
 
 Use `@family` for labelled kets, `@eigenfamily` for nonzero kets with
 eigenvalue equations, and `@basis` for a complete orthonormal family.
-In the [eigenfamilies notebook](examples/eigenfamilies.ipynb), two
+In the [eigenfamilies article](docs/guide/states.md), two
 states can have the same energy. Their labels alone tell us nothing
 about their overlap.
 
@@ -341,8 +339,7 @@ v_z = change_basis([1, 0], Q.z, Q.x)
 
 `with_overlaps` returns a new instance. The original `Qubit` still
 leaves the overlap symbolic. Use `overlap_matrix(Qubit.z, Qubit.x)`
-to inspect unknown entries. The [basis change notebook](examples/basis_change.ipynb)
-works through a complex example with the `z` and `y` bases.
+to inspect unknown entries. See [basis changes and operator matrices](docs/guide/representations.md) for a worked calculation.
 
 ## Operator matrices
 
@@ -387,8 +384,8 @@ M = operator_matrix(q1.S * q2.S', (q1.charge, q2.charge); labels=(-1:1, 0:1))
 
 A family with two indices also accepts a range per index. To choose
 specific pairs, use a vector such as `labels=[(0, 0), (1, -1), (1, 0)]`.
-See [operator matrices](examples/operator_matrices.ipynb) and the
-[charge cutoff](examples/charge_cutoff.ipynb).
+See [operator matrices](docs/guide/representations.md) and the
+[charge cutoff](docs/examples/charge-cutoff.md).
 
 ## Ordered algebra
 
@@ -453,8 +450,7 @@ changes `A * B * A * B` to `C * C` and leaves `B * A` alone.
 When changing spaces, replace the state in the same call if it also
 needs to move to the new space. A state missing an operator's system
 raises `DimensionMismatch`. Other operators stay on their original systems.
-The [substitution notebook](examples/substitution.ipynb) compares the
-vacuum matrix elements and shows how to move an operator and a ket together.
+The [substitution guide](docs/guide/rewriting.md#substitute-and-select) follows a number operator as it moves to a different system.
 
 ### Substitution using an equation
 
@@ -471,8 +467,7 @@ changed, local_scope = substitute(ab * Ops.A, ab, Ops.C, scope)
 @assert first(rewrite_once(ab * Ops.A, RewriteRule(ab, Ops.C))) == Ops.C * Ops.A
 ~~~
 
-The [ordered algebra notebook](examples/ordered_algebra.ipynb) checks
-the expanded and factored expressions against exact qubit matrices.
+See [expansion and factoring](docs/guide/rewriting.md#expand-and-factor) for examples with noncommuting factors.
 
 ## Ordering operators
 
@@ -506,8 +501,7 @@ Use `@products` with `anticommutator(B, A) => 0` for an exchange
 that changes the sign. Without an applicable law, an inverted pair
 on one system stays in place and appears in `report.unresolved`.
 An ordinary `Equation` supplies no exchange direction. Unlisted
-operators keep their positions. The [ordering notebook](examples/operator_ordering.ipynb)
-checks the charge calculation on selected states.
+operators keep their positions. The [ordering guide](docs/guide/rewriting.md#order-with-a-commutator) works through a bosonic commutator.
 
 ## Indexed sums and resolutions of identity
 
@@ -576,7 +570,7 @@ surviving label belongs to the summed domain. For example,
 individual terms.
 For a free label `j` declared with `@variables j`, supply
 `Assumption(j, IndexMembership(0:1))` through `Relations` if membership
-is known. The [identity resolution notebook](examples/identity_resolution.ipynb)
+is known. The [identity resolution article](docs/guide/sums.md)
 demonstrates the contraction.
 
 Both `expand` and `resolution` accept `max_terms`, which defaults to 4,096.
@@ -589,7 +583,7 @@ For a core linear endomorphism `M`, `tr(M)` is a formal scalar in the
 map's field. On an indexed tensor, `ptrace(M, :right)` is a formal map
 on the remaining keys. Both work without choosing a basis. Use
 `domain_conditions` to inspect unresolved existence conditions.
-See [formal traces of linear maps](examples/core_trace.ipynb).
+See [formal traces of linear maps](docs/core/traces.md).
 
 Quantum expressions use their formalism's own trace rules.
 Declare `@trace Z = 0` inside `@algebra` to make `tr(Z)` return zero
@@ -624,14 +618,13 @@ trace are established. For example, `ρ = (density(z(0)) + density(z(1))) / 2`
 is the maximally mixed qubit state. Omitting the division gives a
 positive operator with trace two. Use `density_conditions(ρ)` to inspect
 unresolved requirements before supplying justified evidence through
-`relations`. See [traces and density operators](examples/finite_trace.ipynb).
+`relations`. See [traces and density operators](docs/guide/density.md).
 
 To keep the first qubit of a Bell pair, use `ptrace(ρ, q2)`. The argument
 names the system to **trace out**. Use `ptrace(ρ, (q2, q3))` to remove
 several systems. Tracing every system gives `tr(ρ)`.
 
-In the [Bell reduction notebook](examples/bell_reduction.ipynb),
-`ρᵦ = ptrace(ρ, a.space)` leaves qubit `b`. The printer groups the
+For a [Bell pair](docs/guide/density.md), `ρᵦ = ptrace(ρ, a.space)` leaves qubit `b`. The printer groups the
 common coefficient and keeps the label of the surviving system.
 
 $$
@@ -646,8 +639,7 @@ because the two projectors cover a complete orthonormal basis.
 
 ## Purity and entropy
 
-The [mixed-state example](examples/mixed_state_statistics.ipynb) compares
-a Bell pair and an equal mixture of $|00\rangle$ and $|11\rangle$.
+Compare a Bell pair with an [equal mixture](docs/guide/density.md) of $|00\rangle$ and $|11\rangle$.
 They have identical single-qubit marginals.
 
 | State | `purity(ρ)` | `entropy(ρ)` in bits |
@@ -682,7 +674,7 @@ the lab, so pass `U'` and its derivative.
 | `lie_transform(A, S; order=2)` | $A+[S,A]+\tfrac12[S,[S,A]]$ |
 
 Here `dU` is the derivative of `U` at the same time. Omit the derivative
-for a static frame. See the [exact frame example](examples/hamiltonian_frames.ipynb).
+for a static frame. See the [exact frame example](docs/guide/frames.md).
 For a finite Hermitian `H`,
 `spectral_function(E -> exp(-im * t * E), H, basis)` constructs the
 evolution operator in units where $\hbar=1$. This explicit numerical
@@ -702,7 +694,7 @@ expresses $[S,B_j]$ in the order given by `result.operators`. The vector
 works directly from the algebra. A result with `status == :inconclusive`
 reports why the search stopped in `result.reason`.
 
-The [commutator closure notebook](examples/commutator_closure.ipynb)
+The [commutator closure article](docs/guide/frames.md)
 follows a rotation with $S=-i\theta Z/2$. The first two commutators of
 $X$ give $\theta Y$ and $-\theta^2 X$. Every further commutator repeats
 this pattern, so `simplify(exp(S) * Spin.X * exp(-S))` gives
@@ -742,7 +734,7 @@ When the commutator is nonzero or unknown, supply the derivative
 of the inverse unitary to the positional API or request a series.
 
 For a series in `g`, supply both `parameter=g` and `order` and choose a
-generator that vanishes at `g=0`. The [generator example](examples/generator_frames.ipynb) uses real
+generator that vanishes at `g=0`. The [generator example](docs/guide/frames.md) uses real
 symbolic variables `g` and `t`. Here `X` and `Z` are Pauli observables.
 
 ~~~julia
@@ -759,7 +751,7 @@ when the desired cutoff counts nested commutators.
 
 ### Solving for a generator
 
-The [dispersive pair](examples/dispersive_pair.ipynb) uses a static
+The [dispersive pair](docs/examples/dispersive.md) uses a static
 Schrieffer–Wolff transformation on $H_0+gV$. The same generator
 transforms a local observable.
 
@@ -784,7 +776,7 @@ retains all blocks. See the [derivation and limits](plan/quantum/hamiltonian_tra
 ### Working directly from commutators
 
 Omit `basis` to solve from the bound algebras. In the
-[two-mode example](examples/algebraic_exchange.ipynb), the exchange
+[two-mode example](docs/examples/exchange.md), the exchange
 $T=a_x^\dagger a_y$ has gap $\Delta=E_a-E_b$. The solver derives
 $[H_0,T]=\Delta T$ from the local number and ladder commutators.
 
@@ -815,7 +807,7 @@ uses no oscillator cutoff.
 
 For a transition with `[N, raise] = raise` and `lower = raise'`,
 take $\hbar=1$ and a drive close to resonance. The
-[rotating-frame notebook](examples/rotating_frame_rwa.ipynb) defines
+[rotating-frame article](docs/examples/rwa.md) defines
 the algebra and checks the resulting two-level matrix.
 
 ~~~julia
@@ -835,7 +827,7 @@ cutoff is up to the caller.
 
 ### Driven and occupation-dependent shifts
 
-[Driven SW](examples/driven_sw.ipynb) takes
+[Driven SW](docs/examples/driven.md) takes
 `schrieffer_wolff(H0, V; time=t, parameter=g)`. An operator with
 energy gap $\Delta$ and phase $e^{-i\nu t}$ has divisor
 $\Delta-\hbar\nu$. The default algebraic split keeps exact resonances.
@@ -843,7 +835,7 @@ The solver carries all harmonics through the requested order. Use
 integer, rational or symbolic coefficients to avoid roundoff in the
 exact cancellation checks.
 
-For a [static Kerr oscillator](examples/dispersive_kerr.ipynb), use
+For a [static Kerr oscillator](docs/examples/kerr.md), use
 `schrieffer_wolff(H0, V; occupation=(basis=mode.number, levels=(0, 2)))`.
 The solver follows the ladder actions to include virtual levels such
 as 3 in the shift of level 2. The result describes a finite calculation
@@ -878,9 +870,7 @@ x & \mapsto & f(x) & \mapsto & g(f(x))
 \end{array}
 $$
 
-The [map diagrams notebook](examples/map_diagrams.ipynb) shows how
-to compare two paths, draw a pullback square and inspect a quantum
-expression with `diagram(expr)`. Notebooks show quantum expressions,
+The [map diagrams article](docs/core/diagrams.md) shows how to trace a point and compare two paths. Notebooks show quantum expressions,
 map signatures and LaTeX diagrams as centered equations by default.
 Display `expr` directly for Dirac notation or `generate_map(expr)` for
 the map signature. In notebook equations, a hat marks the operator
@@ -892,8 +882,7 @@ original names.
 
 For `q1 = Charge(:q1)`, the subscript in $\mathcal H_{\mathrm{q1}}$
 names the system. The space at either end of `generate_map(q1.N)`
-is `q1.space`. The [structure notebook](examples/diagram_structure.ipynb)
-shows how to inspect that space without choosing a basis.
+is `q1.space`. Use a [structure diagram](docs/core/diagrams.md) to inspect that space without choosing a basis.
 
 ```julia
 H = HilbertSpace(:q1)
@@ -907,9 +896,7 @@ In IJulia, the default structure view supplies a Mermaid graph and a
 plain-text outline. The optional IJulia extension registers the graph
 format automatically. To use the diagram in a Markdown document, put
 the result of `mermaid(structure_diagram(N))` in a fenced Mermaid block.
-See [shared spaces](examples/structure_graphs.ipynb) for a pullback and
-a pair of independent systems. The [notebook guide](examples/README.md#map-diagrams)
-includes an offline HTML export command that selects the outline.
+The [maps and domains notebook](examples/maps_and_domains.ipynb) explores when an adjoint can be used.
 
 | Option | What it shows |
 | --- | --- |
@@ -939,7 +926,7 @@ source without compiling it. To reuse the source in a document, load
 
 ## Legacy V1 examples
 
-The examples below describe the API in [V1](V1/).
+The examples below describe the API in [the V1 checkout](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/tree/a1fe2caf2a704a61fb1e438d76eeac9fcc4b695b).
 
 A Julia prototype for symbolic quantum algebra with validated input/output spaces,
 explicit binary multiplication groups, Symbolics scalar coefficients, and native
@@ -1016,7 +1003,7 @@ Each Hilbert space using `transmon` gets its own bound charge family.
 The [custom algebra guide](docs/src/custom_algebras.md) explains declaration
 sections and rule reuse. The [family extension guide](docs/src/family_extensions.md)
 covers standalone `@eigenfamily` declarations and the `EigenFamily` constructor
-for use with existing algebras. The [transmon notebook](examples/transmon_from_scratch.ipynb)
+for use with existing algebras. The [transmon notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/a1fe2caf2a704a61fb1e438d76eeac9fcc4b695b/examples/transmon_from_scratch.ipynb)
 derives the Hamiltonian action and computes the low-energy spectrum.
 
 Run the tests with `julia --project=. test/runtests.jl`.
@@ -1037,7 +1024,7 @@ For one continuous quantum degree of freedom, use `ContinuousSpace(:oscillator)`
 Its `operators` supply `a,adag,n,x,p`; `rewrite(expr; basis=:ladder)` or
 `rewrite(expr; basis=:quadrature)` substitutes the declared operator-basis definitions. Call `expand` separately
 when algebraic reduction is wanted. Number, generalized position/momentum, and coherent
-states are demonstrated in [the continuous-space example](examples/algebra_and_states.ipynb).
+states are demonstrated in [the continuous-space example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/a1fe2caf2a704a61fb1e438d76eeac9fcc4b695b/examples/algebra_and_states.ipynb).
 
 Shared source and tests are organized by purpose: `algebra/`, `spaces/`,
 `qexpression/`, `states/`, `indices/`, `operations/`, `series/`, and `perturbation/`.
@@ -1081,7 +1068,7 @@ for the connection to its transmon–resonator and tunable-coupler dev tutorials
 An initial categorical kernel now supports typed objects and morphisms, abstract
 algebra presentations, explicit rewrite strategies, and checked finite matrix
 representations without creating Hilbert spaces. See [typed maps and abstract
-algebras](docs/src/typed_algebras.md) and the [runnable example](examples/typed_maps_and_geometry.ipynb).
+algebras](docs/src/typed_algebras.md) and the [runnable example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/a1fe2caf2a704a61fb1e438d76eeac9fcc4b695b/examples/typed_maps_and_geometry.ipynb).
 Existing quantum-space APIs retain their behavior; the geometric backend migration
 is not yet implemented.
 

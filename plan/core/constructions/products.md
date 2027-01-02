@@ -204,7 +204,7 @@ nontrivially on $X\times X$.
 
 ## Working with products in Julia
 
-The [Cartesian product notebook](../../../examples/cartesian_products.ipynb)
+The [Cartesian product notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/cartesian_products.ipynb)
 uses `X × Y × Z` for the space and `productpoint(x, y, z)` for a point.
 Use `projection(X × Y × Z, 1, 2)` for the first two factors.
 For maps sharing an input, `pairing(f, g)` applies both maps to that

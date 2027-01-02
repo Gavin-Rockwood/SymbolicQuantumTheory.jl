@@ -1,23 +1,23 @@
 # Compiling time evolution for repeated pulse calculations
 
-**Status** — A1–A5, B1–B4 and C1–C3 implemented. The [smooth pulse example](../../examples/compiled_pulse_integrals.ipynb)
+**Status** — A1–A5, B1–B4 and C1–C3 implemented. The [smooth pulse example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/compiled_pulse_integrals.ipynb)
 checks a pulse lasting 1.25 cycles against independent quadrature
 and replays its saved YAML recipe.
-The [I/Q example](../../examples/interaction_picture_iq.ipynb) checks
+The [I/Q example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/interaction_picture_iq.ipynb) checks
 fourth-order Magnus against direct lab-frame integration.
-The [transmon benchmark](../../examples/transmon_x_gate.ipynb) compares
+The [transmon benchmark](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/transmon_x_gate.ipynb) compares
 nine workflows across 100 amplitude updates with direct evolution,
 cached identical gates and seven charge-reference checks.
-The [polynomial harmonics example](../../examples/polynomial_harmonics.ipynb)
+The [polynomial harmonics example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/polynomial_harmonics.ipynb)
 checks the zero-frequency branch and a fractional-cycle gate against
-an independent antiderivative. The [Floquet example](../../examples/floquet_magnus.ipynb)
+an independent antiderivative. The [Floquet example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/floquet_magnus.ipynb)
 checks fractional-cycle gates at orders one through four against an
-exact rotating-frame calculation. The [van Vleck example](../../examples/van_vleck.ipynb)
-compares the two periodic frames. The [driven SW gate](../../examples/driven_sw_gate.ipynb)
+exact rotating-frame calculation. The [van Vleck example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/van_vleck.ipynb)
+compares the two periodic frames. The [driven SW gate](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/driven_sw_gate.ipynb)
 checks convergence and the effect of both endpoint transformations.
-The [Fer example](../../examples/fer.ipynb) checks an ordered product
-of exponentials against direct integration. The [commutator-free example](../../examples/commutator_free.ipynb)
-compares second- and fourth-order steps. The [phase-jump example](../../examples/gate_subdivision.ipynb)
+The [Fer example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/fer.ipynb) checks an ordered product
+of exponentials against direct integration. The [commutator-free example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/commutator_free.ipynb)
+compares second- and fourth-order steps. The [phase-jump example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/gate_subdivision.ipynb)
 checks fixed and adaptive gate subdivision at a known switching time.
 This plan sets the SQT delivery order for
 [gate prediction in QD](qd_sequences.md). It does not require a QD migration.
@@ -391,7 +391,7 @@ check commuting drives and re-expand all three exponentials of a
 three-axis drive against independent Dyson coefficients through degree
 four. See [Blanes et al., section 2.10](https://arxiv.org/abs/0810.5488).
 
-The [notebook](../../examples/fer.ipynb) uses the lab-frame Hamiltonian
+The [notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/fer.ipynb) uses the lab-frame Hamiltonian
 $g(Z+tX)$ on $[0.2,1.4]$ with $\hbar=1$. At $g=0.2$ the Frobenius
 gate error fell from $1.614\times10^{-2}$ at degree one to
 $1.136\times10^{-4}$ at degree four against a 2048-step RK4 reference.
@@ -423,7 +423,7 @@ $$
 
 The [tests](../../test/quantum/canonical/commutator_free.jl) cover
 constant drift, time reversal, stored procedures and convergence.
-For the [lab-frame example](../../examples/commutator_free.ipynb)
+For the [lab-frame example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/commutator_free.ipynb)
 with $\hbar=1$, $\delta=0.2$, $A=0.4$ and $\omega=2.25$ on $[0.37,2.21]$,
 the measured orders from 16 to 32 steps were 2.001 and 3.999.
 At eight samples and eight exponentials the respective Frobenius errors
@@ -492,7 +492,7 @@ The notebook separately checks changed shapes and fractional endpoints.
   Dyson defect without renormalizing. Include a deliberate failure to
   converge, a reversed pulse pair and an independent holdout sweep.
 - **End-to-end benchmark.** Extend the self-contained
-  [transmon notebook](../../examples/transmon_x_gate.ipynb). Use the
+  [transmon notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/transmon_x_gate.ipynb). Use the
   same model and smooth pulse in QuantumToolbox `sesolve` first. Also
   compare to the 101-state charge reference to isolate model error.
   Sweep amplitude, width, phase, detuning and fractional cycle durations.

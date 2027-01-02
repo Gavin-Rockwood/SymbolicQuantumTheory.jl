@@ -17,7 +17,7 @@ site built with executable examples in the [state guide](../../docs/guide/states
 spectral sum, coupled oscillator shift and dressed occupation for formal
 map calls.
 
-The [two-mode notebook](../../examples/perturbation.ipynb) checks the
+The [two-mode notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/perturbation.ipynb) checks the
 symbolic detuning and normalization. The [three-mode device notebook](../../demos/two_qubit_one_coupler_v2.ipynb)
 uses the circuit procedure's oscillators, tests the harmonic-gap SW
 limit, and finds a 6.41439 MHz splitting at the example crossing.

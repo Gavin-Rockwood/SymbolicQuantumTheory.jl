@@ -107,7 +107,7 @@ Keep `coefficient`, `terms` and `find` structural. They inspect what is
 stored. They should not run a simplifier. Preserve the existing precedence
 of local algebra rules, step budgets and guarded replacements.
 
-The [operator functions example](../../examples/operator_functions.ipynb)
+The [operator functions example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_functions.ipynb)
 reduces the scalar factor $(x+y)(x-y)$ to $x^2-y^2$ while keeping the
 operator product $(X+Z)(X-Z)$ factored. A separate `expand` distributes
 the operators.
@@ -140,7 +140,7 @@ This form retains the denominator. Moving the numerator under the
 root requires knowing its sign. If both energies are negative, the
 ratio is still positive and the numerator is negative.
 
-For positive energies, the [operator functions example](../../examples/operator_functions.ipynb)
+For positive energies, the [operator functions example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_functions.ipynb)
 uses local facts to reach $\sqrt{8E_C E_J}-E_C$. The `positive`
 keyword supplies `Nonnegative()` and `Nonzero()` for each real
 parameter. Passing the resulting `Relations` to `simplify(gap, facts)`
@@ -248,7 +248,7 @@ parameterized rules through the shared constructor. This also covers
 The zero ladder weight still short-circuits before construction of an
 out-of-range state.
 
-The [displacement example](../../examples/coherent_states.ipynb) uses
+The [displacement example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/coherent_states.ipynb) uses
 `(1//2) * (α * conj(β) - conj(α) * β)` for the exponent. Dividing an
 integer expression by `2` in Julia can introduce a float before `exp`
 runs. The [tests](../../test/quantum/canonical/coherent_states.jl) cover
@@ -324,7 +324,7 @@ an implicit conversion for every `Point`, `Map` or other formalism.
    widening the set of scalar rewrites.
 4. **Delivery.** Run the focused tests after each stage, then the full
    suite and method ambiguity check. Extend the short
-   [operator functions notebook](../../examples/operator_functions.ipynb)
+   [operator functions notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/operator_functions.ipynb)
    with exact and numerical results side by side and execute it in a
    fresh kernel. Keep the public guide on its agreed release schedule.
 

@@ -3,7 +3,7 @@
 The three-mode approximation builds a single substitution dictionary with
 six entries, applies it simultaneously, then emits one Taylor expansion per
 mode. The example notebook and saved recipe show the full calculation.
-[Notebook](../../examples/procedures.ipynb) · [YAML](../../examples/multimode_procedure.yaml)
+[Notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/procedures.ipynb) · [YAML](../../test/fixtures/procedures/multimode_procedure.yaml)
 
 ## Construction and execution
 

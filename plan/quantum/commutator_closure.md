@@ -1,6 +1,6 @@
 # Exact exponential conjugation by commutator closure
 
-**Phase 4 supports moving generators that commute with their derivatives.** The [closure notebook](../../examples/commutator_closure.ipynb) and [frame guide](../../docs/guide/frames.md) also cover spin rotations and oscillator squeezing. Exact differentiation of a noncommuting exponential is deferred to symbolic differentiation of `QExpr`. This work extends [Hamiltonian transformations](hamiltonian_transformations.md) and follows the [quantum execution contract](formalisms.md#quantum-execution-contract).
+**Phase 4 supports moving generators that commute with their derivatives.** The [closure notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/commutator_closure.ipynb) and [frame guide](../../docs/guide/frames.md) also cover spin rotations and oscillator squeezing. Exact differentiation of a noncommuting exponential is deferred to symbolic differentiation of `QExpr`. This work extends [Hamiltonian transformations](hamiltonian_transformations.md) and follows the [quantum execution contract](formalisms.md#quantum-execution-contract).
 
 ~~~julia
 @variables t θ ω

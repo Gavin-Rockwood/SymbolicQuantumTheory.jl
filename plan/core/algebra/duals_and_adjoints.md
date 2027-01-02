@@ -108,7 +108,7 @@ request, using the same pairings. For example, constructing
 `adjoint(B ∘ A)` keeps the composite as its single operand when
 pairings are unambiguous. Reversing the factors is a separate rewrite.
 
-The [bounded maps and adjoints notebook](../../../examples/bounded_maps_and_adjoints.ipynb)
+The [bounded maps and adjoints notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/bounded_maps_and_adjoints.ipynb)
 uses `expand_adjoint` to display the three maps in the Riesz construction.
 Use `simplify_operator` to apply the product rule when the required
 boundedness and pairing choices are available.
@@ -169,7 +169,7 @@ Do not apply the full-space product or double-adjoint rules automatically.
 In particular, self-adjointness requires equality of the domains as
 well as equality of the actions.
 
-The [restricted adjoint example](../../../examples/restricted_adjoints.ipynb)
+The [restricted adjoint example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/restricted_adjoints.ipynb)
 declares the original dense domain with `dense_domain`. It then checks
 membership in `domain(adjoint(A))` before and after supplying local
 evidence for a particular vector.

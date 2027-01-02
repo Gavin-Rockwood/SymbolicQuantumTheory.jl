@@ -102,13 +102,16 @@ function ket(data, algebra::QAlgebra{CanonicalQuantumMechanics}; basis)
     return getproperty(algebra, basis)(labels...)
 end
 
+function canonical_local_identity(value)
+    space = getfield(value, :space)
+    space === nothing && throw(ArgumentError("an algebra without a space has no local identity"))
+    return bind_algebra(operator(identitymap(space)), value)
+end
+
 @inline function Base.getproperty(value::QAlgebra{CanonicalQuantumMechanics}, name::Symbol)
     name === :space && return getfield(value, :space)
-    if name === :I
-        space = getfield(value, :space)
-        space === nothing && throw(ArgumentError("an algebra without a space has no local identity"))
-        return bind_algebra(operator(identitymap(space)), value)
-    end
+    # A runtime member name should not trigger inference of identitymap.
+    name === :I && return Base.inferencebarrier(canonical_local_identity)(value)::CanonicalExpr
     name === :order && return map(entry -> bind_algebra(entry, value), getfield(value, :_rules).order)
     if name in (:products, :actions, :commutators, :adjoints, :traces, :identities)
         return getfield(getfield(value, :_rules), name)::Tuple

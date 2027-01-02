@@ -321,7 +321,7 @@ work succeeds at zero. A reducible coefficient at zero still throws.
 - [x] **2.5 Switch.** Route both public overloads through the scheduler
   after parity. Remove the unconditional final ordering pass on that
   path. Keep explicit `order_bound_operators` available to parameter
-  extraction. Update [the short example](../../examples/algebra_simplification.ipynb)
+  extraction. Update [the short example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb)
   with one held function and one ordering correction.
 
 **Exit** · Both defects resolve in one call. Repeating the call leaves
@@ -490,7 +490,7 @@ counts in tests. Machine-dependent timings belong in the comparison report.
 | Scale | Independent projections meet the linear branch target. Distinct-term collection uses a single grouping pass. Correlated sums have no spurious terms. Pure operator polynomials stay factored unless a law requires a correction. |
 | Warm cost | Compare with the [shared-contraction measurements](simplifier_rebuild.md#3-equivalent-contractions-used-to-take-different-routes), including 12.16 ms and 9.28 MB for the 28 amplitudes. Investigate repeatable increases against the fresh stage 0 baseline. Aim to recover the small-input allocation overhead without adding another evaluator. |
 | Formal separation | The positive control registers backend calls. Every ordinary calculation in `expression_runtime.jl` records zero construction, interpretation, composition, evaluation and generation calls. |
-| Notebook use | In clean kernels replay [simplification](../../examples/algebra_simplification.ipynb), [Bell reduction](../../examples/bell_reduction.ipynb), [perturbation](../../examples/perturbation.ipynb) and the [V2 device](../../demos/two_qubit_one_coupler_v2.ipynb). Compare all 28 raw amplitudes before rounding. Record top-level compilation separately from rendering and steady-state computation. |
+| Notebook use | In clean kernels replay [simplification](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb), [Bell reduction](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/bell_reduction.ipynb), [perturbation](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/perturbation.ipynb) and the [V2 device](../../demos/two_qubit_one_coupler_v2.ipynb). Compare all 28 raw amplitudes before rounding. Record top-level compilation separately from rendering and steady-state computation. |
 
 At each exit append the revision or snapshot, commands, results,
 unexplained differences, retired helpers and remaining adapters to this
@@ -563,7 +563,7 @@ comparing multi-system words. This matters for the H5 transition, where
 a single-system commutator and a three-system difference are both sums
 of two terms.
 
-The [short example](../../examples/algebra_simplification.ipynb) shows
+The [short example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb) shows
 both changes. The unknown cosine stays in place while the adjacent
 involution reduces. Ordering `B*A*D` now revisits both `A*B*D` and
 `C*D`, applying the declared `C*D => E` in the same call. Explicit
@@ -650,7 +650,7 @@ exclude frontend rendering. LaTeX output was also checked separately.
 
 ### Stage 3 implementation
 
-In the [independent and correlated projections](../../examples/algebra_simplification.ipynb),
+In the [independent and correlated projections](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb),
 the bra selects level zero on the first system and level one on the
 second. For independent sums the two overlaps can be computed separately.
 For the correlated state `left0 * right0 + left1 * right1` neither

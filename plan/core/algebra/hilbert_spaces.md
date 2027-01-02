@@ -46,7 +46,7 @@ records completeness relative to that pairing. This lets the declaration
 refer to the pairing data before the metric map exists. For a calculation
 that assumes completeness only locally, use
 `Assumption(H, Complete(induced_metric(H)))` in a `Relations` collection.
-The [inner products notebook](../../../examples/inner_products.ipynb)
+The [inner products notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/inner_products.ipynb)
 compares the two queries with and without this assumption.
 
 For example, $\mathbb C^2$ with its standard inner product qualifies

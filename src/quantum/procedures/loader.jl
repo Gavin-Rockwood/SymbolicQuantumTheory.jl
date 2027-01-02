@@ -426,9 +426,10 @@ values by name in a named tuple or symbol-keyed dictionary. Only pass trusted
 objects and functions, since the declaration can invoke them. No caller or
 module globals are searched. Algebra arguments are supplied at call time.
 
-As in `examples/transmon_procedure.yaml`, use local assignments, `@step`,
-direct named calls, arithmetic, adjoints, public algebra members, tuples,
-vectors, dictionaries, indexing, explicit keywords and argument splats.
+As in `test/fixtures/procedures/transmon_procedure.yaml`, use local
+assignments, `@step`, direct named calls, arithmetic, adjoints, public
+algebra members, tuples, vectors, dictionaries, indexing, explicit keywords
+and argument splats.
 Use `for` over bounded integer ranges, tuples, vectors or `eachindex` of
 matching tuples and vectors. Conditions must return `Bool`. Assign dictionary
 entries through a local name initialized with `Dict(...)`. An inline step

@@ -150,7 +150,7 @@ For a new law, draw the paths it equates and write out the equation.
 For an operation on points, trace a concrete input through the maps.
 Use these conventions in the planning notes and future user documentation.
 
-The [map diagrams notebook](../examples/map_diagrams.ipynb) uses
+The [map diagrams notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/map_diagrams.ipynb) uses
 the package's LaTeX display. A composite such as `g ∘ f` displays
 as $g\circ f\colon X\to Z$. Use `diagram(g ∘ f)` for the path
 through $Y$ in application order. The path follows the written
@@ -177,7 +177,7 @@ unchanged.
 
 For `q1 = Charge(:q1)`, the object labelled $\mathcal H_{\mathrm{q1}}$
 is the space `q1.space`. Its label identifies a system. Its structure
-determines the mathematical notation. The [structure notebook](../examples/diagram_structure.ipynb)
+determines the mathematical notation. The [structure notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/diagram_structure.ipynb)
 uses `structure_diagram(generate_map(q1.N))` to inspect the operator
 and `structure_diagram(q1.space)` to start with the space. The
 [layout plan](core/maps/diagram_layout.md) describes how `depth` controls

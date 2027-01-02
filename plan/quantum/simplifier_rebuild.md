@@ -307,7 +307,7 @@ can trigger another declared action in the same call.
 For independent systems, projecting a product of sixteen binary sums
 requires 32 local alternatives. A superposition such as
 `a0 * b0 + a1 * b1` must keep each pair together. Its projection onto
-`a0 * b1` vanishes. See the [short example](../../examples/algebra_simplification.ipynb).
+`a0 * b1` vanishes. See the [short example](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/algebra_simplification.ipynb).
 The linear count applies to independent projections. A connected sum
 can still generate many distinct terms.
 

@@ -24,7 +24,7 @@ function Base.propertynames(::FusionSector, private::Bool=false)
     return private ? (names..., :_tables) : names
 end
 
-function fusion_sector_counts(fusion, charge, total, vacuum, channels)
+function check_fusion_data(fusion, vacuum)
     for (key, value) in fusion
         key isa NTuple{3,Symbol} && value isa Integer && !(value isa Bool) && value >= 0 ||
             throw(ArgumentError("fusion multiplicities need (a, b, c) symbol keys and nonnegative integer values"))
@@ -34,8 +34,15 @@ function fusion_sector_counts(fusion, charge, total, vacuum, channels)
                 throw(ArgumentError("fusion multiplicities must respect the vacuum"))
         end
     end
-    multiplicity(a, b, c) = a === vacuum ? Int(b === c) :
-                            b === vacuum ? Int(a === c) : get(fusion, (a, b, c), 0)
+    return nothing
+end
+
+fusion_multiplicity(fusion, vacuum, a, b, c) =
+    a === vacuum ? Int(b === c) : b === vacuum ? Int(a === c) : get(fusion, (a, b, c), 0)
+
+function fusion_sector_counts(fusion, charge, total, vacuum, channels)
+    check_fusion_data(fusion, vacuum)
+    multiplicity(a, b, c) = fusion_multiplicity(fusion, vacuum, a, b, c)
     channels isa Union{Tuple,AbstractVector} && !isempty(channels) &&
         all(channel -> channel isa Symbol, channels) && allunique(channels) ||
         throw(ArgumentError("channels must be a nonempty ordered list of distinct charge symbols"))
@@ -110,25 +117,35 @@ function fusion_exchange_matrix(::Type{T}, blocks, paths) where {T}
     return result
 end
 
-function fusion_matrices(F, blocks, left_paths, right_paths, atol)
-    entries = Iterators.flatten((block isa Number ? (block,) : block for block in values(blocks)))
-    coefficients = Iterators.flatten((F, entries))
-    all(fusion_scalar, F) || throw(ArgumentError("F requires finite concrete numerical coefficients"))
+function fusion_precision(coefficients)
     T = mapreduce(value -> typeof(float(scalar_raw(real(value)))), promote_type, coefficients; init=Float32)
     isbitstype(T) && T <: AbstractFloat ||
         throw(ArgumentError("the numerical fusion sector requires machine floating-point coefficients"))
-    f = Matrix{Complex{T}}(F)
-    left_r = fusion_exchange_matrix(Complex{T}, blocks, left_paths)
-    right_r = fusion_exchange_matrix(Complex{T}, blocks, right_paths)
+    return T
+end
+
+function fusion_tolerance(atol, coefficients, ::Type{T}, n) where {T}
     input_epsilon = mapreduce(max, coefficients; init=eps(T)) do value
         component = scalar_raw(real(value))
         component isa AbstractFloat ? eps(typeof(component)) : eps(T)
     end
-    n = length(left_paths)
-    tolerance = atol === nothing ? 32n * input_epsilon : atol
+    # A large low-precision table must still distinguish a unit vector from zero.
+    tolerance = atol === nothing ? min(32n * input_epsilon, 1/16) : atol
     tolerance isa Real && !(tolerance isa Bool) && is_concrete_scalar(tolerance) &&
         isfinite(tolerance) && tolerance >= 0 ||
         throw(ArgumentError("atol must be a finite nonnegative real number"))
+    return tolerance
+end
+
+function fusion_matrices(F, blocks, left_paths, right_paths, atol)
+    entries = Iterators.flatten((block isa Number ? (block,) : block for block in values(blocks)))
+    coefficients = Iterators.flatten((F, entries))
+    all(fusion_scalar, F) || throw(ArgumentError("F requires finite concrete numerical coefficients"))
+    T = fusion_precision(coefficients)
+    f = Matrix{Complex{T}}(F)
+    left_r = fusion_exchange_matrix(Complex{T}, blocks, left_paths)
+    right_r = fusion_exchange_matrix(Complex{T}, blocks, right_paths)
+    tolerance = fusion_tolerance(atol, coefficients, T, length(left_paths))
     unit = LinearAlgebra.I
     isapprox(f' * f, unit; atol=tolerance, rtol=0) ||
         throw(ArgumentError("F must be unitary to the stated tolerance"))
@@ -152,14 +169,15 @@ struct FusionPathCheck{P}
     paths::P
 end
 
-function (check::FusionPathCheck)(channel, first, second)
-    label = (channel, first, second)
-    fusion_path_label(label) && any(isequal(label), check.paths) ||
+function (check::FusionPathCheck)(labels...)
+    all(label -> label isa Symbol || label isa Integer && !(label isa Bool), labels) &&
+        any(isequal(labels), check.paths) ||
         throw(ArgumentError("the label does not identify an allowed fusion path"))
     return nothing
 end
 
-declared_family_labels(::FusionPathCheck, labels) = normalize_fusion_path(labels)
+declared_family_labels(::FusionPathCheck, labels) =
+    map(label -> label isa Integer ? Int(label) : label, labels)
 
 finite_basis_indices(family::DeclaredBasisFamily{<:FusionPathCheck}) = family.check_labels.paths
 
@@ -169,13 +187,13 @@ default_matrix_axes(family::DeclaredBasisFamily{<:FusionPathCheck}) =
 
 default_matrix_labels(::DeclaredBasisFamily{<:FusionPathCheck}, layout) = layout.labels
 
-function fusion_basis(space, name, paths)
+function fusion_basis(space, name, paths; declaration=:FusionSector)
     channels = Tuple(unique(first.(paths)))
     first_vertex(c) = Tuple(unique(path[2] for path in paths if path[1] === c))
     second_vertex(c, i) = Tuple(path[3] for path in paths if path[1] === c && path[2] == i)
     domains = (; channel=channels, first_vertex, second_vertex)
     schema = ((:value, basis_domain_key(channels)), (:fusion_paths, paths), (:fusion_vertex,))
-    reference = BasisFamilyReference((:SymbolicQuantumTheory,), :FusionSector, name, schema)
+    reference = BasisFamilyReference((:SymbolicQuantumTheory,), declaration, name, schema)
     return DeclaredBasisFamily(FusionPathCheck(paths), reference, space; index_domains=domains)
 end
 

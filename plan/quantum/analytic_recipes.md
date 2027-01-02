@@ -25,7 +25,7 @@ must reproduce `H5`. Keep the oscillator substitution, Taylor order and
 term selection with the recipe so the approximation can be inspected.
 Replaying the history cannot recover terms discarded during approximation.
 
-The [single-transmon notebook](../../examples/procedures.ipynb) runs the
+The [single-transmon notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/procedures.ipynb) runs the
 first recipe entirely in SQT. The later SW and optimization sections
 describe future uses. Changes to QuantumDevices (QD) are out of scope.
 
@@ -36,7 +36,7 @@ and optimization candidates for the three-mode oscillator conversion.
 
 For several modes, use [procedure control flow](procedure_control_flow.md)
 to build one substitution dictionary, then repeat the per-mode expansion.
-The [multimode recipe](../../examples/multimode_procedure.yaml) saves
+The [multimode recipe](../../test/fixtures/procedures/multimode_procedure.yaml) saves
 both loops and the optional final simplification.
 
 Use [`@procedure`](../../src/quantum/procedures/procedures.jl) to define a
@@ -161,8 +161,8 @@ receives it. That is where we still have the expressions for the
 zero-point amplitudes, the order of the assignments and the names of
 the algebra arguments. A completed history only describes one run.
 
-The [transmon notebook](../../examples/procedures.ipynb) uses a single
-input `q`. The reusable output is the [YAML recipe](../../examples/transmon_procedure.yaml).
+The [transmon notebook](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/procedures.ipynb) uses a single
+input `q`. The reusable output is the [YAML recipe](../../test/fixtures/procedures/transmon_procedure.yaml).
 
 ```julia
 tree = procedure_tree(procedure)
@@ -358,7 +358,7 @@ in their original stages, sharing common subexpressions during evaluation.
 Test repeated evaluations against direct substitution and derivatives
 against finite differences away from singularities.
 
-Use [SQT's compiler](../../examples/compile_operators.ipynb) with
+Use [SQT's compiler](https://github.com/Gavin-Rockwood/SymbolicQuantumTheory/blob/5229fc0b0422605c2f4c9ba266fb7e37d1d8626e/examples/compile_operators.ipynb) with
 the chosen tensor order and a dictionary of local operators. Include
 complete projected products when the cutoff affects intermediate
 states. QD can reuse the callable while the basis and the supplied
